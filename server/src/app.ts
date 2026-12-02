@@ -1,0 +1,49 @@
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import { env } from './env.js';
+import { storageRoot } from './lib/storage.js';
+import { errorHandler, notFoundHandler } from './middleware/error.js';
+import { authRouter } from './routes/auth.js';
+import { healthRouter } from './routes/health.js';
+import { comboRouter } from './routes/combos.js';
+import { floorRouter } from './routes/floor.js';
+import { kotRouter } from './routes/kots.js';
+import { menuRouter } from './routes/menu.js';
+import { modifierRouter } from './routes/modifiers.js';
+import { orderRouter } from './routes/orders.js';
+import { settingsRouter } from './routes/settings.js';
+import { staffRouter } from './routes/staff.js';
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', 1); // behind Nginx in production
+  app.use(helmet());
+  app.use(cors({ origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()), credentials: true }));
+  app.use(express.json({ limit: '1mb' }));
+
+  app.use('/api/health', healthRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/staff', staffRouter);
+  app.use('/api/settings', settingsRouter);
+  app.use('/api/menu/modifier-groups', modifierRouter);
+  app.use('/api/menu/combos', comboRouter);
+  app.use('/api/menu', menuRouter);
+  app.use('/api/floor', floorRouter);
+  app.use('/api/orders', orderRouter);
+  app.use('/api/kots', kotRouter);
+  // Dish photos. File names are random UUIDs, so a cached copy never goes stale.
+  app.use(
+    '/api/uploads',
+    express.static(storageRoot, {
+      index: false,
+      fallthrough: false,
+      immutable: true,
+      maxAge: '365d',
+    }),
+  );
+
+  app.use('/api', notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}

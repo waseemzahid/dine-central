@@ -1,0 +1,571 @@
+// Dine Central — database schema v1 (Day 2: tenancy, users, roles, menu, tables)
+//
+// Rules that keep the books honest:
+//   * Every table except `restaurants` and `plans` carries restaurant_id.
+//   * Money is an integer number of paisa (Rs 450.00 = 45000), never a float.
+//   * Percentages are integer basis points (16.00% = 1600).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Tenancy & SaaS ─────────────────────────────
+
+model Plan {
+  id            String         @id @default(uuid())
+  code          String         @unique // BASIC, PRO
+  name          String
+  pricePaisa    Int            @map("price_paisa") // monthly price
+  features      Json           @default("{}")
+  isActive      Boolean        @default(true) @map("is_active")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Restaurant {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique // used by tills, PIN login and the QR menu URL
+  phone     String?
+  email     String?
+  address   String?
+  city      String?
+  country   String   @default("PK")
+  logoUrl   String?  @map("logo_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  settings        RestaurantSettings?
+  subscriptions   Subscription[]
+  users           User[]
+  rolePermissions RolePermission[]
+  refreshTokens   RefreshToken[]
+  categories      Category[]
+  menuItems       MenuItem[]
+  itemVariants    ItemVariant[]
+  itemTags        ItemTag[]
+  modifierGroups  ModifierGroup[]
+  modifiers       Modifier[]
+  itemModGroups   MenuItemModifierGroup[]
+  combos          Combo[]
+  comboItems      ComboItem[]
+  floorAreas      FloorArea[]
+  tables          DiningTable[]
+  counters        Counter[]
+  orders          Order[]
+  orderItems      OrderItem[]
+  orderItemMods   OrderItemModifier[]
+  kots            Kot[]
+
+  @@map("restaurants")
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  EXPIRED
+  CANCELLED
+}
+
+model Subscription {
+  id               String             @id @default(uuid())
+  restaurantId     String             @map("restaurant_id")
+  planId           String             @map("plan_id")
+  status           SubscriptionStatus @default(TRIAL)
+  trialEndsAt      DateTime?          @map("trial_ends_at")
+  currentPeriodEnd DateTime?          @map("current_period_end")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  plan       Plan       @relation(fields: [planId], references: [id])
+
+  @@index([restaurantId])
+  @@map("subscriptions")
+}
+
+model RestaurantSettings {
+  id               String   @id @default(uuid())
+  restaurantId     String   @unique @map("restaurant_id")
+  currency         String   @default("PKR")
+  currencySymbol   String   @default("Rs") @map("currency_symbol")
+  taxLabel         String   @default("GST") @map("tax_label")
+  taxRateBp        Int      @default(1600) @map("tax_rate_bp") // 16% GST
+  cardTaxRateBp    Int?     @map("card_tax_rate_bp") // some provinces charge less on card
+  serviceChargeBp  Int      @default(0) @map("service_charge_bp")
+  pricesIncludeTax Boolean  @default(false) @map("prices_include_tax")
+  timezone         String   @default("Asia/Karachi")
+  receiptHeader    String?  @map("receipt_header")
+  receiptFooter    String?  @map("receipt_footer")
+  invoicePrefix    String   @default("INV-") @map("invoice_prefix")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@map("settings")
+}
+
+// ───────────────────────────────── Staff ─────────────────────────────────
+
+enum Role {
+  OWNER
+  MANAGER
+  CASHIER
+  WAITER
+  RIDER
+  CHEF
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id           String     @id @default(uuid())
+  restaurantId String     @map("restaurant_id")
+  name         String
+  role         Role
+  email        String?    @unique // password login (owners, managers)
+  passwordHash String?    @map("password_hash")
+  // HMAC-SHA256(PIN_PEPPER, restaurantId:pin). Deterministic so a till can find the
+  // user from the PIN alone, and unique per restaurant so no two staff share a PIN.
+  pinHash      String?    @map("pin_hash")
+  phone        String?
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  restaurant    Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+  ordersCreated Order[]        @relation("OrderCreatedBy")
+  ordersVoided  Order[]        @relation("OrderVoidedBy")
+  itemsAdded    OrderItem[]    @relation("OrderItemAddedBy")
+  itemsVoided   OrderItem[]    @relation("OrderItemVoidedBy")
+  kotsSent      Kot[]          @relation("KotCreatedBy")
+
+  @@unique([restaurantId, pinHash])
+  @@index([restaurantId])
+  @@map("users")
+}
+
+/// Owner-editable permission matrix (Day 26). A missing row means "use the built-in default".
+model RolePermission {
+  id           String  @id @default(uuid())
+  restaurantId String  @map("restaurant_id")
+  role         Role
+  permission   String // e.g. "discount.apply", "order.void"
+  allowed      Boolean
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, role, permission])
+  @@map("permissions")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  restaurantId String    @map("restaurant_id")
+  userId       String    @map("user_id")
+  tokenHash    String    @unique @map("token_hash") // sha256 of the opaque token
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ───────────────────────────────── Menu ─────────────────────────────────
+
+model Category {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  name         String
+  sortOrder    Int      @default(0) @map("sort_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items      MenuItem[]
+
+  @@index([restaurantId, sortOrder])
+  @@map("categories")
+}
+
+model MenuItem {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  categoryId   String   @map("category_id")
+  name         String
+  description  String?
+  pricePaisa   Int      @map("price_paisa") // base price; variants override it
+  imageUrl     String?  @map("image_url")
+  taxInclusive Boolean? @map("tax_inclusive") // null = follow restaurant setting
+  isAvailable  Boolean  @default(true) @map("is_available") // false = sold out today
+  isActive     Boolean  @default(true) @map("is_active") // false = removed from menu
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  restaurant     Restaurant              @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  category       Category                @relation(fields: [categoryId], references: [id])
+  variants       ItemVariant[]
+  tags           ItemTag[]
+  modifierGroups MenuItemModifierGroup[]
+  comboItems     ComboItem[]
+  orderItems     OrderItem[]
+
+  @@index([restaurantId, categoryId])
+  @@map("menu_items")
+}
+
+/// Sizes: Half / Full, Small / Large, 4 pcs / 8 pcs.
+model ItemVariant {
+  id           String  @id @default(uuid())
+  restaurantId String  @map("restaurant_id")
+  menuItemId   String  @map("menu_item_id")
+  name         String
+  pricePaisa   Int     @map("price_paisa")
+  isDefault    Boolean @default(false) @map("is_default")
+  sortOrder    Int     @default(0) @map("sort_order")
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem    @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  comboItems ComboItem[]
+
+  @@index([menuItemId])
+  @@map("item_variants")
+}
+
+enum Tag {
+  BESTSELLER
+  SPICY
+  VEGETARIAN
+  NEW
+}
+
+model ItemTag {
+  id           String @id @default(uuid())
+  restaurantId String @map("restaurant_id")
+  menuItemId   String @map("menu_item_id")
+  tag          Tag
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@unique([menuItemId, tag])
+  @@map("item_tags")
+}
+
+/// e.g. "Spice level" (pick 1), "Extras" (pick 0–3).
+model ModifierGroup {
+  id           String @id @default(uuid())
+  restaurantId String @map("restaurant_id")
+  name         String
+  minSelect    Int    @default(0) @map("min_select")
+  maxSelect    Int    @default(1) @map("max_select")
+  sortOrder    Int    @default(0) @map("sort_order")
+
+  restaurant Restaurant              @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  modifiers  Modifier[]
+  items      MenuItemModifierGroup[]
+
+  @@index([restaurantId])
+  @@map("modifier_groups")
+}
+
+model Modifier {
+  id           String  @id @default(uuid())
+  restaurantId String  @map("restaurant_id")
+  groupId      String  @map("group_id")
+  name         String
+  pricePaisa   Int     @default(0) @map("price_paisa")
+  isAvailable  Boolean @default(true) @map("is_available")
+  sortOrder    Int     @default(0) @map("sort_order")
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  group      ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("modifiers")
+}
+
+model MenuItemModifierGroup {
+  id              String @id @default(uuid())
+  restaurantId    String @map("restaurant_id")
+  menuItemId      String @map("menu_item_id")
+  modifierGroupId String @map("modifier_group_id")
+  sortOrder       Int    @default(0) @map("sort_order")
+
+  restaurant    Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItem      MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  modifierGroup ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+
+  @@unique([menuItemId, modifierGroupId])
+  @@map("menu_item_modifier_groups")
+}
+
+model Combo {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  name         String
+  description  String?
+  pricePaisa   Int      @map("price_paisa")
+  imageUrl     String?  @map("image_url")
+  isAvailable  Boolean  @default(true) @map("is_available")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items      ComboItem[]
+  orderItems OrderItem[]
+
+  @@index([restaurantId])
+  @@map("combos")
+}
+
+model ComboItem {
+  id           String  @id @default(uuid())
+  restaurantId String  @map("restaurant_id")
+  comboId      String  @map("combo_id")
+  menuItemId   String  @map("menu_item_id")
+  variantId    String? @map("variant_id")
+  quantity     Int     @default(1)
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  combo      Combo        @relation(fields: [comboId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem     @relation(fields: [menuItemId], references: [id])
+  variant    ItemVariant? @relation(fields: [variantId], references: [id])
+
+  @@index([comboId])
+  @@map("combo_items")
+}
+
+// ──────────────────────────────── Floor ────────────────────────────────
+
+model FloorArea {
+  id           String @id @default(uuid())
+  restaurantId String @map("restaurant_id")
+  name         String // Hall, Rooftop
+  sortOrder    Int    @default(0) @map("sort_order")
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tables     DiningTable[]
+
+  @@index([restaurantId])
+  @@map("floor_areas")
+}
+
+enum TableStatus {
+  FREE
+  OCCUPIED
+  RESERVED
+  BILL_PRINTED
+}
+
+model DiningTable {
+  id           String      @id @default(uuid())
+  restaurantId String      @map("restaurant_id")
+  areaId       String      @map("area_id")
+  label        String // T01
+  capacity     Int         @default(4)
+  status       TableStatus @default(FREE)
+  isActive     Boolean     @default(true) @map("is_active")
+  sortOrder    Int         @default(0) @map("sort_order")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  area       FloorArea  @relation(fields: [areaId], references: [id])
+  orders     Order[]
+
+  @@unique([restaurantId, label])
+  @@map("tables")
+}
+
+// ──────────────────────────── Orders & Kitchen (Days 8–10) ────────────────────────────
+
+/// Per-restaurant running numbers (order no, KOT no, later invoice no). Taken with one
+/// atomic UPDATE ... RETURNING, so two tills never get the same number.
+model Counter {
+  restaurantId String @map("restaurant_id")
+  name         String // "order", "kot", "invoice"
+  value        Int    @default(0)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@id([restaurantId, name])
+  @@map("counters")
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderStatus {
+  OPEN // on the till or at the table
+  HELD // parked; recall it to carry on
+  BILLED // bill printed (Day 11)
+  PAID // settled (Day 12)
+  VOIDED // cancelled with a reason
+}
+
+enum DiscountKind {
+  FLAT
+  PERCENT
+}
+
+model Order {
+  id              String        @id @default(uuid())
+  restaurantId    String        @map("restaurant_id")
+  orderNo         Int           @map("order_no")
+  type            OrderType
+  status          OrderStatus   @default(OPEN)
+  tableId         String?       @map("table_id")
+  guests          Int?
+  customerName    String?       @map("customer_name")
+  customerPhone   String?       @map("customer_phone")
+  customerAddress String?       @map("customer_address")
+  discountKind    DiscountKind? @map("discount_kind")
+  discountValue   Int?          @map("discount_value") // paisa for FLAT, basis points for PERCENT
+  createdById     String        @map("created_by_id")
+  heldAt          DateTime?     @map("held_at")
+  voidReason      String?       @map("void_reason")
+  voidedById      String?       @map("voided_by_id")
+  voidedAt        DateTime?     @map("voided_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table      DiningTable? @relation(fields: [tableId], references: [id])
+  createdBy  User         @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  voidedBy   User?        @relation("OrderVoidedBy", fields: [voidedById], references: [id])
+  items      OrderItem[]
+  kots       Kot[]
+
+  @@unique([restaurantId, orderNo])
+  @@index([restaurantId, status])
+  @@index([tableId, status])
+  @@map("orders")
+}
+
+enum LineKind {
+  ITEM
+  COMBO
+}
+
+/// PENDING = saved but not sent to the kitchen yet. NEW → PREPARING → READY → SERVED once sent.
+enum ItemStatus {
+  PENDING
+  NEW
+  PREPARING
+  READY
+  SERVED
+  VOIDED
+}
+
+/// One line of an order. Name and price are copied at the time of ordering, so later menu
+/// edits never change an order that is already open or billed. Lines are only ever added,
+/// never rewritten, which is why two waiters adding to one table cannot overwrite each other.
+model OrderItem {
+  id           String     @id @default(uuid())
+  restaurantId String     @map("restaurant_id")
+  orderId      String     @map("order_id")
+  kind         LineKind
+  menuItemId   String?    @map("menu_item_id")
+  comboId      String?    @map("combo_id")
+  variantId    String?    @map("variant_id") // no FK: sizes can be deleted from the menu
+  name         String
+  variantName  String?    @map("variant_name")
+  contents     String[] // what is inside a combo, for the KOT
+  unitPaisa    Int        @map("unit_paisa") // one unit incl. size and add-ons
+  quantity     Int
+  note         String?
+  taxInclusive Boolean?   @map("tax_inclusive")
+  status       ItemStatus @default(PENDING)
+  kotId        String?    @map("kot_id")
+  addedById    String     @map("added_by_id")
+  voidReason   String?    @map("void_reason")
+  voidedById   String?    @map("voided_by_id")
+  voidedAt     DateTime?  @map("voided_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  restaurant Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem?           @relation(fields: [menuItemId], references: [id])
+  combo      Combo?              @relation(fields: [comboId], references: [id])
+  kot        Kot?                @relation(fields: [kotId], references: [id])
+  addedBy    User                @relation("OrderItemAddedBy", fields: [addedById], references: [id])
+  voidedBy   User?               @relation("OrderItemVoidedBy", fields: [voidedById], references: [id])
+  modifiers  OrderItemModifier[]
+
+  @@index([orderId])
+  @@index([kotId])
+  @@map("order_items")
+}
+
+model OrderItemModifier {
+  id           String  @id @default(uuid())
+  restaurantId String  @map("restaurant_id")
+  orderItemId  String  @map("order_item_id")
+  modifierId   String? @map("modifier_id") // no FK: add-ons can be deleted from the menu
+  groupName    String  @map("group_name")
+  name         String
+  pricePaisa   Int     @map("price_paisa")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orderItem  OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@index([orderItemId])
+  @@map("order_item_modifiers")
+}
+
+enum KotStatus {
+  NEW
+  PREPARING
+  READY
+  SERVED
+  VOIDED // every line on it was voided
+}
+
+/// Kitchen order ticket: the lines sent to the kitchen in one go. A second round of the same
+/// order makes a new KOT with only the new lines. Its lines are the order_items with this kot_id.
+model Kot {
+  id           String    @id @default(uuid())
+  restaurantId String    @map("restaurant_id")
+  orderId      String    @map("order_id")
+  kotNo        Int       @map("kot_no")
+  status       KotStatus @default(NEW)
+  createdById  String    @map("created_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  startedAt    DateTime? @map("started_at")
+  readyAt      DateTime? @map("ready_at")
+  servedAt     DateTime? @map("served_at")
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdBy  User        @relation("KotCreatedBy", fields: [createdById], references: [id])
+  items      OrderItem[]
+
+  @@unique([restaurantId, kotNo])
+  @@index([restaurantId, status])
+  @@map("kots")
+}

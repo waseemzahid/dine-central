@@ -1,0 +1,47 @@
+{
+  "name": "dine-central",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dine Central - multi-tenant restaurant POS (React + Node + Express)",
+  "workspaces": [
+    "packages/*",
+    "server",
+    "apps/*"
+  ],
+  "scripts": {
+    "predev": "node scripts/check-ports.mjs",
+    "dev": "concurrently -n api,pos,admin -c blue,magenta,green \"npm run dev -w server\" \"npm run dev -w apps/pos\" \"npm run dev -w apps/admin\"",
+    "build": "npm run build -w packages/shared && npm run build -w server && npm run build -w apps/pos && npm run build -w apps/admin",
+    "test": "npm run test -w packages/shared && npm run test -w server",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "db:up": "docker compose up -d postgres",
+    "db:local": "node scripts/local-postgres.mjs",
+    "db:migrate": "npm run migrate -w server",
+    "db:seed": "npm run seed -w server",
+    "db:reset": "npm run reset -w server",
+    "postinstall": "npm run build -w packages/shared && npm run generate -w server",
+    "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w server && npm run typecheck -w apps/pos && npm run typecheck -w apps/admin"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.6.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "embedded-postgres": "18.3.0-beta.17",
+    "pg": "^8.16.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "@embedded-postgres/windows-x64@18.3.0-beta.17": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

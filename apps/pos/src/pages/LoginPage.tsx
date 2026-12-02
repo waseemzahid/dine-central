@@ -1,0 +1,214 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Icon } from '../components/icons';
+import { post } from '../lib/api';
+import { landingFor } from '../lib/landing';
+import { useSession, type Session } from '../lib/session';
+
+type Mode = 'pin' | 'email';
+
+export function LoginPage() {
+  const { tillSlug, setSession } = useSession();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<Mode>('pin');
+  const [slug, setSlug] = useState(tillSlug ?? 'demo');
+  const [editSlug, setEditSlug] = useState(!tillSlug);
+  const [pin, setPin] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(false);
+
+  async function submit(body: unknown, path: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const session = await post<Session>(path, body);
+      setSession(session);
+      const to = landingFor(session.user.role);
+      // The back office is a separate app on the same address: load it fully.
+      if (to.startsWith('/admin')) window.location.assign(to);
+      else navigate(to);
+    } catch (e) {
+      setError((e as Error).message);
+      setPin('');
+      setShake(true);
+      setTimeout(() => setShake(false), 400);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function press(k: string) {
+    if (busy) return;
+    if (k === 'C') return setPin('');
+    if (k === '⌫') return setPin((p) => p.slice(0, -1));
+    const next = (pin + k).slice(0, 4);
+    setPin(next);
+    if (next.length === 4) void submit({ restaurantSlug: slug, pin: next }, '/auth/pin-login');
+  }
+
+  // Physical keyboards work on the PIN pad too.
+  useEffect(() => {
+    if (mode !== 'pin' || editSlug) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) press(e.key);
+      if (e.key === 'Backspace') press('⌫');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  return (
+    <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
+      <BrandPanel />
+
+      <div className="flex items-center justify-center p-6">
+        <div className="w-full max-w-sm animate-rise">
+          <p className="text-3xl font-extrabold tracking-tight lg:hidden">
+            dine<span className="text-brand-600">central</span>
+          </p>
+          <h1 className="mt-4 text-[28px] font-extrabold tracking-tight lg:mt-0">
+            {mode === 'pin' ? 'Who’s on shift?' : 'Owner / manager sign in'}
+          </h1>
+
+          <div className="mt-5 grid grid-cols-2 rounded-full bg-sand p-1 text-sm font-bold">
+            {(['pin', 'email'] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => {
+                  setMode(m);
+                  setError(null);
+                }}
+                className={`min-h-10 rounded-full transition ${mode === m ? 'bg-brand-600 text-white shadow-ember' : 'text-muted'}`}
+              >
+                {m === 'pin' ? 'Staff PIN' : 'Owner / Manager'}
+              </button>
+            ))}
+          </div>
+
+          {mode === 'pin' ? (
+            <div className="mt-6">
+              {editSlug ? (
+                <label className="block text-xs font-semibold tracking-wider text-muted uppercase">
+                  Restaurant code
+                  <input
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value.trim())}
+                    onBlur={() => slug && setEditSlug(false)}
+                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base tracking-normal text-ink normal-case outline-none focus:ring-4 focus:ring-brand-100"
+                  />
+                </label>
+              ) : (
+                <button
+                  onClick={() => setEditSlug(true)}
+                  className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-card ring-1 ring-line"
+                >
+                  <span className="size-2 rounded-full bg-emerald-500" /> Till for{' '}
+                  <span className="text-brand-600">{slug}</span>
+                  <Icon name="pencil" size={13} className="text-muted" />
+                </button>
+              )}
+
+              <div
+                className={`my-7 flex justify-center gap-4 ${shake ? 'animate-[shake_.35s]' : ''}`}
+                aria-label={`${pin.length} of 4 digits entered`}
+              >
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className={`size-4 rounded-full transition ${i < pin.length ? 'scale-110 bg-brand-600 shadow-ember' : 'bg-stone-200'}`}
+                  />
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map((k) => (
+                  <button
+                    key={k}
+                    disabled={busy}
+                    onClick={() => press(k)}
+                    className={`h-[68px] rounded-2xl text-2xl font-semibold shadow-card ring-1 ring-line transition active:scale-95 active:bg-brand-100 disabled:opacity-50 ${
+                      k === 'C' || k === '⌫' ? 'bg-sand text-muted' : 'bg-white'
+                    }`}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <form
+              className="mt-6 space-y-3.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit({ email, password }, '/auth/login');
+              }}
+            >
+              <input
+                type="email"
+                required
+                placeholder="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-xl border border-line bg-white px-4 py-3.5 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+              />
+              <input
+                type="password"
+                required
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-line bg-white px-4 py-3.5 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+              />
+              <button
+                disabled={busy}
+                className="min-h-13 w-full rounded-2xl bg-brand-600 font-bold text-white shadow-ember transition hover:bg-brand-700 disabled:opacity-50"
+              >
+                {busy ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+          )}
+
+          {error && (
+            <p className="mt-5 rounded-xl bg-red-50 px-4 py-2.5 text-center text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Left half: the deck's cover, in the app. */
+export function BrandPanel() {
+  return (
+    <div className="relative hidden overflow-hidden bg-espresso p-12 text-white lg:flex lg:flex-col">
+      <div className="pointer-events-none absolute -top-40 -right-40 size-[38rem] rounded-full bg-brand-600/25 blur-3xl" />
+      <div className="pointer-events-none absolute right-16 bottom-24 size-72 rounded-full border border-white/10" />
+      <div className="pointer-events-none absolute right-4 bottom-12 size-[26rem] rounded-full border border-dashed border-white/10" />
+      <span className="w-fit rounded-full border border-brand-500/60 px-4 py-1.5 text-xs font-bold tracking-[0.2em] text-brand-400">
+        ✦ RESTAURANT POS
+      </span>
+      <p className="mt-auto text-[88px] leading-[0.92] font-extrabold tracking-tight">
+        dine
+        <br />
+        <span className="text-brand-500">central</span>
+      </p>
+      <p className="mt-6 text-2xl font-bold">
+        — One platform. <span className="text-brand-500">Total control.</span>
+      </p>
+      <p className="mt-3 max-w-md text-stone-400">
+        Tap the menu, send to the kitchen, charge the bill — one screen, zero re-keying.
+      </p>
+      <div className="mt-10 flex gap-2 text-sm">
+        {['Dine-in', 'Takeaway', 'Delivery'].map((t) => (
+          <span key={t} className="rounded-full bg-white/10 px-4 py-2 font-semibold">
+            {t}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

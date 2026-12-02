@@ -1,0 +1,22 @@
+import { z } from 'zod';
+
+/** Basis points: 1600 = 16.00%. Capped at 100%. */
+const basisPoints = z.number().int().min(0).max(10000);
+
+export const updateSettingsSchema = z
+  .object({
+    currency: z.string().trim().length(3).toUpperCase(),
+    currencySymbol: z.string().trim().min(1).max(5),
+    taxLabel: z.string().trim().min(1).max(20),
+    taxRateBp: basisPoints,
+    cardTaxRateBp: basisPoints.nullable(),
+    serviceChargeBp: basisPoints,
+    pricesIncludeTax: z.boolean(),
+    timezone: z.string().trim().min(1),
+    receiptHeader: z.string().max(500).nullable(),
+    receiptFooter: z.string().max(500).nullable(),
+    invoicePrefix: z.string().trim().max(10),
+  })
+  .partial()
+  .strict();
+export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;

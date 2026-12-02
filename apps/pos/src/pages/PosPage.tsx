@@ -1,0 +1,560 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Icon, type IconName } from '../components/icons';
+import { CartPanel } from '../components/pos/CartPanel';
+import { ItemSheet, ruleLabel } from '../components/pos/ItemSheet';
+import { OrdersDrawer } from '../components/pos/OrdersDrawer';
+import { Toasts, toast } from '../components/pos/Toasts';
+import { ComboArt, DishArt, initials, TagPill } from '../components/ui';
+import { post } from '../lib/api';
+import { cartTotals, useCart, type CartLine } from '../lib/cart';
+import { useMenu, useMoney, type PosCombo, type PosItem } from '../lib/menu';
+import { orderPlace, useOrder, useOrders } from '../lib/orders';
+import { onLive, useLive } from '../lib/realtime';
+import { useSession } from '../lib/session';
+import { chimeReady, unlockSound } from '../lib/sound';
+
+/** The back office, on the same address under /admin. */
+const ADMIN_URL = '/admin/';
+const DEALS = '__deals';
+
+/**
+ * The till (Days 6–10): category tabs, a tap-to-add grid, search, and the order panel.
+ * Orders are saved and sent to the kitchen from here; the kitchen's progress comes back live.
+ */
+export function PosPage() {
+  const menu = useMenu();
+  const money = useMoney();
+  const cart = useCart();
+  const [tab, setTab] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [sheet, setSheet] = useState<{ item: PosItem; line?: CartLine } | null>(null);
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [bump, setBump] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const data = menu.data;
+  const groupsById = useMemo(
+    () => new Map((data?.modifierGroups ?? []).map((g) => [g.id, g])),
+    [data],
+  );
+  const allItems = useMemo(() => data?.categories.flatMap((c) => c.items) ?? [], [data]);
+
+  // "/" jumps to search, Esc clears it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Sound needs one tap on the page before the browser allows it.
+  useEffect(() => {
+    const unlock = () => unlockSound();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
+  // The kitchen marked food ready: tell whoever is on this till, once per ticket.
+  useEffect(() => {
+    const told = new Set<string>();
+    const offReady = onLive('kot:changed', (k) => {
+      if (k.status !== 'READY' || told.has(k.id)) return;
+      told.add(k.id);
+      chimeReady();
+      const mine = useCart.getState().orderId === k.orderId;
+      toast({
+        tone: 'ready',
+        text: `${orderPlace(k)} · KOT #${k.kotNo} is ready to serve`,
+        action: mine ? undefined : { label: 'Orders', onClick: () => setOrdersOpen(true) },
+      });
+    });
+    const offMenu = onLive('menu:changed', () => toast('Menu updated: sold-out dishes refreshed'));
+    return () => {
+      offReady();
+      offMenu();
+    };
+  }, []);
+
+  const needle = q.trim().toLowerCase();
+  const showDeals = !needle && tab === DEALS;
+  const items = needle
+    ? allItems.filter((i) => i.name.toLowerCase().includes(needle))
+    : tab && tab !== DEALS
+      ? (data?.categories.find((c) => c.id === tab)?.items ?? [])
+      : tab === DEALS
+        ? []
+        : allItems;
+  const combos = needle
+    ? (data?.combos ?? []).filter((c) => c.name.toLowerCase().includes(needle))
+    : showDeals || !tab
+      ? (data?.combos ?? [])
+      : [];
+
+  const groupsFor = (item: PosItem) =>
+    item.modifierGroupIds
+      .flatMap((id) => groupsById.get(id) ?? [])
+      .filter((g) => g.modifiers.length);
+
+  function flashCard(id: string) {
+    setBump(id);
+    setTimeout(() => setBump((b) => (b === id ? null : b)), 350);
+  }
+
+  /** One tap adds a plain dish; dishes with sizes or add-ons open the picker. */
+  function tapItem(item: PosItem) {
+    if (item.variants.length || groupsFor(item).length) return setSheet({ item });
+    cart.add({
+      kind: 'item',
+      refId: item.id,
+      name: item.name,
+      variantId: null,
+      variantName: null,
+      modifiers: [],
+      unitPaisa: item.pricePaisa,
+      quantity: 1,
+      note: '',
+      taxInclusive: item.taxInclusive,
+    });
+    flashCard(item.id);
+  }
+
+  function tapCombo(c: PosCombo) {
+    cart.add({
+      kind: 'combo',
+      refId: c.id,
+      name: c.name,
+      variantId: null,
+      variantName: null,
+      modifiers: [],
+      unitPaisa: c.pricePaisa,
+      quantity: 1,
+      note: '',
+      taxInclusive: null,
+      contents: c.items.map(
+        (i) => `${i.quantity}× ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`,
+      ),
+    });
+    flashCard(c.id);
+  }
+
+  function editLine(line: CartLine) {
+    const item = allItems.find((i) => i.id === line.refId);
+    if (line.kind === 'item' && item) setSheet({ item, line });
+  }
+
+  const saved = useOrder(cart.orderId).data;
+  const totals = cartTotals(
+    cart.lines,
+    cart.discount,
+    cart.orderType,
+    data?.settings,
+    saved?.id === cart.orderId ? saved.items : [],
+  );
+  const tabs = [
+    { id: null as string | null, name: 'All' },
+    ...(data?.categories.filter((c) => c.items.length) ?? []),
+    ...(data?.combos.length ? [{ id: DEALS, name: 'Deals' }] : []),
+  ];
+
+  return (
+    <div className="flex h-dvh overflow-hidden">
+      <Rail onOrders={() => setOrdersOpen(true)} />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar q={q} setQ={setQ} searchRef={searchRef} onOrders={() => setOrdersOpen(true)} />
+
+        <div className="flex min-h-0 flex-1 gap-5 px-5 pt-5 lg:px-6">
+          {/* ───── Menu ───── */}
+          <main className="flex min-w-0 flex-1 flex-col">
+            <div className="flex items-center gap-3.5">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-600">
+                <Icon name="pos" size={24} />
+              </span>
+              <div>
+                <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
+                  Point of Sale
+                </h1>
+                <Subtitle />
+              </div>
+            </div>
+
+            <nav
+              aria-label="Categories"
+              className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+            >
+              {tabs.map((t) => {
+                const on = !needle && tab === t.id;
+                return (
+                  <button
+                    key={t.id ?? 'all'}
+                    onClick={() => {
+                      setTab(t.id);
+                      setQ('');
+                    }}
+                    className={`min-h-11 shrink-0 rounded-full px-5 text-[15px] font-semibold transition active:scale-95 ${
+                      on
+                        ? 'bg-ink text-white shadow-md'
+                        : 'border border-line bg-white text-stone-700 hover:border-stone-300'
+                    }`}
+                  >
+                    {t.name}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="-mx-2 mt-3 flex-1 overflow-y-auto px-2 pb-28 lg:pb-6">
+              {menu.isLoading && <SkeletonGrid />}
+              {menu.isError && (
+                <p className="mt-10 text-center text-red-600">
+                  Could not load the menu. Check the connection.
+                </p>
+              )}
+              {needle && !items.length && !combos.length && (
+                <p className="mt-16 text-center text-muted">Nothing on the menu matches “{q}”.</p>
+              )}
+
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-3.5">
+                {combos.map((c) => (
+                  <li key={c.id}>
+                    <Card
+                      bumped={bump === c.id}
+                      onTap={() => tapCombo(c)}
+                      art={
+                        <ComboArt
+                          names={c.items.map((i) => i.name)}
+                          imageUrl={c.imageUrl}
+                          className="aspect-[4/3] rounded-2xl"
+                        />
+                      }
+                      badge={
+                        <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+                          Deal
+                        </span>
+                      }
+                      name={c.name}
+                      sub={c.items.map((i) => i.name).join(' + ')}
+                      price={money(c.pricePaisa)}
+                    />
+                  </li>
+                ))}
+                {items.map((item) => {
+                  const groups = groupsFor(item);
+                  const sub = [
+                    item.variants.length ? item.variants.map((v) => v.name).join(' / ') : null,
+                    groups.length ? 'add-ons' : null,
+                  ].filter(Boolean);
+                  const qty = cart.lines
+                    .filter((l) => l.refId === item.id)
+                    .reduce((a, l) => a + l.quantity, 0);
+                  return (
+                    <li key={item.id}>
+                      <Card
+                        bumped={bump === item.id}
+                        onTap={() => tapItem(item)}
+                        art={
+                          <DishArt
+                            name={item.name}
+                            imageUrl={item.imageUrl}
+                            className="aspect-[4/3] rounded-2xl"
+                            plate="h-[66%] w-auto"
+                          />
+                        }
+                        badge={item.tags.slice(0, 2).map((t) => (
+                          <TagPill key={t} tag={t} className="shadow-sm" />
+                        ))}
+                        name={item.name}
+                        sub={sub.length ? `Tap to choose · ${sub.join(' · ')}` : 'Tap to add'}
+                        price={`${item.variants.length > 1 ? 'from ' : ''}${money(item.pricePaisa)}`}
+                        count={qty}
+                        hint={groups.length ? groups.map(ruleLabel).join(' · ') : undefined}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </main>
+
+          {/* ───── Order (side panel on wide screens) ───── */}
+          <aside className="hidden w-[380px] shrink-0 pb-5 lg:block xl:w-[400px]">
+            <CartPanel onEditLine={editLine} />
+          </aside>
+        </div>
+      </div>
+
+      {/* ───── Order (drawer on tablets in portrait) ───── */}
+      <button
+        onClick={() => setCartOpen(true)}
+        className="fixed inset-x-5 bottom-5 z-30 flex min-h-16 items-center justify-between rounded-2xl bg-ink px-6 text-white shadow-lift lg:hidden"
+      >
+        <span className="flex items-center gap-3 font-bold">
+          <span className="num flex size-8 items-center justify-center rounded-full bg-brand-600 text-sm">
+            {totals.itemCount}
+          </span>
+          View order
+        </span>
+        <span className="num text-lg font-extrabold">{money(totals.total)}</span>
+      </button>
+      {cartOpen && (
+        <div
+          className="fixed inset-0 z-40 flex animate-fade justify-end bg-espresso/45 lg:hidden"
+          onMouseDown={(e) => e.target === e.currentTarget && setCartOpen(false)}
+        >
+          <div className="h-full w-full max-w-[420px] animate-rise p-3">
+            <CartPanel onEditLine={editLine} />
+          </div>
+        </div>
+      )}
+
+      {sheet && (
+        <ItemSheet
+          item={sheet.item}
+          line={sheet.line}
+          groups={groupsFor(sheet.item)}
+          onClose={() => setSheet(null)}
+          onSave={(line) => {
+            if (sheet.line) cart.replace(sheet.line.key, line);
+            else {
+              cart.add(line);
+              flashCard(sheet.item.id);
+            }
+            setSheet(null);
+          }}
+        />
+      )}
+
+      {ordersOpen && <OrdersDrawer onClose={() => setOrdersOpen(false)} />}
+      <Toasts />
+    </div>
+  );
+}
+
+function Card(props: {
+  art: React.ReactNode;
+  badge?: React.ReactNode;
+  name: string;
+  sub: string;
+  price: string;
+  hint?: string;
+  count?: number;
+  bumped: boolean;
+  onTap: () => void;
+}) {
+  return (
+    <button
+      onClick={props.onTap}
+      className={`group relative flex h-full w-full flex-col rounded-3xl border bg-white p-2 text-left shadow-card transition duration-150 select-none hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97] ${
+        props.bumped ? 'scale-[.97] border-brand-400 ring-4 ring-brand-100' : 'border-line'
+      }`}
+    >
+      <div className="relative">
+        {props.art}
+        <div className="absolute top-2 left-2 flex flex-wrap gap-1">{props.badge}</div>
+        {props.count ? (
+          <span className="num absolute top-2 right-2 flex size-7 animate-pop items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white shadow-ember">
+            {props.count}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex flex-1 flex-col px-1.5 pt-2.5 pb-1">
+        <p className="leading-tight font-bold">{props.name}</p>
+        <p className="mt-0.5 line-clamp-1 text-xs text-muted">{props.sub}</p>
+        <div className="mt-auto flex items-center justify-between pt-2.5">
+          <span className="num text-[16px] font-extrabold text-brand-600">{props.price}</span>
+          <span className="flex size-9 items-center justify-center rounded-full bg-brand-600 text-white shadow-ember transition group-active:scale-90">
+            <Icon name="plus" size={18} strokeWidth={2.4} />
+          </span>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function Subtitle() {
+  const session = useSession((s) => s.session);
+  const { orderType, table, orderNo } = useCart();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const where =
+    orderType === 'DINE_IN'
+      ? table
+        ? `Table ${table.label}`
+        : 'Dine-in'
+      : orderType === 'TAKEAWAY'
+        ? 'Takeaway'
+        : 'Delivery';
+  return (
+    <p className="text-sm text-muted">
+      {session?.restaurant.name} · {orderNo ? `#${orderNo} · ` : ''}
+      {where} · {now.toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })}
+    </p>
+  );
+}
+
+function TopBar(props: {
+  q: string;
+  setQ: (q: string) => void;
+  searchRef: React.RefObject<HTMLInputElement | null>;
+  onOrders: () => void;
+}) {
+  const session = useSession((s) => s.session);
+  const online = useLive((s) => s.online);
+  const orders = useOrders().data ?? [];
+  const ready = orders.reduce((a, o) => a + o.readyCount, 0);
+  return (
+    <header className="flex items-center gap-4 border-b border-line bg-white/80 px-5 py-3 backdrop-blur-md lg:px-6">
+      <label className="flex min-h-11 w-full max-w-md items-center gap-2 rounded-full bg-sand px-4 text-muted focus-within:ring-4 focus-within:ring-brand-100">
+        <Icon name="search" size={18} />
+        <input
+          ref={props.searchRef}
+          value={props.q}
+          onChange={(e) => props.setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && props.setQ('')}
+          placeholder="Search dishes…"
+          aria-label="Search dishes"
+          className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
+        />
+        <kbd className="hidden rounded-md border border-line bg-white px-1.5 text-xs sm:block">
+          /
+        </kbd>
+      </label>
+      <div className="ml-auto flex items-center gap-3">
+        <button
+          onClick={props.onOrders}
+          className="relative flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-bold hover:border-stone-300"
+        >
+          <Icon name="list" size={18} className="text-brand-600" />
+          Orders
+          <span className="num rounded-full bg-ink px-1.5 text-xs text-white">{orders.length}</span>
+          {ready > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 animate-pop items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white ring-2 ring-white">
+              {ready}
+            </span>
+          )}
+        </button>
+        <span
+          title={online ? 'Connected: kitchen updates arrive instantly' : 'Reconnecting…'}
+          className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold sm:flex ${
+            online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+          }`}
+        >
+          <span
+            className={`size-1.5 rounded-full ${online ? 'animate-pulse bg-emerald-500' : 'bg-amber-500'}`}
+          />
+          {online ? 'Live' : 'Offline'}
+        </span>
+        <span className="flex items-center gap-2.5">
+          <span className="flex size-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
+            {initials(session?.user.name ?? '')}
+          </span>
+          <span className="hidden text-sm leading-tight sm:block">
+            <span className="block font-semibold">{session?.user.name}</span>
+            <span className="text-xs text-muted capitalize">
+              {session?.user.role.toLowerCase()}
+            </span>
+          </span>
+        </span>
+      </div>
+    </header>
+  );
+}
+
+/** Narrow dark rail on tablets, the deck's full sidebar on wide screens. */
+function Rail({ onOrders }: { onOrders: () => void }) {
+  const { session, clear } = useSession();
+  const canAdmin = session?.user.role === 'OWNER' || session?.user.role === 'MANAGER';
+  const soon: { label: string; icon: IconName }[] = [
+    { label: 'Tables', icon: 'table' },
+    { label: 'Delivery', icon: 'delivery' },
+  ];
+
+  async function signOut() {
+    if (session) await post('/auth/logout', { refreshToken: session.refreshToken }).catch(() => {});
+    clear();
+  }
+
+  const row =
+    'flex min-h-12 items-center justify-center gap-3 rounded-2xl px-3 text-[14px] font-medium whitespace-nowrap transition xl:justify-start';
+  return (
+    <aside className="flex w-[84px] shrink-0 flex-col bg-espresso px-3 py-5 text-stone-300 xl:w-[232px] xl:px-4">
+      <p className="text-center text-[22px] leading-none font-extrabold tracking-tight text-white xl:px-2 xl:text-left xl:text-[24px]">
+        <span className="xl:hidden">
+          d<span className="text-brand-500">c</span>
+        </span>
+        <span className="hidden xl:inline">
+          dine<span className="text-brand-500">central</span>
+        </span>
+      </p>
+      <p className="mt-1.5 hidden px-2 text-[10px] font-semibold tracking-[0.22em] text-stone-500 xl:block">
+        RESTAURANT POS
+      </p>
+
+      <nav className="mt-8 space-y-1">
+        <span className={`${row} bg-brand-600 text-white shadow-ember`}>
+          <Icon name="pos" size={20} />
+          <span className="hidden xl:inline">Point of Sale</span>
+        </span>
+        <button onClick={onOrders} className={`${row} w-full text-stone-200 hover:bg-espresso-700`}>
+          <Icon name="billing" size={20} />
+          <span className="hidden xl:inline">Orders</span>
+        </button>
+        <Link to="/kitchen" className={`${row} text-stone-200 hover:bg-espresso-700`}>
+          <Icon name="chef" size={20} />
+          <span className="hidden xl:inline">Kitchen display</span>
+        </Link>
+        {soon.map((l) => (
+          <span
+            key={l.label}
+            title={`${l.label}: arrives later in the build plan`}
+            className={`${row} cursor-default text-stone-500`}
+          >
+            <Icon name={l.icon} size={20} />
+            <span className="hidden xl:inline">{l.label}</span>
+            <span className="ml-auto hidden rounded-full bg-espresso-700 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-stone-400 xl:inline">
+              SOON
+            </span>
+          </span>
+        ))}
+        {canAdmin && (
+          <a href={ADMIN_URL} className={`${row} text-stone-200 hover:bg-espresso-700`}>
+            <Icon name="menu" size={20} />
+            <span className="hidden xl:inline">Back office</span>
+          </a>
+        )}
+      </nav>
+
+      <button
+        onClick={signOut}
+        className={`${row} mt-auto text-stone-400 hover:bg-espresso-700 hover:text-white`}
+        title="Sign out / switch staff"
+      >
+        <Icon name="logout" size={20} />
+        <span className="hidden xl:inline">Switch staff</span>
+      </button>
+    </aside>
+  );
+}
+
+function SkeletonGrid() {
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-3.5">
+      {Array.from({ length: 12 }, (_, i) => (
+        <li key={i} className="h-60 animate-pulse rounded-3xl bg-white/70" />
+      ))}
+    </ul>
+  );
+}
