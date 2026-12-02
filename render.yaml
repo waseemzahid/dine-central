@@ -5,7 +5,7 @@ services:
     name: dine-central-api
     runtime: node
     plan: free
-    region: singapore # closest Render region to Pakistan
+    region: ohio # same place as the Neon database (aws us-east-2): every query stays local
     branch: main
     healthCheckPath: /api/health
     # Installs everything (TypeScript and the Prisma CLI are dev tools), builds shared + API.
