@@ -12,6 +12,11 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173,http://localhost:5174'),
   /** Where dish photos are written when no S3 bucket is configured. */
   UPLOAD_DIR: z.string().default('uploads'),
+  /**
+   * How many proxies sit in front of the API, so rate limits see the guest's real IP.
+   * 1 = one proxy (Nginx or Render). 2 = Vercel's /api rewrite in front of Render.
+   */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
 });
 
 const parsed = envSchema.safeParse(process.env);

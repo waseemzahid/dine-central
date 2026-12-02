@@ -59,11 +59,16 @@ export function useRealtime() {
 
   useEffect(() => {
     if (!restaurantId) return;
-    const socket: Socket = io({
+    const options = {
       path: '/api/socket.io',
       transports: ['websocket'],
-      auth: (cb) => cb({ token: useSession.getState().session?.accessToken }),
-    });
+      auth: (cb: (data: object) => void) =>
+        cb({ token: useSession.getState().session?.accessToken }),
+    };
+    // In development the socket goes through Vite's /api proxy. On Vercel, rewrites cannot
+    // carry WebSockets, so the live connection goes straight to the API (VITE_SOCKET_URL).
+    const url = import.meta.env.VITE_SOCKET_URL as string | undefined;
+    const socket: Socket = url ? io(url, options) : io(options);
 
     socket.on('connect', () => {
       useLive.setState({ online: true });

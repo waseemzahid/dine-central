@@ -12,6 +12,7 @@
     "predev": "node scripts/check-ports.mjs",
     "dev": "concurrently -n api,pos,admin -c blue,magenta,green \"npm run dev -w server\" \"npm run dev -w apps/pos\" \"npm run dev -w apps/admin\"",
     "build": "npm run build -w packages/shared && npm run build -w server && npm run build -w apps/pos && npm run build -w apps/admin",
+    "build:web": "node scripts/build-web.mjs",
     "test": "npm run test -w packages/shared && npm run test -w server",
     "lint": "eslint .",
     "format": "prettier --write .",

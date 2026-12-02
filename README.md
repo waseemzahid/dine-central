@@ -50,7 +50,19 @@ With Docker, also create the test database once: `docker compose exec postgres c
 
 Owners and managers reach the till from the back office sidebar, and the back office from the till's. One sign-in covers both. Open the Kitchen Display in a second window next to the till to watch tickets arrive.
 
-In production, serve `apps/pos/dist` at `/` and `apps/admin/dist` at `/admin/` on the same domain, with `/api` (including the `/api/socket.io` WebSocket) proxied to the API.
+## Deploy (Vercel + Render + Neon)
+
+| Piece                        | Host   | Config                                            |
+| ---------------------------- | ------ | ------------------------------------------------- |
+| Till + back office (one URL) | Vercel | `vercel.json` → `npm run build:web` → `web-dist/` |
+| API + Socket.IO              | Render | `render.yaml` (Blueprint)                         |
+| PostgreSQL                   | Neon   | `DATABASE_URL` on Render (direct, not pooled)     |
+
+Vercel forwards `/api/*` to Render, so the browser only ever sees the Vercel address. The live socket connects straight to Render (`VITE_SOCKET_URL` in `apps/pos/.env.production`) because Vercel rewrites cannot carry WebSockets. If Render gives the service a different URL than `https://dine-central-api.onrender.com`, change it in **both** `vercel.json` and `apps/pos/.env.production`.
+
+Render applies migrations on every start (`prisma migrate deploy`). Load the demo data into Neon once from your machine: `DATABASE_URL="<neon url>" npm run db:seed` (this also creates the demo owner `owner@demo.dinecentral.pk` / `demo1234`: change it before real use).
+
+Free Render services sleep after 15 minutes without traffic; the first request then takes up to a minute. Dish photos are stored on Render's disk, which is wiped on every deploy until S3 is set up.
 
 ## Scripts
 

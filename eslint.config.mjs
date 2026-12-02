@@ -4,7 +4,15 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'server/src/generated/**', '.pgdata/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      'web-dist/**',
+      '**/node_modules/**',
+      'server/src/generated/**',
+      '.pgdata/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,

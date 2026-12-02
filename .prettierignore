@@ -1,5 +1,6 @@
 node_modules
 dist
+web-dist
 .pgdata
 server/src/generated
 package-lock.json

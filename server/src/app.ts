@@ -17,7 +17,7 @@ import { staffRouter } from './routes/staff.js';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1); // behind Nginx in production
+  app.set('trust proxy', env.TRUST_PROXY); // see TRUST_PROXY in env.ts
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()), credentials: true }));
   app.use(express.json({ limit: '1mb' }));
