@@ -18,6 +18,7 @@ import {
   type Order,
   type OrderLine,
 } from '../../lib/orders';
+import { printKot } from '../../lib/print';
 import { useSession } from '../../lib/session';
 import { Icon } from '../icons';
 import { Modal, inputCls } from '../ui';
@@ -30,10 +31,6 @@ const TYPES: { id: OrderType; label: string }[] = [
 ];
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
-
-/** Opens the printable 80 mm ticket in a small window. */
-export const printKot = (kotId: string) =>
-  window.open(`/print/kot/${kotId}`, `kot-${kotId}`, 'width=420,height=640');
 
 /**
  * The "Current order" panel from the deck. New items live on this till until they are sent;
@@ -255,6 +252,15 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
                 </span>
               )}
               <span className="h-px flex-1 bg-line" />
+              {lines[0].kotId && (
+                <button
+                  onClick={() => printKot(lines[0].kotId!)}
+                  aria-label={`Print ${title}`}
+                  className="-my-1 flex min-h-8 items-center gap-1 rounded-full px-2 tracking-normal normal-case hover:bg-sand hover:text-ink"
+                >
+                  <Icon name="printer" size={14} /> Print
+                </button>
+              )}
             </p>
             <ul className="space-y-1.5">
               {lines.map((l) => (

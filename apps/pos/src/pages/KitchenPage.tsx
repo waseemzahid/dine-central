@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/icons';
-import { printKot } from '../components/pos/CartPanel';
+import { printKot } from '../lib/print';
 import { Toasts, toast } from '../components/pos/Toasts';
 import { initials } from '../components/ui';
 import { patch, post } from '../lib/api';

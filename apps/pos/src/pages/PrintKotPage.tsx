@@ -16,12 +16,28 @@ export function PrintKotPage() {
   const restaurant = useSession((s) => s.session?.restaurant.name);
   const kot = useQuery({ queryKey: ['kot', id], queryFn: () => api<Kot>(`/kots/${id}`) });
 
+  // Inside the till's hidden print frame (lib/print.ts) the till is told if the ticket fails.
+  const embedded = new URLSearchParams(window.location.search).has('embed');
+
   useEffect(() => {
     if (!kot.data) return;
     document.title = `KOT #${kot.data.kotNo}`;
-    const t = setTimeout(() => window.print(), 300);
-    return () => clearTimeout(t);
+    let cancelled = false;
+    // Wait for the fonts, or the first print can come out in a fallback font.
+    void document.fonts.ready.then(() =>
+      setTimeout(() => {
+        if (!cancelled) window.print();
+      }, 150),
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [kot.data]);
+
+  useEffect(() => {
+    if (embedded && kot.isError)
+      window.parent.postMessage({ type: 'kot-print-failed' }, window.location.origin);
+  }, [embedded, kot.isError]);
 
   if (kot.isError) return <p className="p-6">Could not load this ticket.</p>;
   if (!kot.data) return <p className="p-6">Loading ticket…</p>;
