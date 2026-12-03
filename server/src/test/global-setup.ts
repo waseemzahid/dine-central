@@ -6,7 +6,7 @@ export default function setup() {
     process.env.TEST_DATABASE_URL ??
     'postgresql://dine:dine@localhost:5432/dine_central_test?schema=public';
   execSync('npx prisma migrate deploy', {
-    env: { ...process.env, DATABASE_URL: url },
+    env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
     stdio: 'pipe',
   });
 }

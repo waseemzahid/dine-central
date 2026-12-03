@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { UPLOADS_PREFIX } from '@dine/shared';
 import { env } from '../env.js';
-import { badRequest } from './errors.js';
+import { badRequest, HttpError } from './errors.js';
 
 /** Absolute folder that local uploads are written to and served from. */
 export const storageRoot = isAbsolute(env.UPLOAD_DIR)
@@ -23,15 +23,37 @@ export function sniffImage(buf: Buffer): ImageKind | null {
   return null;
 }
 
+const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
+
 /**
  * Stores a dish photo and returns the URL to save on the dish.
- * Local disk for now; an S3 driver goes behind this same function on deploy day.
+ *  - Vercel Blob when BLOB_READ_WRITE_TOKEN is set (Vercel adds it when a Blob store is
+ *    connected to the project): returns a public https:// URL.
+ *  - Otherwise local disk, served from /api/uploads/ (development, or one long-lived server).
  */
 export async function saveImage(restaurantId: string, data: Buffer): Promise<string> {
   const kind = sniffImage(data);
   if (!kind) throw badRequest('Upload a JPG, PNG or WebP image', 'BAD_IMAGE');
 
   const fileName = `${randomUUID()}.${kind.ext}`;
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const { put } = await import('@vercel/blob');
+    const blob = await put(`dishes/${restaurantId}/${fileName}`, data, {
+      access: 'public',
+      contentType: MIME[kind.ext],
+      cacheControlMaxAge: 365 * 24 * 60 * 60,
+    });
+    return blob.url;
+  }
+  if (process.env.VERCEL) {
+    // A serverless disk is thrown away after each request, so a saved photo would vanish.
+    throw new HttpError(
+      503,
+      'Photo storage is not set up. In Vercel, open Storage and connect a Blob store to this project.',
+      'NO_PHOTO_STORAGE',
+    );
+  }
   const dir = join(storageRoot, restaurantId);
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, fileName), data);

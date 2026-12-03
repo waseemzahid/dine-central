@@ -372,7 +372,7 @@ menuRouter.patch('/items/:id/availability', canToggleStock, async (req, res) => 
   const { isAvailable } = availabilitySchema.parse(req.body);
   await ownedItem(restaurantId, id);
   await prisma.menuItem.update({ where: { id }, data: { isAvailable } });
-  broadcast(restaurantId, 'menu:changed', {}); // tills refetch the menu at once
+  await broadcast(restaurantId, 'menu:changed', {}); // tills refetch the menu at once
   res.json({ id, isAvailable });
 });
 

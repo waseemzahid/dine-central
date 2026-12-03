@@ -532,4 +532,30 @@ describe('orders, KOTs and the kitchen (Days 8–10)', () => {
     });
     expect(refused).toBe('UNAUTHORIZED');
   });
+
+  it('serves the same live updates by polling, for hosts without sockets (Vercel)', async () => {
+    type Feed = {
+      cursor: number;
+      events: { id: number; event: string; payload: { id?: string } }[];
+    };
+    const start = (await get(tokens.chef, '/api/events')).body as Feed;
+    expect(start.events).toEqual([]);
+
+    const o = await post(tokens.waiter1, '/api/orders', {
+      type: 'TAKEAWAY',
+      items: [naanLine()],
+      action: 'kot',
+    });
+    const feed = (await get(tokens.chef, `/api/events?after=${start.cursor}`)).body as Feed;
+    expect(feed.events.map((e) => e.event)).toEqual(['order:changed', 'kot:new']);
+    expect(feed.events[1].payload.id).toBe(o.body.kotId);
+    expect(feed.cursor).toBe(feed.events[1].id);
+
+    // Nothing new since the last poll; and another restaurant never sees these events.
+    expect((await get(tokens.chef, `/api/events?after=${feed.cursor}`)).body.events).toEqual([]);
+    const other = await signup();
+    const theirs = (await get(other.accessToken, `/api/events?after=0`)).body as Feed;
+    expect(theirs.events).toEqual([]);
+    expect((await request(http).get('/api/events')).status).toBe(401);
+  });
 });

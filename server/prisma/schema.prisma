@@ -65,6 +65,7 @@ model Restaurant {
   orderItems      OrderItem[]
   orderItemMods   OrderItemModifier[]
   kots            Kot[]
+  realtimeEvents  RealtimeEvent[]
 
   @@map("restaurants")
 }
@@ -568,4 +569,23 @@ model Kot {
   @@unique([restaurantId, kotNo])
   @@index([restaurantId, status])
   @@map("kots")
+}
+
+// ──────────────────────────── Live updates without sockets ────────────────────────────
+
+/// Every broadcast is also written here, so screens can catch up by polling
+/// GET /api/events?after=<id> where WebSockets are not available (Vercel functions).
+/// Rows are short-lived: anything older than an hour is deleted.
+model RealtimeEvent {
+  id           Int      @id @default(autoincrement())
+  restaurantId String   @map("restaurant_id")
+  event        String
+  payload      Json
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, id])
+  @@index([createdAt])
+  @@map("realtime_events")
 }

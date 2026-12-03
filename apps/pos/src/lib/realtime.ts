@@ -2,7 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { create } from 'zustand';
-import { refreshTokens } from './api';
+import { api, refreshTokens } from './api';
 import { ACTIVE_KOT, type Kot, type Order } from './orders';
 import { useSession } from './session';
 
@@ -49,9 +49,54 @@ export function upsertKot(qc: QueryClient, kot: Kot) {
   });
 }
 
+/** Applies one live event: refresh the matching queries, then tell listening components. */
+function apply(qc: QueryClient, event: string, payload: unknown) {
+  switch (event) {
+    case 'order:changed': {
+      const p = payload as Events['order:changed'];
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+      void qc.invalidateQueries({ queryKey: ['order', p.orderId] });
+      void qc.invalidateQueries({ queryKey: ['floor'] });
+      emit('order:changed', p);
+      break;
+    }
+    case 'kot:new': {
+      const kot = payload as Kot;
+      upsertKot(qc, kot);
+      emit('kot:new', kot);
+      break;
+    }
+    case 'kot:changed': {
+      const kot = payload as Kot;
+      upsertKot(qc, kot);
+      void qc.invalidateQueries({ queryKey: ['kots', 'done'] });
+      void qc.invalidateQueries({ queryKey: ['order', kot.orderId] });
+      emit('kot:changed', kot);
+      break;
+    }
+    case 'menu:changed':
+      void qc.invalidateQueries({ queryKey: ['pos-menu'] });
+      emit('menu:changed', {});
+      break;
+  }
+}
+
+/** Anything could have happened while we were away: refetch what is on screen. */
+function catchUp(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: ['orders'] });
+  void qc.invalidateQueries({ queryKey: ['order'] });
+  void qc.invalidateQueries({ queryKey: ['kots'] });
+  void qc.invalidateQueries({ queryKey: ['floor'] });
+}
+
 /**
- * One socket per signed-in screen. Events refresh the matching queries, so lists, the open
+ * Keeps a signed-in screen live. Events refresh the matching queries, so lists, the open
  * order and the kitchen board all update without anyone pressing refresh.
+ *
+ * Two transports, same events:
+ *  - socket (default): one Socket.IO connection, for a long-lived API server (development).
+ *  - poll (VITE_REALTIME=poll): asks GET /api/events every couple of seconds. Used on Vercel,
+ *    where the API runs as serverless functions that cannot hold a socket open.
  */
 export function useRealtime() {
   const qc = useQueryClient();
@@ -59,57 +104,93 @@ export function useRealtime() {
 
   useEffect(() => {
     if (!restaurantId) return;
-    const options = {
-      path: '/api/socket.io',
-      transports: ['websocket'],
-      auth: (cb: (data: object) => void) =>
-        cb({ token: useSession.getState().session?.accessToken }),
-    };
-    // In development the socket goes through Vite's /api proxy. On Vercel, rewrites cannot
-    // carry WebSockets, so the live connection goes straight to the API (VITE_SOCKET_URL).
-    const url = import.meta.env.VITE_SOCKET_URL as string | undefined;
-    const socket: Socket = url ? io(url, options) : io(options);
-
-    socket.on('connect', () => {
-      useLive.setState({ online: true });
-      // Anything could have happened while we were away: catch up.
-      void qc.invalidateQueries({ queryKey: ['orders'] });
-      void qc.invalidateQueries({ queryKey: ['order'] });
-      void qc.invalidateQueries({ queryKey: ['kots'] });
-      void qc.invalidateQueries({ queryKey: ['floor'] });
-    });
-    socket.on('disconnect', () => useLive.setState({ online: false }));
-    // Network errors retry on their own (socket.active). A refused token does not: refresh
-    // it and try again.
-    socket.on('connect_error', async () => {
-      useLive.setState({ online: false });
-      if (!socket.active && (await refreshTokens())) socket.connect();
-    });
-
-    socket.on('order:changed', (p: Events['order:changed']) => {
-      void qc.invalidateQueries({ queryKey: ['orders'] });
-      void qc.invalidateQueries({ queryKey: ['order', p.orderId] });
-      void qc.invalidateQueries({ queryKey: ['floor'] });
-      emit('order:changed', p);
-    });
-    socket.on('kot:new', (kot: Kot) => {
-      upsertKot(qc, kot);
-      emit('kot:new', kot);
-    });
-    socket.on('kot:changed', (kot: Kot) => {
-      upsertKot(qc, kot);
-      void qc.invalidateQueries({ queryKey: ['kots', 'done'] });
-      void qc.invalidateQueries({ queryKey: ['order', kot.orderId] });
-      emit('kot:changed', kot);
-    });
-    socket.on('menu:changed', () => {
-      void qc.invalidateQueries({ queryKey: ['pos-menu'] });
-      emit('menu:changed', {});
-    });
-
-    return () => {
-      socket.close();
-      useLive.setState({ online: false });
-    };
+    return import.meta.env.VITE_REALTIME === 'poll' ? startPolling(qc) : startSocket(qc);
   }, [restaurantId, qc]);
+}
+
+function startSocket(qc: QueryClient) {
+  const socket: Socket = io({
+    path: '/api/socket.io',
+    transports: ['websocket'],
+    auth: (cb: (data: object) => void) => cb({ token: useSession.getState().session?.accessToken }),
+  });
+
+  socket.on('connect', () => {
+    useLive.setState({ online: true });
+    catchUp(qc);
+  });
+  socket.on('disconnect', () => useLive.setState({ online: false }));
+  // Network errors retry on their own (socket.active). A refused token does not: refresh
+  // it and try again.
+  socket.on('connect_error', async () => {
+    useLive.setState({ online: false });
+    if (!socket.active && (await refreshTokens())) socket.connect();
+  });
+  socket.onAny((event: string, payload: unknown) => apply(qc, event, payload));
+
+  return () => {
+    socket.close();
+    useLive.setState({ online: false });
+  };
+}
+
+/** How often to ask for news: quick while the screen is in view, slower in a background tab. */
+const POLL_MS = 2000;
+const POLL_HIDDEN_MS = 10000;
+const POLL_RETRY_MS = 5000;
+
+type Feed = {
+  cursor: number;
+  events: { id: number; event: string; payload: unknown }[];
+  more?: boolean;
+};
+
+function startPolling(qc: QueryClient) {
+  let cursor: number | null = null;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let busy = false;
+
+  const schedule = (ms: number) => {
+    clearTimeout(timer);
+    if (!stopped) timer = setTimeout(() => void tick(), ms);
+  };
+
+  async function tick() {
+    if (stopped || busy) return;
+    busy = true;
+    let next = document.hidden ? POLL_HIDDEN_MS : POLL_MS;
+    try {
+      const feed = await api<Feed>(cursor === null ? '/events' : `/events?after=${cursor}`);
+      if (stopped) return;
+      const wasOffline = !useLive.getState().online;
+      useLive.setState({ online: true });
+      if (cursor === null || wasOffline) catchUp(qc);
+      for (const e of feed.events) apply(qc, e.event, e.payload);
+      cursor = feed.cursor;
+      if (feed.more) next = 0; // a backlog: fetch the rest straight away
+    } catch {
+      useLive.setState({ online: false });
+      next = POLL_RETRY_MS;
+    } finally {
+      busy = false;
+    }
+    schedule(next);
+  }
+
+  // Coming back to the tab: check at once instead of waiting out the slow interval.
+  const onVisible = () => {
+    if (!document.hidden) schedule(0);
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onVisible);
+  void tick();
+
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('online', onVisible);
+    useLive.setState({ online: false });
+  };
 }

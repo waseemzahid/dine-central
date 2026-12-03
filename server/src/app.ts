@@ -7,6 +7,7 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { authRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 import { comboRouter } from './routes/combos.js';
+import { eventsRouter } from './routes/events.js';
 import { floorRouter } from './routes/floor.js';
 import { kotRouter } from './routes/kots.js';
 import { menuRouter } from './routes/menu.js';
@@ -32,7 +33,8 @@ export function createApp() {
   app.use('/api/floor', floorRouter);
   app.use('/api/orders', orderRouter);
   app.use('/api/kots', kotRouter);
-  // Dish photos. File names are random UUIDs, so a cached copy never goes stale.
+  app.use('/api/events', eventsRouter);
+  // Dish photos stored on local disk (development). On Vercel they live in Vercel Blob. File names are random UUIDs, so a cached copy never goes stale.
   app.use(
     '/api/uploads',
     express.static(storageRoot, {

@@ -122,7 +122,7 @@ modifierRouter.patch(
       data: { isAvailable },
     });
     if (!count) throw notFound('Add-on not found');
-    broadcast(restaurantId, 'menu:changed', {});
+    await broadcast(restaurantId, 'menu:changed', {});
     res.json({ id, isAvailable });
   },
 );

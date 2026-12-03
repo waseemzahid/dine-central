@@ -109,7 +109,7 @@ comboRouter.patch(
     const { isAvailable } = availabilitySchema.parse(req.body);
     await ownedCombo(restaurantId, id);
     await prisma.combo.update({ where: { id }, data: { isAvailable } });
-    broadcast(restaurantId, 'menu:changed', {});
+    await broadcast(restaurantId, 'menu:changed', {});
     res.json({ id, isAvailable });
   },
 );

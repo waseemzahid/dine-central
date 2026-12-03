@@ -51,10 +51,10 @@ kotRouter.get('/:id', async (req, res) => {
 async function announce(restaurantId: string, kotId: string) {
   const kot = await loadKot(restaurantId, kotId);
   if (!kot) throw notFound('Ticket not found');
-  broadcast(restaurantId, 'kot:changed', kot);
+  await broadcast(restaurantId, 'kot:changed', kot);
   const order = await loadOrder(restaurantId, kot.orderId);
   if (order)
-    broadcast(restaurantId, 'order:changed', {
+    await broadcast(restaurantId, 'order:changed', {
       orderId: order.id,
       orderNo: order.orderNo,
       tableId: order.table?.id ?? null,

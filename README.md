@@ -50,19 +50,34 @@ With Docker, also create the test database once: `docker compose exec postgres c
 
 Owners and managers reach the till from the back office sidebar, and the back office from the till's. One sign-in covers both. Open the Kitchen Display in a second window next to the till to watch tickets arrive.
 
-## Deploy (Vercel + Render + Neon)
+## Deploy (Vercel + Neon)
 
-| Piece                        | Host   | Config                                            |
-| ---------------------------- | ------ | ------------------------------------------------- |
-| Till + back office (one URL) | Vercel | `vercel.json` → `npm run build:web` → `web-dist/` |
-| API + Socket.IO              | Render | `render.yaml` (Blueprint)                         |
-| PostgreSQL                   | Neon   | `DATABASE_URL` on Render (direct, not pooled)     |
+Everything runs on one Vercel project; the database is Neon.
 
-Vercel forwards `/api/*` to Render, so the browser only ever sees the Vercel address. The live socket connects straight to Render (`VITE_SOCKET_URL` in `apps/pos/.env.production`) because Vercel rewrites cannot carry WebSockets. If Render gives the service a different URL than `https://dine-central-api.onrender.com`, change it in **both** `vercel.json` and `apps/pos/.env.production`.
+| Piece                        | Where                           | Config                                                    |
+| ---------------------------- | ------------------------------- | --------------------------------------------------------- |
+| Till + back office (one URL) | Vercel static files             | `scripts/build-web.mjs` → `web-dist/`                     |
+| API                          | Vercel Function `api/index.mjs` | wraps `server/dist/app.js`; `/api/*` is rewritten to it   |
+| Live updates                 | `GET /api/events` (polling)     | `VITE_REALTIME=poll` in `apps/pos/.env.production`        |
+| Dish photos                  | Vercel Blob                     | `BLOB_READ_WRITE_TOKEN` (added when a store is connected) |
+| PostgreSQL                   | Neon (aws us-east-2)            | `DATABASE_URL` (pooled) + `DIRECT_URL` (migrations)       |
 
-Render applies migrations on every start (`prisma migrate deploy`). Load the demo data into Neon once from your machine: `DATABASE_URL="<neon url>" npm run db:seed` (this also creates the demo owner `owner@demo.dinecentral.pk` / `demo1234`: change it before real use).
+`vercel.json` runs `scripts/vercel-build.mjs`: it builds the web apps and the API, then applies new migrations to Neon (`prisma migrate deploy`, over `DIRECT_URL`). The function runs in `cle1` (Cleveland), next to the Neon database in Ohio.
 
-Free Render services sleep after 15 minutes without traffic; the first request then takes up to a minute. Dish photos are stored on Render's disk, which is wiped on every deploy until S3 is set up.
+Vercel Functions cannot keep a WebSocket open, so in production tills and kitchen screens ask `GET /api/events?after=<id>` every 2 seconds (10 seconds in a background tab). Every change is written to the `realtime_events` table, which keeps the last hour. Locally the API is a normal server and Socket.IO is used instead; both carry the same events.
+
+Environment variables (Vercel → Settings → Environment Variables):
+
+| Name                | Value                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | Neon **pooled** URL (host has `-pooler`), ending `?sslmode=require`                     |
+| `DIRECT_URL`        | the same URL **without** `-pooler` in the host                                          |
+| `JWT_ACCESS_SECRET` | a long random string                                                                    |
+| `PIN_PEPPER`        | a long random string. **Never change it** once staff have PINs: every PIN stops working |
+
+Do not set `NODE_ENV` there: the build needs the dev tools (TypeScript, Prisma CLI). Then Storage → **Blob** → create a store and connect it to the project, which adds `BLOB_READ_WRITE_TOKEN`.
+
+Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct url>" npm run db:seed` (this creates the demo owner `owner@demo.dinecentral.pk` / `demo1234`: change it before real use).
 
 ## Scripts
 
@@ -80,7 +95,7 @@ Free Render services sleep after 15 minutes without traffic; the first request t
 - **Every tenant table has `restaurantId`**, and every query filters by `tenant(req).restaurantId`, which comes from the signed access token and never from the request body.
 - **Staff PINs** are stored as HMAC-SHA256 with a server pepper (`PIN_PEPPER`), unique per restaurant, and PIN login is rate-limited.
 - **Menu rows are never hard-deleted.** Removing a dish or category sets `isActive = false`, so past orders keep their links.
-- **Dish photos** are uploaded as the raw request body to `POST /api/menu/images`, checked by their first bytes (JPG/PNG/WebP, max 2 MB) and stored under `server/uploads/<restaurantId>/` (`UPLOAD_DIR`). S3 goes behind `saveImage()` in `server/src/lib/storage.ts` at deploy time.
+- **Dish photos** are uploaded as the raw request body to `POST /api/menu/images`, checked by their first bytes (JPG/PNG/WebP, max 2 MB) and stored in Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set (production), otherwise under `server/uploads/<restaurantId>/` (`UPLOAD_DIR`). See `saveImage()` in `server/src/lib/storage.ts`.
 - **Bill maths lives in one place:** `calculateTotals()` in `packages/shared/src/cart.ts`. Discount comes off first (shared across lines by value), service charge is a % of the discounted food value, GST is charged on the discounted amount (or taken out of tax-inclusive prices). Service charge applies to dine-in only.
 - **Sold out** hides a dish (and any combo containing it) from `GET /api/menu` on the next read, and open tills are told over the socket at once. Owner, manager, cashier and chef can flip it.
 - **Orders are priced by the server.** The till sends ids (dish, size, add-ons, combo); the API looks up names and prices, checks sold-out and add-on rules, and copies them onto the order line so later menu edits never change an open or billed order.

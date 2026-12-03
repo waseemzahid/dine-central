@@ -10,11 +10,11 @@ const envSchema = z.object({
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
   CORS_ORIGIN: z.string().default('http://localhost:5173,http://localhost:5174'),
-  /** Where dish photos are written when no S3 bucket is configured. */
+  /** Where dish photos are written when Vercel Blob (BLOB_READ_WRITE_TOKEN) is not set up. */
   UPLOAD_DIR: z.string().default('uploads'),
   /**
    * How many proxies sit in front of the API, so rate limits see the guest's real IP.
-   * 1 = one proxy (Nginx or Render). 2 = Vercel's /api rewrite in front of Render.
+   * 1 = one proxy in front (Vercel, Nginx). 0 = none, the API is reached directly.
    */
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
 });

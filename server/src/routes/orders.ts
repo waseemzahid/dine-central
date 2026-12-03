@@ -99,7 +99,7 @@ async function announce(
 ): Promise<OrderView> {
   const order = await loadOrder(restaurantId, orderId);
   if (!order) throw notFound('Order not found');
-  broadcast(restaurantId, 'order:changed', {
+  await broadcast(restaurantId, 'order:changed', {
     orderId: order.id,
     orderNo: order.orderNo,
     tableId: order.table?.id ?? null,
@@ -107,11 +107,11 @@ async function announce(
   });
   if (kots.created) {
     const kot = await loadKot(restaurantId, kots.created);
-    if (kot) broadcast(restaurantId, 'kot:new', kot);
+    if (kot) await broadcast(restaurantId, 'kot:new', kot);
   }
   for (const id of new Set(kots.changed ?? [])) {
     const kot = await loadKot(restaurantId, id);
-    if (kot) broadcast(restaurantId, 'kot:changed', kot);
+    if (kot) await broadcast(restaurantId, 'kot:changed', kot);
   }
   return order;
 }
