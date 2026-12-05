@@ -60,6 +60,17 @@ const paths = {
   arrowLeft: 'M19 12H5M12 19l-7-7 7-7',
   ban: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM4.93 4.93l14.14 14.14',
   send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  cash: 'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01',
+  card: 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 10h20M6 15h4',
+  phone: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
+  bank: 'M3 21h18M3 10h18M5 6l7-3 7 3M5 10v11M19 10v11M9 14v3M12 14v3M15 14v3',
+  split: 'M16 3h5v5M8 3H3v5M21 3l-7 7M3 3l7 7M12 22v-9',
+  share: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  drawer: 'M3 5h18v14H3zM3 11h18M10 15h4',
+  arrowDown: 'M12 5v14M5 12l7 7 7-7',
+  arrowUp: 'M12 19V5M5 12l7-7 7 7',
 } as const;
 
 export type IconName = keyof typeof paths;

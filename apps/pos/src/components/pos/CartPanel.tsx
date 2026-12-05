@@ -8,6 +8,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError, api, patch, post } from '../../lib/api';
+import { withApproval, type Invoice } from '../../lib/billing';
 import { cartTotals, useCart, type CartLine } from '../../lib/cart';
 import { pct, useFloor, useMenu, useMoney } from '../../lib/menu';
 import {
@@ -18,11 +19,15 @@ import {
   type Order,
   type OrderLine,
 } from '../../lib/orders';
-import { printKot } from '../../lib/print';
+import { printBill, printKot } from '../../lib/print';
 import { useSession } from '../../lib/session';
 import { Icon } from '../icons';
 import { Modal, inputCls } from '../ui';
+import { BillSheet } from './BillSheet';
 import { toast } from './Toasts';
+
+/** Orders this till settled itself, so it does not announce them as done elsewhere. */
+const settledHere = new Set<string>();
 
 const TYPES: { id: OrderType; label: string }[] = [
   { id: 'DINE_IN', label: 'Dine-in' },
@@ -44,7 +49,8 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   const user = useSession((s) => s.session?.user);
   const [sheet, setSheet] = useState<'discount' | 'table' | 'void' | null>(null);
   const [lineSheet, setLineSheet] = useState<OrderLine | null>(null);
-  const [busy, setBusy] = useState<'kot' | 'hold' | null>(null);
+  const [busy, setBusy] = useState<'kot' | 'hold' | 'bill' | null>(null);
+  const [billId, setBillId] = useState<string | null>(null);
 
   const orderQ = useOrder(cart.orderId);
   const order = orderQ.data?.id === cart.orderId ? orderQ.data : undefined;
@@ -54,14 +60,17 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   const toSend = drafts + (order?.pendingCount ?? 0);
   const empty = drafts === 0 && saved.length === 0;
   const canVoid = !!user && (VOID_ROLES as readonly string[]).includes(user.role);
+  const billed = order?.status === 'BILLED';
 
   // Keep the till in step with the saved order, whoever changed it.
   useEffect(() => {
     if (!order) return;
-    if (order.status === 'OPEN' || order.status === 'HELD') useCart.getState().attach(order);
+    if (order.status === 'OPEN' || order.status === 'HELD' || order.status === 'BILLED')
+      useCart.getState().attach(order);
     else {
       useCart.getState().clear();
-      toast(`Order #${order.orderNo} was ${order.status.toLowerCase()} on another screen`);
+      if (!settledHere.has(order.id))
+        toast(`Order #${order.orderNo} was ${order.status.toLowerCase()} on another screen`);
     }
   }, [order]);
   useEffect(() => {
@@ -84,11 +93,12 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
     void qc.invalidateQueries({ queryKey: ['floor'] });
   }
 
-  async function save(action: 'kot' | 'hold') {
+  async function save(action: 'kot' | 'hold', quiet = false): Promise<Order | undefined> {
     const c = useCart.getState();
     if (!c.orderId && c.orderType === 'DINE_IN' && !c.table) {
       toast('Pick a table first');
-      return setSheet('table');
+      setSheet('table');
+      return;
     }
     setBusy(action);
     try {
@@ -96,17 +106,23 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
       let o: Order;
       if (!c.orderId) {
         const dineIn = c.orderType === 'DINE_IN';
-        o = await post<Order>('/orders', {
-          type: c.orderType,
-          tableId: dineIn ? c.table?.id : undefined,
-          guests: dineIn ? c.guests : undefined,
-          customerName: dineIn ? undefined : c.customer.name,
-          customerPhone: dineIn ? undefined : c.customer.phone,
-          customerAddress: c.orderType === 'DELIVERY' ? c.customer.address : undefined,
-          discount: c.discount,
-          items,
-          action,
-        });
+        // A discount on a new order needs a manager too (their PIN, if they are not signed in).
+        const created = await withApproval((approvalPin) =>
+          post<Order>('/orders', {
+            type: c.orderType,
+            tableId: dineIn ? c.table?.id : undefined,
+            guests: dineIn ? c.guests : undefined,
+            customerName: dineIn ? undefined : c.customer.name,
+            customerPhone: dineIn ? undefined : c.customer.phone,
+            customerAddress: c.orderType === 'DELIVERY' ? c.customer.address : undefined,
+            discount: c.discount,
+            approvalPin,
+            items,
+            action,
+          }),
+        );
+        if (!created) return;
+        o = created;
       } else if (action === 'kot') {
         o = items.length
           ? await post<Order>(`/orders/${c.orderId}/items`, { items, action: 'kot' })
@@ -120,10 +136,11 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
       if (action === 'hold') {
         c.clear();
         toast({ text: `Order #${o.orderNo} is on hold. Find it under Orders.`, tone: 'success' });
-        return;
+        return o;
       }
       c.clearDrafts();
       c.attach(o);
+      if (quiet) return o;
       const kotNo = Math.max(...o.items.map((i) => i.kotNo ?? 0));
       toast({
         text: o.joined
@@ -132,6 +149,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
         tone: 'success',
         action: o.kotId ? { label: 'Print KOT', onClick: () => printKot(o.kotId!) } : undefined,
       });
+      return o;
     } catch (e) {
       if (e instanceof ApiError && e.code === 'SOLD_OUT')
         void qc.invalidateQueries({ queryKey: ['pos-menu'] });
@@ -144,10 +162,49 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   async function applyDiscount(d: Discount | null) {
     if (!cart.orderId) return cart.setDiscount(d);
     try {
-      took(await patch<Order>(`/orders/${cart.orderId}`, { discount: d }));
+      // A manager approves a discount: their session, or their PIN typed on this till.
+      const o = await withApproval((approvalPin) =>
+        patch<Order>(`/orders/${cart.orderId}`, { discount: d, approvalPin }),
+      );
+      if (o) took(o);
     } catch (e) {
       toast({ text: errorText(e), tone: 'error' });
     }
+  }
+
+  /**
+   * Prints the bill (Day 11). New items go to the kitchen first, so the bill always matches
+   * what was cooked; then the next invoice number is issued and the bill opens for payment.
+   */
+  async function printTheBill() {
+    let id = cart.orderId;
+    if (toSend > 0 || !id) {
+      const o = await save('kot', true);
+      if (!o) return;
+      id = o.id;
+    }
+    setBusy('bill');
+    try {
+      const inv = await post<Invoice>(`/orders/${id}/bill`, {});
+      qc.setQueryData(['invoice', inv.id], inv);
+      void qc.invalidateQueries({ queryKey: ['order', id] });
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+      void qc.invalidateQueries({ queryKey: ['floor'] });
+      void printBill(inv.id);
+      setBillId(inv.id);
+    } catch (e) {
+      toast({ text: errorText(e), tone: 'error' });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function settled(inv: Invoice) {
+    settledHere.add(inv.orderId);
+    void qc.invalidateQueries({ queryKey: ['order', inv.orderId] });
+    void qc.invalidateQueries({ queryKey: ['orders'] });
+    void qc.invalidateQueries({ queryKey: ['floor'] });
+    if (useCart.getState().orderId === inv.orderId) useCart.getState().clear();
   }
 
   function newOrder() {
@@ -311,7 +368,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
             <div className="flex justify-between">
               <button
                 onClick={() => setSheet('discount')}
-                disabled={empty}
+                disabled={empty || billed}
                 className="inline-flex items-center gap-1 font-semibold text-brand-600 disabled:opacity-40"
               >
                 <Icon name="percent" size={14} /> Add discount
@@ -338,37 +395,66 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
-          <button
-            disabled={empty || !!busy}
-            onClick={() => save('hold')}
-            title="Park this order and start another"
-            className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-2 border-line px-4 font-bold text-stone-700 transition hover:bg-sand active:scale-[.98] disabled:text-stone-300"
-          >
-            <Icon name="pause" size={16} /> {busy === 'hold' ? 'Holding…' : 'Hold'}
-          </button>
-          <button
-            disabled={toSend === 0 || !!busy}
-            onClick={() => save('kot')}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-ink/85 font-bold transition hover:bg-ink hover:text-white active:scale-[.99] disabled:border-line disabled:text-stone-400 disabled:hover:bg-transparent"
-          >
-            <Icon name="chef" size={18} />
-            {busy === 'kot'
-              ? 'Sending…'
-              : toSend === 0 && saved.length
-                ? 'All sent to kitchen'
-                : `Send to kitchen${toSend ? ` · ${toSend} new` : ''}`}
-          </button>
-        </div>
-        <button
-          disabled={empty}
-          onClick={() =>
-            toast('Billing and payments arrive on Days 11–12. The order stays open on its table.')
-          }
-          className="mt-2.5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99] disabled:bg-stone-300 disabled:shadow-none"
-        >
-          Charge <span className="num">{money(totals.total)}</span>
-        </button>
+        {billed && order?.bill ? (
+          <>
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <Icon name="billing" size={18} className="shrink-0" />
+              <span className="flex-1">
+                Bill <b>{order.bill.number}</b> printed. The order is locked; reopen the bill to add
+                items.
+              </span>
+              <button
+                onClick={() => printBill(order.bill!.id)}
+                aria-label="Reprint bill"
+                className="rounded-full p-2 hover:bg-amber-100"
+              >
+                <Icon name="printer" size={16} />
+              </button>
+            </div>
+            <button
+              onClick={() => setBillId(order.bill!.id)}
+              className="mt-2.5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99]"
+            >
+              <Icon name="cash" size={20} /> Payment
+              <span className="num">{money(order.bill.total)}</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
+              <button
+                disabled={empty || !!busy}
+                onClick={() => save('hold')}
+                title="Park this order and start another"
+                className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-2 border-line px-4 font-bold text-stone-700 transition hover:bg-sand active:scale-[.98] disabled:text-stone-300"
+              >
+                <Icon name="pause" size={16} /> {busy === 'hold' ? 'Holding…' : 'Hold'}
+              </button>
+              <button
+                disabled={toSend === 0 || !!busy}
+                onClick={() => save('kot')}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-ink/85 font-bold transition hover:bg-ink hover:text-white active:scale-[.99] disabled:border-line disabled:text-stone-400 disabled:hover:bg-transparent"
+              >
+                <Icon name="chef" size={18} />
+                {busy === 'kot'
+                  ? 'Sending…'
+                  : toSend === 0 && saved.length
+                    ? 'All sent to kitchen'
+                    : `Send to kitchen${toSend ? ` · ${toSend} new` : ''}`}
+              </button>
+            </div>
+            <button
+              disabled={empty || !!busy}
+              onClick={printTheBill}
+              title={toSend ? 'New items go to the kitchen first, then the bill prints' : undefined}
+              className="mt-2.5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99] disabled:bg-stone-300 disabled:shadow-none"
+            >
+              <Icon name="printer" size={20} />
+              {busy === 'bill' ? 'Printing bill…' : 'Print bill'}{' '}
+              <span className="num">{money(totals.total)}</span>
+            </button>
+          </>
+        )}
         <p className="mt-3 text-center text-xs text-muted">
           Cash · Card · JazzCash · EasyPaisa
           {!empty && !cart.orderId && (
@@ -382,7 +468,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               </button>
             </>
           )}
-          {cart.orderId && canVoid && (
+          {cart.orderId && canVoid && !billed && (
             <>
               {' · '}
               <button onClick={() => setSheet('void')} className="font-semibold text-red-600">
@@ -405,6 +491,18 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
         />
       )}
       {sheet === 'table' && <TableSheet onClose={() => setSheet(null)} onSaved={took} />}
+      {billId && (
+        <BillSheet
+          invoiceId={billId}
+          onClose={() => setBillId(null)}
+          onPaid={settled}
+          onReopened={() => {
+            void qc.invalidateQueries({ queryKey: ['order', cart.orderId] });
+            void qc.invalidateQueries({ queryKey: ['orders'] });
+            void qc.invalidateQueries({ queryKey: ['floor'] });
+          }}
+        />
+      )}
       {sheet === 'void' && order && (
         <VoidOrderSheet
           order={order}
@@ -579,12 +677,13 @@ function LineSheet(props: {
   const [busy, setBusy] = useState(false);
   const voided = l.status === 'VOIDED';
   const sent = l.status !== 'PENDING';
-  const allowed = !sent || props.canVoidSent;
+  // Once the kitchen has it, a waiter needs a cashier's or manager's PIN to void it.
+  const needsPin = sent && !props.canVoidSent;
 
   async function run(fn: () => Promise<Order | unknown>) {
     setBusy(true);
     try {
-      await fn();
+      if ((await fn()) === null) return; // PIN pad cancelled
       props.onSaved(await api<Order>(`/orders/${props.order.id}`));
     } catch (e) {
       toast({ text: errorText(e), tone: 'error' });
@@ -615,13 +714,16 @@ function LineSheet(props: {
               </button>
             )}
             <button
-              disabled={busy || !allowed || reason.trim().length < 3}
+              disabled={busy || reason.trim().length < 3}
               onClick={() =>
                 run(() =>
-                  post(`/orders/${props.order.id}/items/${l.id}/void`, {
-                    reason: reason.trim(),
-                    quantity: qty,
-                  }),
+                  withApproval((approvalPin) =>
+                    post(`/orders/${props.order.id}/items/${l.id}/void`, {
+                      reason: reason.trim(),
+                      quantity: qty,
+                      approvalPin,
+                    }),
+                  ),
                 )
               }
               className="min-h-13 flex-1 rounded-2xl bg-red-600 font-bold text-white disabled:bg-stone-300"
@@ -640,14 +742,15 @@ function LineSheet(props: {
         <p className="mt-4 text-sm text-red-700">
           Voided by {l.voidedBy}: {l.voidReason}
         </p>
-      ) : !allowed ? (
-        <p className="mt-4 flex gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-          <Icon name="alert" size={18} className="shrink-0" />
-          The kitchen already has this. A cashier or manager must void it. Manager PIN approval on
-          this till arrives with billing (Day 11).
-        </p>
       ) : (
         <>
+          {needsPin && (
+            <p className="mt-4 flex gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+              <Icon name="lock" size={18} className="shrink-0" />
+              The kitchen already has this, so a cashier or manager approves the void with their
+              PIN.
+            </p>
+          )}
           <p className="mt-5 text-sm font-bold">Why is it being voided?</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {VOID_REASONS.map((r) => (
@@ -841,7 +944,7 @@ function DiscountSheet(props: {
   return (
     <Modal
       title="Discount"
-      subtitle="Manager approval by PIN is added with billing (Day 11)."
+      subtitle="A manager approves discounts. On a cashier or waiter till, a manager enters their PIN."
       onClose={props.onClose}
       width="max-w-md"
       footer={

@@ -1,0 +1,116 @@
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from '@dine/shared';
+import { useState } from 'react';
+import { post } from '../../lib/api';
+import { withApproval, type Invoice } from '../../lib/billing';
+import { useMoney } from '../../lib/menu';
+import { Modal, inputCls } from '../ui';
+import { MoneyPad, paisaText, typedPaisa } from './MoneyPad';
+import { toast } from './Toasts';
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
+
+/** Money back on a paid bill (Day 13): part or all, with a reason and a manager's PIN. */
+export function RefundSheet(props: {
+  invoice: Invoice;
+  onClose: () => void;
+  onSaved: (i: Invoice) => void;
+}) {
+  const inv = props.invoice;
+  const money = useMoney();
+  const refundable = inv.paid - inv.refunded;
+  const firstMethod = inv.payments.find((p) => p.kind === 'PAYMENT')?.method ?? 'CASH';
+  const [text, setText] = useState(paisaText(refundable));
+  const [method, setMethod] = useState<PaymentMethod>(firstMethod);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const amount = typedPaisa(text) ?? 0;
+
+  async function refund() {
+    setBusy(true);
+    try {
+      const next = await withApproval((approvalPin) =>
+        post<Invoice>(`/invoices/${inv.id}/refunds`, {
+          amount,
+          method,
+          reason: reason.trim(),
+          approvalPin,
+        }),
+      );
+      if (next) {
+        toast({
+          text: `Refunded ${money(amount)} by ${PAYMENT_METHOD_LABEL[method]}`,
+          tone: 'success',
+        });
+        props.onSaved(next);
+      }
+    } catch (e) {
+      toast({ text: errorText(e), tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={`Refund on ${inv.number}`}
+      subtitle={`Up to ${money(refundable)}. Needs a manager's PIN.`}
+      onClose={props.onClose}
+      width="max-w-md"
+      footer={
+        <button
+          disabled={busy || amount <= 0 || amount > refundable || reason.trim().length < 3}
+          onClick={refund}
+          className="min-h-13 w-full rounded-2xl bg-red-600 text-lg font-bold text-white disabled:bg-stone-300"
+        >
+          Refund {money(amount)}
+        </button>
+      }
+    >
+      <div className="mb-3 rounded-2xl bg-cream px-4 py-3 text-right">
+        <p className="text-xs font-semibold text-muted">Refund amount</p>
+        <p className="num text-3xl font-extrabold">{money(amount)}</p>
+        {amount > refundable && <p className="text-sm text-red-600">More than was paid</p>}
+      </div>
+      <MoneyPad
+        value={text}
+        onChange={setText}
+        quick={[{ label: 'All', value: paisaText(refundable) }]}
+      />
+      <p className="mt-4 mb-2 text-sm font-bold">Give it back by</p>
+      <div className="flex flex-wrap gap-2">
+        {PAYMENT_METHODS.map((m) => (
+          <button
+            key={m}
+            onClick={() => setMethod(m)}
+            className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ${
+              method === m ? 'bg-ink text-white' : 'border border-line text-stone-700'
+            }`}
+          >
+            {PAYMENT_METHOD_LABEL[m]}
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 mb-2 text-sm font-bold">Why?</p>
+      <div className="flex flex-wrap gap-2">
+        {['Food quality', 'Wrong item served', 'Charged twice', 'Guest complaint'].map((r) => (
+          <button
+            key={r}
+            onClick={() => setReason(r)}
+            className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ${
+              reason === r ? 'bg-ink text-white' : 'border border-line text-stone-700'
+            }`}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Or type a reason"
+        aria-label="Refund reason"
+        className={`${inputCls} mt-3`}
+      />
+    </Modal>
+  );
+}

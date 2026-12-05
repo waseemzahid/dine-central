@@ -66,6 +66,11 @@ model Restaurant {
   orderItemMods   OrderItemModifier[]
   kots            Kot[]
   realtimeEvents  RealtimeEvent[]
+  invoices        Invoice[]
+  billSplits      BillSplit[]
+  payments        Payment[]
+  shifts          Shift[]
+  cashMovements   CashMovement[]
 
   @@map("restaurants")
 }
@@ -109,6 +114,7 @@ model RestaurantSettings {
   receiptHeader    String?  @map("receipt_header")
   receiptFooter    String?  @map("receipt_footer")
   invoicePrefix    String   @default("INV-") @map("invoice_prefix")
+  taxNumber        String?  @map("tax_number") // NTN / STRN printed on receipts
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -148,13 +154,21 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  restaurant    Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  refreshTokens RefreshToken[]
-  ordersCreated Order[]        @relation("OrderCreatedBy")
-  ordersVoided  Order[]        @relation("OrderVoidedBy")
-  itemsAdded    OrderItem[]    @relation("OrderItemAddedBy")
-  itemsVoided   OrderItem[]    @relation("OrderItemVoidedBy")
-  kotsSent      Kot[]          @relation("KotCreatedBy")
+  restaurant        Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  refreshTokens     RefreshToken[]
+  ordersCreated     Order[]        @relation("OrderCreatedBy")
+  ordersVoided      Order[]        @relation("OrderVoidedBy")
+  itemsAdded        OrderItem[]    @relation("OrderItemAddedBy")
+  itemsVoided       OrderItem[]    @relation("OrderItemVoidedBy")
+  kotsSent          Kot[]          @relation("KotCreatedBy")
+  discountsOk       Order[]        @relation("OrderDiscountApprovedBy")
+  invoicesBilled    Invoice[]      @relation("InvoiceBilledBy")
+  invoicesCancelled Invoice[]      @relation("InvoiceCancelledBy")
+  paymentsTaken     Payment[]      @relation("PaymentTakenBy")
+  paymentsApproved  Payment[]      @relation("PaymentApprovedBy")
+  shiftsOpened      Shift[]        @relation("ShiftOpenedBy")
+  shiftsClosed      Shift[]        @relation("ShiftClosedBy")
+  cashMovements     CashMovement[]
 
   @@unique([restaurantId, pinHash])
   @@index([restaurantId])
@@ -434,32 +448,35 @@ enum DiscountKind {
 }
 
 model Order {
-  id              String        @id @default(uuid())
-  restaurantId    String        @map("restaurant_id")
-  orderNo         Int           @map("order_no")
-  type            OrderType
-  status          OrderStatus   @default(OPEN)
-  tableId         String?       @map("table_id")
-  guests          Int?
-  customerName    String?       @map("customer_name")
-  customerPhone   String?       @map("customer_phone")
-  customerAddress String?       @map("customer_address")
-  discountKind    DiscountKind? @map("discount_kind")
-  discountValue   Int?          @map("discount_value") // paisa for FLAT, basis points for PERCENT
-  createdById     String        @map("created_by_id")
-  heldAt          DateTime?     @map("held_at")
-  voidReason      String?       @map("void_reason")
-  voidedById      String?       @map("voided_by_id")
-  voidedAt        DateTime?     @map("voided_at")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  id                   String        @id @default(uuid())
+  restaurantId         String        @map("restaurant_id")
+  orderNo              Int           @map("order_no")
+  type                 OrderType
+  status               OrderStatus   @default(OPEN)
+  tableId              String?       @map("table_id")
+  guests               Int?
+  customerName         String?       @map("customer_name")
+  customerPhone        String?       @map("customer_phone")
+  customerAddress      String?       @map("customer_address")
+  discountKind         DiscountKind? @map("discount_kind")
+  discountValue        Int?          @map("discount_value") // paisa for FLAT, basis points for PERCENT
+  discountApprovedById String?       @map("discount_approved_by_id")
+  createdById          String        @map("created_by_id")
+  heldAt               DateTime?     @map("held_at")
+  voidReason           String?       @map("void_reason")
+  voidedById           String?       @map("voided_by_id")
+  voidedAt             DateTime?     @map("voided_at")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
 
-  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  table      DiningTable? @relation(fields: [tableId], references: [id])
-  createdBy  User         @relation("OrderCreatedBy", fields: [createdById], references: [id])
-  voidedBy   User?        @relation("OrderVoidedBy", fields: [voidedById], references: [id])
-  items      OrderItem[]
-  kots       Kot[]
+  restaurant         Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table              DiningTable? @relation(fields: [tableId], references: [id])
+  createdBy          User         @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  voidedBy           User?        @relation("OrderVoidedBy", fields: [voidedById], references: [id])
+  discountApprovedBy User?        @relation("OrderDiscountApprovedBy", fields: [discountApprovedById], references: [id])
+  invoices           Invoice[]
+  items              OrderItem[]
+  kots               Kot[]
 
   @@unique([restaurantId, orderNo])
   @@index([restaurantId, status])
@@ -588,4 +605,189 @@ model RealtimeEvent {
   @@index([restaurantId, id])
   @@index([createdAt])
   @@map("realtime_events")
+}
+
+// ───────────────────────── Billing and payments (Days 11–15) ─────────────────────────
+
+enum InvoiceStatus {
+  ISSUED // bill printed, waiting for payment
+  PAID // fully paid; refunds are recorded as payments of kind REFUND
+  CANCELLED // bill reopened; the number stays in the series, so it never skips
+}
+
+enum SplitMode {
+  NONE
+  EQUAL // n equal shares
+  ITEMS // by item or by guest: each share holds lines
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  JAZZCASH
+  EASYPAISA
+  BANK_TRANSFER
+}
+
+enum PaymentKind {
+  PAYMENT
+  REFUND
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementKind {
+  PAY_IN
+  PAY_OUT
+}
+
+/// A printed bill. Lines and totals are copied in when it is issued, so it never changes
+/// afterwards even if the menu, prices or tax settings do.
+model Invoice {
+  id                   String        @id @default(uuid())
+  restaurantId         String        @map("restaurant_id")
+  orderId              String        @map("order_id")
+  invoiceNo            Int           @map("invoice_no") // per-restaurant series, no gaps
+  number               String // invoiceNo with the prefix at the time, e.g. INV-000042
+  status               InvoiceStatus @default(ISSUED)
+  orderNo              Int           @map("order_no")
+  orderType            OrderType     @map("order_type")
+  tableLabel           String?       @map("table_label")
+  guests               Int?
+  customerName         String?       @map("customer_name")
+  customerPhone        String?       @map("customer_phone")
+  lines                Json // [{ id, name, variantName, extras, quantity, unitPaisa, amountPaisa }]
+  itemCount            Int           @map("item_count")
+  subtotal             Int
+  discount             Int
+  discountLabel        String?       @map("discount_label")
+  netBeforeTax         Int           @map("net_before_tax")
+  serviceCharge        Int           @map("service_charge")
+  serviceChargeBp      Int           @map("service_charge_bp")
+  tax                  Int
+  taxRateBp            Int           @map("tax_rate_bp")
+  taxLabel             String        @map("tax_label")
+  pricesIncludeTax     Boolean       @map("prices_include_tax")
+  total                Int
+  splitMode            SplitMode     @default(NONE) @map("split_mode")
+  shareToken           String        @unique @map("share_token") // secret for the public PDF link
+  printCount           Int           @default(0) @map("print_count") // receipts printed after payment
+  discountApprovedById String?       @map("discount_approved_by_id")
+  billedById           String        @map("billed_by_id")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  paidAt               DateTime?     @map("paid_at")
+  cancelledAt          DateTime?     @map("cancelled_at")
+  cancelledById        String?       @map("cancelled_by_id")
+  cancelReason         String?       @map("cancel_reason")
+
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order       Order       @relation(fields: [orderId], references: [id])
+  billedBy    User        @relation("InvoiceBilledBy", fields: [billedById], references: [id])
+  cancelledBy User?       @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id])
+  splits      BillSplit[]
+  payments    Payment[]
+
+  @@unique([restaurantId, invoiceNo])
+  @@index([restaurantId, createdAt])
+  @@index([restaurantId, paidAt])
+  @@index([orderId])
+  @@map("invoices")
+}
+
+/// One share of a split bill. Shares always add up to the invoice total, to the paisa.
+model BillSplit {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  invoiceId    String   @map("invoice_id")
+  position     Int
+  label        String
+  amount       Int
+  lines        Json? // ITEMS mode: [{ lineId, quantity }]
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  invoice    Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  payments   Payment[]
+
+  @@index([invoiceId])
+  @@map("bill_splits")
+}
+
+/// Money in (PAYMENT) or back out (REFUND). Amounts are always positive paisa.
+model Payment {
+  id           String        @id @default(uuid())
+  restaurantId String        @map("restaurant_id")
+  invoiceId    String        @map("invoice_id")
+  splitId      String?       @map("split_id")
+  shiftId      String?       @map("shift_id")
+  kind         PaymentKind   @default(PAYMENT)
+  method       PaymentMethod
+  amount       Int // applied to the bill (cash: what was given minus the change)
+  tendered     Int? // cash handed over
+  change       Int? // cash given back
+  reference    String? // card slip / JazzCash / EasyPaisa / bank transaction id
+  reason       String? // refunds
+  takenById    String        @map("taken_by_id")
+  approvedById String?       @map("approved_by_id")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  invoice    Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  split      BillSplit? @relation(fields: [splitId], references: [id], onDelete: SetNull)
+  shift      Shift?     @relation(fields: [shiftId], references: [id])
+  takenBy    User       @relation("PaymentTakenBy", fields: [takenById], references: [id])
+  approvedBy User?      @relation("PaymentApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([restaurantId, createdAt])
+  @@index([invoiceId])
+  @@index([shiftId])
+  @@map("payments")
+}
+
+/// The cash drawer from opening float to closing count. One open shift per restaurant.
+model Shift {
+  id           String      @id @default(uuid())
+  restaurantId String      @map("restaurant_id")
+  status       ShiftStatus @default(OPEN)
+  openingFloat Int         @map("opening_float")
+  openedById   String      @map("opened_by_id")
+  openedAt     DateTime    @default(now()) @map("opened_at")
+  closedById   String?     @map("closed_by_id")
+  closedAt     DateTime?   @map("closed_at")
+  countedCash  Int?        @map("counted_cash")
+  expectedCash Int?        @map("expected_cash")
+  variance     Int? // counted - expected: negative means short
+  closeNote    String?     @map("close_note")
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  openedBy   User           @relation("ShiftOpenedBy", fields: [openedById], references: [id])
+  closedBy   User?          @relation("ShiftClosedBy", fields: [closedById], references: [id])
+  payments   Payment[]
+  movements  CashMovement[]
+
+  @@index([restaurantId, status])
+  @@index([restaurantId, openedAt])
+  @@map("shifts")
+}
+
+/// Cash put into (float top-up) or taken out of (supplier, petty cash) the drawer mid-shift.
+model CashMovement {
+  id           String           @id @default(uuid())
+  restaurantId String           @map("restaurant_id")
+  shiftId      String           @map("shift_id")
+  kind         CashMovementKind
+  amount       Int
+  reason       String
+  byId         String           @map("by_id")
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  shift      Shift      @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  by         User       @relation(fields: [byId], references: [id])
+
+  @@index([shiftId])
+  @@map("cash_movements")
 }

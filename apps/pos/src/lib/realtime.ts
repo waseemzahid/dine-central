@@ -11,6 +11,7 @@ export const useLive = create<{ online: boolean }>(() => ({ online: false }));
 
 type Events = {
   'order:changed': { orderId: string; orderNo: number; tableId: string | null; status: string };
+  'shift:changed': Record<string, never>;
   'kot:new': Kot;
   'kot:changed': Kot;
   'menu:changed': Record<string, never>;
@@ -77,6 +78,12 @@ function apply(qc: QueryClient, event: string, payload: unknown) {
     case 'menu:changed':
       void qc.invalidateQueries({ queryKey: ['pos-menu'] });
       emit('menu:changed', {});
+      break;
+    case 'shift:changed':
+      // Money moved: the drawer totals and any open bill may have changed.
+      void qc.invalidateQueries({ queryKey: ['shift'] });
+      void qc.invalidateQueries({ queryKey: ['invoice'] });
+      void qc.invalidateQueries({ queryKey: ['invoices'] });
       break;
   }
 }

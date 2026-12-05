@@ -8,6 +8,7 @@ import './index.css';
 import { Layout } from './components/Layout';
 import { landingFor } from './lib/landing';
 import { useSession } from './lib/session';
+import { BillingPage } from './pages/BillingPage';
 import { MenuPage } from './pages/MenuPage';
 
 const queryClient = new QueryClient({
@@ -47,6 +48,7 @@ createRoot(document.getElementById('root')!).render(
             }
           >
             <Route path="/menu" element={<MenuPage />} />
+            <Route path="/billing" element={<BillingPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/menu" replace />} />
         </Routes>

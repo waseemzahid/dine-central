@@ -24,10 +24,11 @@ floorRouter.get('/', async (req, res) => {
       },
     }),
     prisma.order.findMany({
-      where: { restaurantId, tableId: { not: null }, status: { in: ['OPEN', 'HELD'] } },
+      where: { restaurantId, tableId: { not: null }, status: { in: ['OPEN', 'HELD', 'BILLED'] } },
       select: {
         id: true,
         orderNo: true,
+        status: true,
         tableId: true,
         guests: true,
         createdAt: true,
@@ -48,6 +49,7 @@ floorRouter.get('/', async (req, res) => {
             ? {
                 id: o.id,
                 orderNo: o.orderNo,
+                status: o.status,
                 guests: o.guests,
                 since: o.createdAt,
                 waiter: o.createdBy.name,

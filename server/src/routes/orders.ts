@@ -1,9 +1,11 @@
 import {
+  APPROVER_ROLES,
   ORDER_ROLES,
   ORDER_STATUSES,
   VOID_ROLES,
   addItemsSchema,
   createOrderSchema,
+  reopenBillSchema,
   updateOrderSchema,
   voidOrderSchema,
   voidSchema,
@@ -11,18 +13,22 @@ import {
 } from '@dine/shared';
 import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
+import { approvedBy, limitApprovals } from '../lib/approval.js';
 import { nextNumber } from '../lib/counters.js';
-import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { issueInvoice, loadInvoice } from '../lib/invoice.js';
 import { lockOrder, refreshKotStatus, sendPendingToKitchen } from '../lib/kitchen.js';
 import { loadKot, loadOrder, type OrderView } from '../lib/order-shape.js';
 import { priceLines, type PricedLine } from '../lib/pricing.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
+import { ACTIVE, ON_TABLE, lockTable, releaseTable } from '../lib/tables.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
 /**
  * Orders (Day 8). Lines are only ever appended, and every change to one order runs with that
  * order's row locked, so two waiters adding to the same table both land on the order.
+ * Day 11: printing the bill locks the order; reopening the bill (with approval) unlocks it.
  */
 export const orderRouter = Router();
 orderRouter.use(requireAuth);
@@ -30,7 +36,6 @@ const takeOrders = requireRole(...ORDER_ROLES);
 const canVoid = requireRole(...VOID_ROLES);
 
 type Tx = Prisma.TransactionClient;
-const ACTIVE: OrderStatus[] = ['OPEN', 'HELD'];
 
 async function insertLines(
   tx: Tx,
@@ -52,22 +57,6 @@ async function insertLines(
   }
 }
 
-/** Marks a table free once no active order is left on it. */
-async function releaseTable(tx: Tx, restaurantId: string, tableId: string | null) {
-  if (!tableId) return;
-  const busy = await tx.order.count({ where: { restaurantId, tableId, status: { in: ACTIVE } } });
-  if (!busy) await tx.diningTable.update({ where: { id: tableId }, data: { status: 'FREE' } });
-}
-
-/** Locks a table row; returns false if it is not this restaurant's active table. */
-async function lockTable(tx: Tx, restaurantId: string, tableId: string) {
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id FROM tables
-    WHERE id = ${tableId} AND restaurant_id = ${restaurantId} AND is_active = true
-    FOR UPDATE`;
-  return rows.length > 0;
-}
-
 function customerData(input: {
   customerName?: string | null;
   customerPhone?: string | null;
@@ -81,14 +70,25 @@ function customerData(input: {
   };
 }
 
-function discountData(
-  d: { kind: 'flat'; paisa: number } | { kind: 'percent'; bp: number } | null | undefined,
+type DiscountInput = { kind: 'flat'; paisa: number } | { kind: 'percent'; bp: number };
+
+/**
+ * The discount columns to save. Setting or changing a discount needs a manager: their own
+ * session, or their PIN sent by whoever is on the till. Removing one never does.
+ */
+async function discountData(
+  req: Request,
+  d: DiscountInput | null | undefined,
+  pin: string | undefined,
+  current?: { discountKind: string | null; discountValue: number | null },
 ) {
   if (d === undefined) return {};
-  if (d === null) return { discountKind: null, discountValue: null };
-  return d.kind === 'flat'
-    ? { discountKind: 'FLAT' as const, discountValue: d.paisa }
-    : { discountKind: 'PERCENT' as const, discountValue: d.bp };
+  if (d === null) return { discountKind: null, discountValue: null, discountApprovedById: null };
+  const kind = d.kind === 'flat' ? ('FLAT' as const) : ('PERCENT' as const);
+  const value = d.kind === 'flat' ? d.paisa : d.bp;
+  if (current?.discountKind === kind && current.discountValue === value) return {};
+  const approver = await approvedBy(tenant(req), pin, APPROVER_ROLES, 'A discount');
+  return { discountKind: kind, discountValue: value, discountApprovedById: approver };
 }
 
 /** After a change is committed: tell every screen, then return the fresh order. */
@@ -120,6 +120,8 @@ async function announce(
 async function openOrder(tx: Tx, restaurantId: string, id: string) {
   const row = await lockOrder(tx, restaurantId, id);
   if (!row) throw notFound('Order not found');
+  if (row.status === 'BILLED')
+    throw conflict('The bill is printed. Reopen the bill to change this order.', 'BILL_PRINTED');
   if (!ACTIVE.includes(row.status as OrderStatus))
     throw conflict('This order is closed and can no longer change', 'ORDER_CLOSED');
   return row;
@@ -129,10 +131,10 @@ const param = (req: Request, name: string) => String(req.params[name]);
 
 // ───────────────────────── Read ─────────────────────────
 
-/** Orders on the floor: open and held by default, newest first. ?status=OPEN,HELD,... */
+/** Orders on the floor: open, held and billed by default, newest first. ?status=OPEN,HELD,... */
 orderRouter.get('/', async (req, res) => {
   const { restaurantId } = tenant(req);
-  const asked = String(req.query.status ?? 'OPEN,HELD').split(',');
+  const asked = String(req.query.status ?? 'OPEN,HELD,BILLED').split(',');
   const statuses = asked.filter((s): s is OrderStatus =>
     (ORDER_STATUSES as readonly string[]).includes(s),
   );
@@ -164,6 +166,7 @@ orderRouter.get('/', async (req, res) => {
               total: o.totals.total,
               pendingCount: o.pendingCount,
               readyCount: o.readyCount,
+              bill: o.bill,
             },
           ]
         : [],
@@ -184,9 +187,10 @@ orderRouter.get('/:id', async (req, res) => {
  * order (another waiter got there a moment earlier), these lines join that order instead of
  * starting a second one. The reply says so with `joined: true`.
  */
-orderRouter.post('/', takeOrders, async (req, res) => {
+orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const input = createOrderSchema.parse(req.body);
+  const discount = await discountData(req, input.discount, input.approvalPin);
 
   const result = await prisma.$transaction(async (tx) => {
     const lines = await priceLines(tx, restaurantId, input.items);
@@ -196,9 +200,14 @@ orderRouter.post('/', takeOrders, async (req, res) => {
       if (!(await lockTable(tx, restaurantId, input.tableId)))
         throw notFound('That table does not exist', 'TABLE_NOT_FOUND');
       const open = await tx.order.findFirst({
-        where: { restaurantId, tableId: input.tableId, status: { in: ACTIVE } },
-        select: { id: true },
+        where: { restaurantId, tableId: input.tableId, status: { in: ON_TABLE } },
+        select: { id: true, status: true },
       });
+      if (open?.status === 'BILLED')
+        throw conflict(
+          "This table's bill is printed. Reopen the bill to add more, or take payment first.",
+          'TABLE_BILLED',
+        );
       if (open) {
         orderId = open.id;
         await lockOrder(tx, restaurantId, open.id);
@@ -216,7 +225,7 @@ orderRouter.post('/', takeOrders, async (req, res) => {
           tableId: input.tableId ?? null,
           guests: input.guests ?? null,
           ...customerData(input),
-          ...discountData(input.discount),
+          ...discount,
           createdById: userId,
         },
       });
@@ -304,7 +313,7 @@ orderRouter.post('/:id/recall', takeOrders, async (req, res) => {
 });
 
 /** Guests, customer details, discount, or moving a dine-in order to another free table. */
-orderRouter.patch('/:id', takeOrders, async (req, res) => {
+orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
   const { restaurantId } = tenant(req);
   const id = param(req, 'id');
   const input = updateOrderSchema.parse(req.body);
@@ -312,13 +321,14 @@ orderRouter.patch('/:id', takeOrders, async (req, res) => {
   await prisma.$transaction(async (tx) => {
     await openOrder(tx, restaurantId, id);
     const order = await tx.order.findUniqueOrThrow({ where: { id } });
+    const discount = await discountData(req, input.discount, input.approvalPin, order);
 
     if (input.tableId && input.tableId !== order.tableId) {
       if (order.type !== 'DINE_IN') throw badRequest('Only dine-in orders have a table');
       if (!(await lockTable(tx, restaurantId, input.tableId)))
         throw notFound('That table does not exist', 'TABLE_NOT_FOUND');
       const busy = await tx.order.findFirst({
-        where: { restaurantId, tableId: input.tableId, status: { in: ACTIVE }, id: { not: id } },
+        where: { restaurantId, tableId: input.tableId, status: { in: ON_TABLE }, id: { not: id } },
         select: { id: true },
       });
       if (busy) throw conflict('That table already has an order', 'TABLE_BUSY');
@@ -332,7 +342,7 @@ orderRouter.patch('/:id', takeOrders, async (req, res) => {
       data: {
         ...(input.guests !== undefined && { guests: input.guests }),
         ...customerData(input),
-        ...discountData(input.discount),
+        ...discount,
       },
     });
   });
@@ -345,8 +355,8 @@ orderRouter.patch('/:id', takeOrders, async (req, res) => {
  * Voids a line, or part of it (2 of 4 naan), with a reason. Lines the kitchen has not seen can
  * be voided by whoever took the order; once the kitchen has them it takes a cashier or manager.
  */
-orderRouter.post('/:id/items/:itemId/void', takeOrders, async (req, res) => {
-  const { restaurantId, userId, role } = tenant(req);
+orderRouter.post('/:id/items/:itemId/void', takeOrders, limitApprovals, async (req, res) => {
+  const { restaurantId, userId } = tenant(req);
   const id = param(req, 'id');
   const itemId = param(req, 'itemId');
   const input = voidSchema.parse(req.body);
@@ -359,10 +369,13 @@ orderRouter.post('/:id/items/:itemId/void', takeOrders, async (req, res) => {
     });
     if (!line) throw notFound('That line is not on this order');
     if (line.status === 'VOIDED') throw conflict('That line is already voided', 'ALREADY_VOIDED');
-    if (line.status !== 'PENDING' && !(VOID_ROLES as readonly string[]).includes(role))
-      throw forbidden(
-        'The kitchen already has this. Ask a cashier or manager to void it.',
-        'VOID_NEEDS_MANAGER',
+    // Once the kitchen has it, a cashier or manager voids it, or approves with their PIN.
+    if (line.status !== 'PENDING')
+      await approvedBy(
+        tenant(req),
+        input.approvalPin,
+        VOID_ROLES,
+        'Voiding food the kitchen already has',
       );
 
     const qty = input.quantity ?? line.quantity;
@@ -428,4 +441,89 @@ orderRouter.post('/:id/void', canVoid, async (req, res) => {
     return kots.map((k) => k.id);
   });
   res.json(await announce(restaurantId, id, { changed: kotIds }));
+});
+
+// ───────────────────────── Bill (Day 11) ─────────────────────────
+
+/**
+ * Prints the bill: issues the next invoice number and locks the order. Pressing it again (or
+ * on a second till at the same moment) returns the same bill rather than a second number.
+ */
+orderRouter.post('/:id/bill', takeOrders, async (req, res) => {
+  const { restaurantId, userId } = tenant(req);
+  const id = param(req, 'id');
+
+  const { invoiceId, created } = await prisma.$transaction(async (tx) => {
+    const row = await lockOrder(tx, restaurantId, id);
+    if (!row) throw notFound('Order not found');
+    if (row.status === 'BILLED' || row.status === 'PAID') {
+      const current = await tx.invoice.findFirst({
+        where: { orderId: id, status: { not: 'CANCELLED' } },
+        select: { id: true },
+      });
+      if (current) return { invoiceId: current.id, created: false };
+    }
+    if (!ACTIVE.includes(row.status as OrderStatus))
+      throw conflict('This order is closed and cannot be billed', 'ORDER_CLOSED');
+
+    const invoice = await issueInvoice(tx, restaurantId, id, userId);
+    const order = await tx.order.update({
+      where: { id },
+      data: { status: 'BILLED', heldAt: null },
+    });
+    if (order.tableId)
+      await tx.diningTable.update({
+        where: { id: order.tableId },
+        data: { status: 'BILL_PRINTED' },
+      });
+    return { invoiceId: invoice.id, created: true };
+  });
+
+  if (created) await announce(restaurantId, id);
+  res.status(created ? 201 : 200).json(await loadInvoice(restaurantId, invoiceId));
+});
+
+/**
+ * Reopens a printed bill so the order can change again (a guest orders dessert after all).
+ * The bill is cancelled but keeps its number, so the invoice series never has a gap.
+ * Needs a manager; not possible once money has been taken on it.
+ */
+orderRouter.post('/:id/reopen', takeOrders, limitApprovals, async (req, res) => {
+  const { restaurantId } = tenant(req);
+  const id = param(req, 'id');
+  const input = reopenBillSchema.parse(req.body);
+  const approver = await approvedBy(
+    tenant(req),
+    input.approvalPin,
+    APPROVER_ROLES,
+    'Reopening a bill',
+  );
+
+  await prisma.$transaction(async (tx) => {
+    const row = await lockOrder(tx, restaurantId, id);
+    if (!row) throw notFound('Order not found');
+    if (row.status !== 'BILLED') throw conflict('This order has no open bill', 'NOT_BILLED');
+    const invoice = await tx.invoice.findFirstOrThrow({
+      where: { orderId: id, status: 'ISSUED' },
+      include: { payments: { select: { id: true }, take: 1 } },
+    });
+    if (invoice.payments.length)
+      throw conflict(
+        'Money has already been taken on this bill. Finish the payment, then refund.',
+        'BILL_HAS_PAYMENTS',
+      );
+    await tx.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        cancelledById: approver,
+        cancelReason: input.reason,
+      },
+    });
+    const order = await tx.order.update({ where: { id }, data: { status: 'OPEN' } });
+    if (order.tableId)
+      await tx.diningTable.update({ where: { id: order.tableId }, data: { status: 'OCCUPIED' } });
+  });
+  res.json(await announce(restaurantId, id));
 });

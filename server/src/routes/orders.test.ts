@@ -304,12 +304,12 @@ describe('orders, KOTs and the kitchen (Days 8–10)', () => {
     expect(v1.status).toBe(200);
 
     await post(tokens.waiter1, `/api/orders/${o.body.id}/kot`);
-    // In the kitchen now: the waiter is refused, the cashier voids 1 of the 4 naan.
+    // In the kitchen now: the waiter needs a PIN; the cashier voids 1 of the 4 naan directly.
     const v2 = await post(tokens.waiter1, `/api/orders/${o.body.id}/items/${naanRow.id}/void`, {
       reason: 'Wrong item entered',
     });
     expect(v2.status).toBe(403);
-    expect(v2.body.error.code).toBe('VOID_NEEDS_MANAGER');
+    expect(v2.body.error.code).toBe('APPROVAL_NEEDED');
     const v3 = await post(tokens.cashier, `/api/orders/${o.body.id}/items/${naanRow.id}/void`, {
       reason: 'Wrong item entered',
       quantity: 1,
@@ -349,10 +349,15 @@ describe('orders, KOTs and the kitchen (Days 8–10)', () => {
     const moved = await request(http)
       .patch(`/api/orders/${a.body.id}`)
       .set(as(tokens.waiter1))
-      .send({ tableId: tables[3], guests: 3, discount: { kind: 'percent', bp: 1000 } });
+      .send({ tableId: tables[3], guests: 3 });
     expect(moved.status).toBe(200);
     expect(moved.body.table.id).toBe(tables[3]);
-    expect(moved.body.totals.discount).toBe(1200);
+    // Since Day 11 a waiter's discount needs a manager's PIN.
+    const discount = await request(http)
+      .patch(`/api/orders/${a.body.id}`)
+      .set(as(tokens.waiter1))
+      .send({ discount: { kind: 'percent', bp: 1000 } });
+    expect(discount.body.error.code).toBe('APPROVAL_NEEDED');
     const [old, now] = await Promise.all([
       prisma.diningTable.findUnique({ where: { id: tables[2] } }),
       prisma.diningTable.findUnique({ where: { id: tables[3] } }),

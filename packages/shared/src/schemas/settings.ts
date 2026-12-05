@@ -16,7 +16,20 @@ export const updateSettingsSchema = z
     receiptHeader: z.string().max(500).nullable(),
     receiptFooter: z.string().max(500).nullable(),
     invoicePrefix: z.string().trim().max(10),
+    taxNumber: z.string().trim().max(40).nullable(),
   })
   .partial()
   .strict();
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+
+/** The restaurant's own details, printed at the top of every receipt. */
+export const updateRestaurantSchema = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    phone: z.string().trim().max(30).nullable(),
+    address: z.string().trim().max(200).nullable(),
+    city: z.string().trim().max(60).nullable(),
+  })
+  .partial()
+  .strict();
+export type UpdateRestaurantInput = z.infer<typeof updateRestaurantSchema>;

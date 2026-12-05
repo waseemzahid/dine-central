@@ -9,11 +9,14 @@ import { healthRouter } from './routes/health.js';
 import { comboRouter } from './routes/combos.js';
 import { eventsRouter } from './routes/events.js';
 import { floorRouter } from './routes/floor.js';
+import { invoiceRouter } from './routes/invoices.js';
 import { kotRouter } from './routes/kots.js';
 import { menuRouter } from './routes/menu.js';
 import { modifierRouter } from './routes/modifiers.js';
 import { orderRouter } from './routes/orders.js';
+import { publicRouter } from './routes/public.js';
 import { settingsRouter } from './routes/settings.js';
+import { shiftRouter } from './routes/shifts.js';
 import { staffRouter } from './routes/staff.js';
 
 export function createApp() {
@@ -34,6 +37,9 @@ export function createApp() {
   app.use('/api/orders', orderRouter);
   app.use('/api/kots', kotRouter);
   app.use('/api/events', eventsRouter);
+  app.use('/api/invoices', invoiceRouter);
+  app.use('/api/shifts', shiftRouter);
+  app.use('/api/public', publicRouter);
   // Dish photos stored on local disk (development). On Vercel they live in Vercel Blob. File names are random UUIDs, so a cached copy never goes stale.
   app.use(
     '/api/uploads',

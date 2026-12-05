@@ -53,6 +53,8 @@ export interface Order {
   items: OrderLine[];
   pendingCount: number;
   readyCount: number;
+  /** The printed bill, if any (Day 11). */
+  bill: OrderBill | null;
   totals: Totals;
   /** Only on create / add / send replies. */
   joined?: boolean;
@@ -75,6 +77,14 @@ export interface OrderSummary {
   total: number;
   pendingCount: number;
   readyCount: number;
+  bill: OrderBill | null;
+}
+
+export interface OrderBill {
+  id: string;
+  number: string;
+  status: 'ISSUED' | 'PAID' | 'CANCELLED';
+  total: number;
 }
 
 /** GET /api/kots */

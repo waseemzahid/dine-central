@@ -21,7 +21,7 @@ const MODULES: { label: string; icon: IconName; to?: string; href?: string }[] =
   { label: 'Calendar', icon: 'calendar' },
   { label: 'Guests & Orders', icon: 'guests' },
   { label: 'Point of Sale', icon: 'pos', href: POS_URL },
-  { label: 'Billing', icon: 'billing' },
+  { label: 'Billing', icon: 'billing', to: '/billing' },
   { label: 'Delivery', icon: 'delivery' },
   { label: 'Loyalty', icon: 'loyalty' },
   { label: 'Marketing', icon: 'marketing' },

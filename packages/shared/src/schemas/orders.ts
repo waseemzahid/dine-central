@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ORDER_TYPES } from '../cart.js';
 import { paisaSchema } from './menu.js';
+import { approvalPinSchema } from './billing.js';
 
 export const ORDER_STATUSES = ['OPEN', 'HELD', 'BILLED', 'PAID', 'VOIDED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -86,6 +87,8 @@ export const createOrderSchema = z
     guests: z.number().int().min(1).max(99).nullable().optional(),
     ...customer,
     discount: discountInputSchema.nullable().optional(),
+    /** A manager's PIN when the discount needs approval. */
+    approvalPin: approvalPinSchema,
     items: z.array(orderLineInputSchema).max(100).default([]),
     action: z.enum(SAVE_ACTIONS).default('save'),
   })
@@ -119,6 +122,8 @@ export const updateOrderSchema = z
     guests: z.number().int().min(1).max(99).nullable().optional(),
     ...customer,
     discount: discountInputSchema.nullable().optional(),
+    /** A manager's PIN when the discount needs approval. */
+    approvalPin: approvalPinSchema,
   })
   .strict();
 export type UpdateOrderInput = z.input<typeof updateOrderSchema>;
@@ -128,6 +133,8 @@ export const voidSchema = z
     reason: z.string().trim().min(3, 'Say why, in a few words').max(200),
     /** Void only some of a line, e.g. 2 of 4 naan. Leave out to void the whole line. */
     quantity: z.number().int().min(1).max(99).optional(),
+    /** A cashier's or manager's PIN when the kitchen already has the line. */
+    approvalPin: approvalPinSchema,
   })
   .strict();
 export type VoidInput = z.input<typeof voidSchema>;

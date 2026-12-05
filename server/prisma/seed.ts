@@ -150,6 +150,8 @@ async function main() {
         role: 'OWNER',
         email: 'owner@demo.dinecentral.pk',
         passwordHash: await bcrypt.hash('demo1234', 12),
+        // Approves discounts, reopened bills and refunds on the till (it does not sign in).
+        pinHash: hashPin(restaurantId, '9999'),
       },
       { restaurantId, name: 'Sana Malik', role: 'CASHIER', pinHash: hashPin(restaurantId, '1111') },
       { restaurantId, name: 'Ali Raza', role: 'WAITER', pinHash: hashPin(restaurantId, '2222') },

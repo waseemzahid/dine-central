@@ -10,7 +10,9 @@ import { useSession } from './lib/session';
 import { KitchenPage } from './pages/KitchenPage';
 import { LoginPage } from './pages/LoginPage';
 import { PosPage } from './pages/PosPage';
+import { PrintBillPage } from './pages/PrintBillPage';
 import { PrintKotPage } from './pages/PrintKotPage';
+import { PrintShiftPage } from './pages/PrintShiftPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -20,6 +22,11 @@ const queryClient = new QueryClient({
 function RequireSession({ children }: { children: ReactNode }) {
   const session = useSession((s) => s.session);
   return session ? <Live>{children}</Live> : <Navigate to="/login" replace />;
+}
+/** Print slips: signed in, but no live connection of their own (they print and close). */
+function Signed({ children }: { children: ReactNode }) {
+  const session = useSession((s) => s.session);
+  return session ? children : <Navigate to="/login" replace />;
 }
 function Live({ children }: { children: ReactNode }) {
   useRealtime();
@@ -57,9 +64,25 @@ createRoot(document.getElementById('root')!).render(
           <Route
             path="/print/kot/:id"
             element={
-              <RequireSession>
+              <Signed>
                 <PrintKotPage />
-              </RequireSession>
+              </Signed>
+            }
+          />
+          <Route
+            path="/print/bill/:id"
+            element={
+              <Signed>
+                <PrintBillPage />
+              </Signed>
+            }
+          />
+          <Route
+            path="/print/shift/:id"
+            element={
+              <Signed>
+                <PrintShiftPage />
+              </Signed>
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />

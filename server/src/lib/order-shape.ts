@@ -13,6 +13,12 @@ export const orderInclude = {
   table: { select: { id: true, label: true } },
   createdBy: { select: { name: true } },
   items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: lineInclude },
+  // The current bill, if one is printed (cancelled ones stay in the series but not here).
+  invoices: {
+    where: { status: { not: 'CANCELLED' } },
+    select: { id: true, number: true, status: true, total: true },
+    take: 1,
+  },
 } satisfies Prisma.OrderInclude;
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -91,6 +97,7 @@ export function serializeOrder(o: OrderRow, settings: Settings) {
     })),
     pendingCount: live.filter((i) => i.status === 'PENDING').length,
     readyCount: live.filter((i) => i.status === 'READY').length,
+    bill: o.invoices[0] ?? null,
     totals,
   };
 }

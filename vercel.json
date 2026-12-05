@@ -16,6 +16,10 @@
       "destination": "/api?__path=:path*"
     },
     {
+      "source": "/r/:token",
+      "destination": "/api?__path=public/receipts/:token"
+    },
+    {
       "source": "/admin",
       "destination": "/admin/index.html"
     },

@@ -1,7 +1,13 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { loginSchema, pinLoginSchema, refreshSchema, signupSchema } from '@dine/shared';
+import {
+  PASSWORD_ROLES,
+  loginSchema,
+  pinLoginSchema,
+  refreshSchema,
+  signupSchema,
+} from '@dine/shared';
 import { env } from '../env.js';
 import { conflict, unauthorized } from '../lib/errors.js';
 import { ensurePlans, TRIAL_DAYS } from '../lib/plans.js';
@@ -123,7 +129,10 @@ authRouter.post('/pin-login', pinLimiter, async (req, res) => {
         },
       })
     : null;
-  if (!user || user.status !== 'ACTIVE') throw unauthorized('Wrong PIN', 'BAD_PIN');
+  // Owners and managers sign in with a password; their PIN only approves actions on a till,
+  // so a 4-digit guess can never open the back office.
+  if (!user || user.status !== 'ACTIVE' || PASSWORD_ROLES.includes(user.role))
+    throw unauthorized('Wrong PIN', 'BAD_PIN');
   res.json(await sessionFor(user));
 });
 

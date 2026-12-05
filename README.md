@@ -35,10 +35,11 @@ With Docker, also create the test database once: `docker compose exec postgres c
 
 ### Demo logins (after seeding)
 
-| Who                     | How                                             |
-| ----------------------- | ----------------------------------------------- |
-| Owner (POS or admin)    | `owner@demo.dinecentral.pk` / `demo1234`        |
-| Cashier · Waiter · Chef | Restaurant `demo`, PIN `1111` · `2222` · `3333` |
+| Who                     | How                                                                   |
+| ----------------------- | --------------------------------------------------------------------- |
+| Owner (POS or admin)    | `owner@demo.dinecentral.pk` / `demo1234`                              |
+| Cashier · Waiter · Chef | Restaurant `demo`, PIN `1111` · `2222` · `3333`                       |
+| Owner approval PIN      | `9999`: approves discounts, reopened bills, refunds (signs no one in) |
 
 **Everyone uses one address: `http://localhost:5173`.** The sign-in page sends each person to their screen:
 
@@ -103,6 +104,12 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 - **KOTs carry only what the kitchen hasn't seen.** Lines start `PENDING`; "Send to kitchen" moves every pending line onto a new KOT. A ticket's status follows its lines (the slowest line decides). Voiding a line the kitchen already has needs a cashier, manager or owner; every void needs a reason.
 - **Live updates** use Socket.IO on `/api/socket.io`, one room per restaurant, joined with the access token. Events: `order:changed`, `kot:new`, `kot:changed`, `menu:changed`. Screens refetch on reconnect, so a dropped connection never leaves stale data.
 - **Design:** both apps follow the product overview deck (espresso sidebar, ember orange, cream canvas, DM Sans). Theme tokens are in each app's `src/index.css`; `components/ui.tsx` and `icons.tsx` are kept as identical copies in both apps.
+- **Bills (Day 11).** "Print bill" sends anything new to the kitchen, then issues the next invoice number from the `counters` table in the same transaction and copies the lines and totals onto the invoice. Pressing it twice (or on two tills) returns the same bill. A billed order is locked; reopening it needs a manager and cancels the bill, which keeps its number so the series never has a gap.
+- **Manager approval.** Discounts, reopening a bill and refunds need an owner or manager: their own session, or their 4-digit approval PIN typed on the till (set under Back office → Billing → Settings). Voiding food the kitchen already has also accepts a cashier's PIN. Approval PINs never sign anyone in, and wrong PINs are rate-limited.
+- **Payments (Day 12)** need an open cash drawer. A bill takes any number of payments in any mode; cash can be more than owed and the rest is change. When the bill is fully paid the order closes and the table is freed.
+- **Split bills (Day 13)** are shares of one invoice: equal (`splitEvenly`) or by item / guest (shares in proportion to each guest's menu value, `allocate`), always adding back to the total to the paisa. Each share prints and pays on its own. Refunds need a manager and cannot exceed what was paid; a cash refund comes out of the drawer.
+- **Receipts (Day 14)** print at 80 mm from the till (logo, address, NTN, breakdown, payments, footer; reprints say DUPLICATE). Each bill has a secret link, `/r/<token>`, that serves the receipt as a PDF (pdf-lib, no sign-in) for WhatsApp / SMS.
+- **Cash drawer (Day 15).** One shift is open per restaurant. Expected cash = float + cash taken − cash refunded + pay-ins − pay-outs; closing records the count and the variance (negative = short). Back office → Billing → Day closing shows every shift, money by mode and the tax breakdown for any date.
 - **Refresh tokens** are opaque and stored hashed. They rotate on every use; reusing an old one revokes all of that user's sessions.
 
 ## Progress
@@ -119,4 +126,9 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 | 8   | Orders API: create, add to open order, hold/recall, void, table select    | Two waiters can add to the same table's order without overwriting  | ✅     |
 | 9   | KOT on "Send to kitchen" with only new items; Socket.IO; 80 mm KOT print  | A second round sends only the new items, not the whole order       | ✅     |
 | 10  | Kitchen Display: tickets, timers, Preparing → Ready → Served, sound       | Chef marks Ready and the waiter's POS updates live                 | ✅     |
-| 11  | Bill from order: invoice series, tax breakdown, manager PIN for discount  | Invoice numbers never repeat or skip, even with 2 tills            | next   |
+| 11  | Bill from order: invoice series, tax breakdown, manager PIN for discount  | Invoice numbers never repeat or skip, even with 2 tills            | ✅     |
+| 12  | Payments: cash with change, card, JazzCash, EasyPaisa, bank; mixed        | Rs 3,000 paid Rs 2,000 cash + Rs 1,000 JazzCash closes correctly   | ✅     |
+| 13  | Split bill equally / by item / by guest; refunds; re-print                | A 4-way split adds back to the exact bill total, paisa included    | ✅     |
+| 14  | 80 mm receipt with logo and footer; PDF link by WhatsApp / SMS            | Printed receipt fits 80 mm and the PDF link opens on a phone       | ✅     |
+| 15  | Cash drawer: float, pay-in / pay-out, day closing report                  | Day closing shows variance when counted cash is Rs 500 short       | ✅     |
+| 16  | Floor setup and live table map                                            | Opening an order turns the table red on every screen               | next   |

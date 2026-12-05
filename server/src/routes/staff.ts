@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
-import { createStaffSchema } from '@dine/shared';
+import { createStaffSchema, managerPinSchema } from '@dine/shared';
 import { conflict, forbidden } from '../lib/errors.js';
 import { Prisma, prisma } from '../lib/prisma.js';
 import { hashPin } from '../lib/tokens.js';
@@ -64,4 +64,27 @@ staffRouter.post('/', async (req, res) => {
     }
     throw err;
   }
+});
+
+/**
+ * An owner's or manager's own approval PIN (Day 11). It approves discounts, reopened bills and
+ * refunds on a till; it does not sign anyone in. The password is asked again to set it.
+ */
+staffRouter.put('/me/pin', async (req, res) => {
+  const { restaurantId, userId } = tenant(req);
+  const input = managerPinSchema.parse(req.body);
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!me.passwordHash || !(await bcrypt.compare(input.password, me.passwordHash)))
+    throw forbidden('That password is not right', 'BAD_PASSWORD');
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { pinHash: hashPin(restaurantId, input.pin) },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')
+      throw conflict('Another staff member already uses this PIN', 'PIN_TAKEN');
+    throw err;
+  }
+  res.json({ hasPin: true });
 });

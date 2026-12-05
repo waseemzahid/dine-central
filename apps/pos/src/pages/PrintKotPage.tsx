@@ -36,7 +36,7 @@ export function PrintKotPage() {
 
   useEffect(() => {
     if (embedded && kot.isError)
-      window.parent.postMessage({ type: 'kot-print-failed' }, window.location.origin);
+      window.parent.postMessage({ type: 'print-failed' }, window.location.origin);
   }, [embedded, kot.isError]);
 
   if (kot.isError) return <p className="p-6">Could not load this ticket.</p>;

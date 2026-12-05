@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/icons';
+import { ApprovalPad } from '../components/pos/ApprovalPad';
 import { CartPanel } from '../components/pos/CartPanel';
+import { CashDrawerSheet } from '../components/pos/CashDrawerSheet';
 import { ItemSheet, ruleLabel } from '../components/pos/ItemSheet';
 import { OrdersDrawer } from '../components/pos/OrdersDrawer';
 import { Toasts, toast } from '../components/pos/Toasts';
 import { ComboArt, DishArt, initials, TagPill } from '../components/ui';
 import { post } from '../lib/api';
+import { useCanPay, useShift } from '../lib/billing';
 import { cartTotals, useCart, type CartLine } from '../lib/cart';
 import { useMenu, useMoney, type PosCombo, type PosItem } from '../lib/menu';
 import { orderPlace, useOrder, useOrders } from '../lib/orders';
@@ -30,6 +33,7 @@ export function PosPage() {
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<{ item: PosItem; line?: CartLine } | null>(null);
   const [ordersOpen, setOrdersOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [bump, setBump] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -168,10 +172,16 @@ export function PosPage() {
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Rail onOrders={() => setOrdersOpen(true)} />
+      <Rail onOrders={() => setOrdersOpen(true)} onDrawer={() => setDrawerOpen(true)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar q={q} setQ={setQ} searchRef={searchRef} onOrders={() => setOrdersOpen(true)} />
+        <TopBar
+          q={q}
+          setQ={setQ}
+          searchRef={searchRef}
+          onOrders={() => setOrdersOpen(true)}
+          onDrawer={() => setDrawerOpen(true)}
+        />
 
         <div className="flex min-h-0 flex-1 gap-5 px-5 pt-5 lg:px-6">
           {/* ───── Menu ───── */}
@@ -335,6 +345,8 @@ export function PosPage() {
       )}
 
       {ordersOpen && <OrdersDrawer onClose={() => setOrdersOpen(false)} />}
+      {drawerOpen && <CashDrawerSheet onClose={() => setDrawerOpen(false)} />}
+      <ApprovalPad />
       <Toasts />
     </div>
   );
@@ -410,9 +422,12 @@ function TopBar(props: {
   setQ: (q: string) => void;
   searchRef: React.RefObject<HTMLInputElement | null>;
   onOrders: () => void;
+  onDrawer: () => void;
 }) {
   const session = useSession((s) => s.session);
   const online = useLive((s) => s.online);
+  const canPay = useCanPay();
+  const shift = useShift();
   const orders = useOrders().data ?? [];
   const ready = orders.reduce((a, o) => a + o.readyCount, 0);
   return (
@@ -446,6 +461,18 @@ function TopBar(props: {
             </span>
           )}
         </button>
+        {canPay && !shift.isLoading && (
+          <button
+            onClick={props.onDrawer}
+            title={shift.data ? 'Cash drawer is open' : 'Open the cash drawer before taking money'}
+            className={`hidden min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold sm:flex ${
+              shift.data ? 'bg-sand text-stone-700' : 'bg-amber-100 text-amber-900'
+            }`}
+          >
+            <Icon name="drawer" size={14} />
+            {shift.data ? 'Drawer open' : 'Drawer closed'}
+          </button>
+        )}
         <span
           title={online ? 'Connected: kitchen updates arrive instantly' : 'Reconnecting…'}
           className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold sm:flex ${
@@ -474,8 +501,9 @@ function TopBar(props: {
 }
 
 /** Narrow dark rail on tablets, the deck's full sidebar on wide screens. */
-function Rail({ onOrders }: { onOrders: () => void }) {
+function Rail({ onOrders, onDrawer }: { onOrders: () => void; onDrawer: () => void }) {
   const { session, clear } = useSession();
+  const canPay = useCanPay();
   const canAdmin = session?.user.role === 'OWNER' || session?.user.role === 'MANAGER';
   const soon: { label: string; icon: IconName }[] = [
     { label: 'Tables', icon: 'table' },
@@ -512,6 +540,15 @@ function Rail({ onOrders }: { onOrders: () => void }) {
           <Icon name="billing" size={20} />
           <span className="hidden xl:inline">Orders</span>
         </button>
+        {canPay && (
+          <button
+            onClick={onDrawer}
+            className={`${row} w-full text-stone-200 hover:bg-espresso-700`}
+          >
+            <Icon name="drawer" size={20} />
+            <span className="hidden xl:inline">Cash drawer</span>
+          </button>
+        )}
         <Link to="/kitchen" className={`${row} text-stone-200 hover:bg-espresso-700`}>
           <Icon name="chef" size={20} />
           <span className="hidden xl:inline">Kitchen display</span>
