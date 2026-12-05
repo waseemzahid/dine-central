@@ -260,6 +260,64 @@ async function main() {
     })),
   });
 
+  // ── A few bookings around now, so the table map and the bookings list have something ──
+  const owner = await prisma.user.findFirstOrThrow({ where: { restaurantId, role: 'OWNER' } });
+  const tableId = async (label: string) =>
+    (await prisma.diningTable.findFirstOrThrow({ where: { restaurantId, label } })).id;
+  const at = (minutes: number) => {
+    const d = new Date(Date.now() + minutes * 60_000);
+    d.setMinutes(Math.round(d.getMinutes() / 15) * 15, 0, 0); // on the quarter hour
+    return d;
+  };
+  const bookings = [
+    {
+      guestName: 'Ayesha Khan',
+      guestPhone: '03001234567',
+      partySize: 4,
+      in: 45,
+      table: 'T05',
+      status: 'CONFIRMED',
+    },
+    {
+      guestName: 'Bilal Ahmed',
+      guestPhone: '03217654321',
+      partySize: 8,
+      in: 150,
+      table: 'T08',
+      status: 'PENDING',
+      notes: 'Birthday: cake at dessert',
+    },
+    {
+      guestName: 'Sara & family',
+      guestPhone: '03335550000',
+      partySize: 12,
+      in: 240,
+      table: 'T12',
+      status: 'CONFIRMED',
+      source: 'ONLINE',
+    },
+  ] as const;
+  for (const [i, b] of bookings.entries()) {
+    await prisma.reservation.create({
+      data: {
+        restaurantId,
+        code: i + 1,
+        guestName: b.guestName,
+        guestPhone: b.guestPhone,
+        partySize: b.partySize,
+        startsAt: at(b.in),
+        tableId: await tableId(b.table),
+        status: b.status,
+        source: 'source' in b ? b.source : 'PHONE',
+        notes: 'notes' in b ? b.notes : null,
+        createdById: owner.id,
+      },
+    });
+  }
+  await prisma.counter.create({
+    data: { restaurantId, name: 'reservation', value: bookings.length },
+  });
+
   const users = await prisma.user.count({ where: { restaurantId } });
   console.log(
     `Seeded "${restaurant.name}" (slug: demo): ${users} users, ${dishCount} dishes, ${capacities.length} tables`,

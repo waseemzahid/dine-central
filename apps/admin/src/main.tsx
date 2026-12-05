@@ -10,6 +10,7 @@ import { landingFor } from './lib/landing';
 import { useSession } from './lib/session';
 import { BillingPage } from './pages/BillingPage';
 import { MenuPage } from './pages/MenuPage';
+import { ReservationsPage } from './pages/ReservationsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -49,6 +50,7 @@ createRoot(document.getElementById('root')!).render(
           >
             <Route path="/menu" element={<MenuPage />} />
             <Route path="/billing" element={<BillingPage />} />
+            <Route path="/reservations" element={<ReservationsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/menu" replace />} />
         </Routes>

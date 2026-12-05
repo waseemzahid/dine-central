@@ -110,25 +110,29 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 - **Split bills (Day 13)** are shares of one invoice: equal (`splitEvenly`) or by item / guest (shares in proportion to each guest's menu value, `allocate`), always adding back to the total to the paisa. Each share prints and pays on its own. Refunds need a manager and cannot exceed what was paid; a cash refund comes out of the drawer.
 - **Receipts (Day 14)** print at 80 mm from the till (logo, address, NTN, breakdown, payments, footer; reprints say DUPLICATE). Each bill has a secret link, `/r/<token>`, that serves the receipt as a PDF (pdf-lib, no sign-in) for WhatsApp / SMS.
 - **Cash drawer (Day 15).** One shift is open per restaurant. Expected cash = float + cash taken − cash refunded + pay-ins − pay-outs; closing records the count and the variance (negative = short). Back office → Billing → Day closing shows every shift, money by mode and the tax breakdown for any date.
+- **Table map (Day 16).** The till's Tables view shows every table live: free (green), occupied (red), reserved (blue: a booking starts within the hour, or is up to 30 minutes late) and bill printed (amber). The state is worked out from the table's orders and bookings on every read, so it can never drift. Owners and managers set up areas and tables in Back office → Reservations → Floor plan; a table that was ever used is hidden rather than deleted, so old bills keep their table.
+- **Reservations (Day 17).** Bookings carry a number (R-0042), party size, time, optional table, source (phone / walk-in / online) and notes, and move Pending → Confirmed → Seated → Completed, or No-show / Cancelled. **Seat** opens an order on the table in one tap (guests and name filled in) and puts it in the order panel; paying the bill completes the booking. A **deposit** is a real payment into the open cash drawer; when the party's bill prints, the deposit moves onto it. Deposits of cancelled or no-show bookings can be refunded with a manager's PIN.
 - **Refresh tokens** are opaque and stored hashed. They rotate on every use; reusing an old one revokes all of that user's sessions.
 
 ## Progress
 
-| Day | Build                                                                     | Done when                                                          | Status |
-| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------ |
-| 1   | Repo, React + Express + Prisma, Postgres, ESLint/Prettier, health route   | `npm run dev` starts both apps and `/api/health` returns OK        | ✅     |
-| 2   | Schema v1 (tenancy, users, roles, menu, tables) + seed                    | migrate runs clean; seed creates 1 restaurant, 4 users, 20 dishes  | ✅     |
-| 3   | Signup, email login, JWT + refresh, PIN login, role middleware            | A cashier token is refused on an owner-only route (automated test) | ✅     |
-| 4   | Menu API + admin screens: categories, dishes, sizes, photos, tax flag     | Owner adds a category and 5 dishes from the UI                     | ✅     |
-| 5   | Modifiers, combos, tags, sold-out toggle, drag-to-sort categories         | Marking a dish sold out hides it from the menu API instantly       | ✅     |
-| 6   | POS layout: category tabs, item grid, search, cart, order type, touch     | A 10-item order can be built with taps only                        | ✅     |
-| 7   | Cart logic: sizes, add-on popup, qty, notes, combos, tax/service/discount | Totals match a hand calculation on 5 test orders                   | ✅     |
-| 8   | Orders API: create, add to open order, hold/recall, void, table select    | Two waiters can add to the same table's order without overwriting  | ✅     |
-| 9   | KOT on "Send to kitchen" with only new items; Socket.IO; 80 mm KOT print  | A second round sends only the new items, not the whole order       | ✅     |
-| 10  | Kitchen Display: tickets, timers, Preparing → Ready → Served, sound       | Chef marks Ready and the waiter's POS updates live                 | ✅     |
-| 11  | Bill from order: invoice series, tax breakdown, manager PIN for discount  | Invoice numbers never repeat or skip, even with 2 tills            | ✅     |
-| 12  | Payments: cash with change, card, JazzCash, EasyPaisa, bank; mixed        | Rs 3,000 paid Rs 2,000 cash + Rs 1,000 JazzCash closes correctly   | ✅     |
-| 13  | Split bill equally / by item / by guest; refunds; re-print                | A 4-way split adds back to the exact bill total, paisa included    | ✅     |
-| 14  | 80 mm receipt with logo and footer; PDF link by WhatsApp / SMS            | Printed receipt fits 80 mm and the PDF link opens on a phone       | ✅     |
-| 15  | Cash drawer: float, pay-in / pay-out, day closing report                  | Day closing shows variance when counted cash is Rs 500 short       | ✅     |
-| 16  | Floor setup and live table map                                            | Opening an order turns the table red on every screen               | next   |
+| Day | Build                                                                            | Done when                                                          | Status |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------ |
+| 1   | Repo, React + Express + Prisma, Postgres, ESLint/Prettier, health route          | `npm run dev` starts both apps and `/api/health` returns OK        | ✅     |
+| 2   | Schema v1 (tenancy, users, roles, menu, tables) + seed                           | migrate runs clean; seed creates 1 restaurant, 4 users, 20 dishes  | ✅     |
+| 3   | Signup, email login, JWT + refresh, PIN login, role middleware                   | A cashier token is refused on an owner-only route (automated test) | ✅     |
+| 4   | Menu API + admin screens: categories, dishes, sizes, photos, tax flag            | Owner adds a category and 5 dishes from the UI                     | ✅     |
+| 5   | Modifiers, combos, tags, sold-out toggle, drag-to-sort categories                | Marking a dish sold out hides it from the menu API instantly       | ✅     |
+| 6   | POS layout: category tabs, item grid, search, cart, order type, touch            | A 10-item order can be built with taps only                        | ✅     |
+| 7   | Cart logic: sizes, add-on popup, qty, notes, combos, tax/service/discount        | Totals match a hand calculation on 5 test orders                   | ✅     |
+| 8   | Orders API: create, add to open order, hold/recall, void, table select           | Two waiters can add to the same table's order without overwriting  | ✅     |
+| 9   | KOT on "Send to kitchen" with only new items; Socket.IO; 80 mm KOT print         | A second round sends only the new items, not the whole order       | ✅     |
+| 10  | Kitchen Display: tickets, timers, Preparing → Ready → Served, sound              | Chef marks Ready and the waiter's POS updates live                 | ✅     |
+| 11  | Bill from order: invoice series, tax breakdown, manager PIN for discount         | Invoice numbers never repeat or skip, even with 2 tills            | ✅     |
+| 12  | Payments: cash with change, card, JazzCash, EasyPaisa, bank; mixed               | Rs 3,000 paid Rs 2,000 cash + Rs 1,000 JazzCash closes correctly   | ✅     |
+| 13  | Split bill equally / by item / by guest; refunds; re-print                       | A 4-way split adds back to the exact bill total, paisa included    | ✅     |
+| 14  | 80 mm receipt with logo and footer; PDF link by WhatsApp / SMS                   | Printed receipt fits 80 mm and the PDF link opens on a phone       | ✅     |
+| 15  | Cash drawer: float, pay-in / pay-out, day closing report                         | Day closing shows variance when counted cash is Rs 500 short       | ✅     |
+| 16  | Floor setup (areas, tables, seats); live table map on the till                   | Opening an order turns the table red on every screen               | ✅     |
+| 17  | Reservations: phone / walk-in / online, search and filters, status flow, deposit | A seated reservation opens an order on its table in one tap        | ✅     |
+| 18  | Booking calendar: day / week / month, by table and time, drag to move            | Week view shows 50 bookings without lag                            | next   |

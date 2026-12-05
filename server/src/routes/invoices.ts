@@ -13,11 +13,11 @@ import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
 import { dayRange, today } from '../lib/dates.js';
+import { NO_SHIFT, openShift } from '../lib/drawer.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { loadInvoice, lockInvoice, type InvoiceLine } from '../lib/invoice.js';
+import { loadInvoice, lockInvoice, settle, type InvoiceLine } from '../lib/invoice.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
-import { releaseTable } from '../lib/tables.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
 /**
@@ -29,17 +29,7 @@ invoiceRouter.use(requireAuth);
 const canPay = requireRole(...PAY_ROLES);
 const takeOrders = requireRole(...ORDER_ROLES);
 
-type Tx = Prisma.TransactionClient;
 const param = (req: Request, name: string) => String(req.params[name]);
-
-/** The open cash drawer, held for the rest of the transaction so it cannot close under us. */
-async function openShift(tx: Tx, restaurantId: string) {
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id FROM shifts WHERE restaurant_id = ${restaurantId} AND status = 'OPEN' FOR SHARE`;
-  return rows[0]?.id ?? null;
-}
-const NO_SHIFT = () =>
-  conflict('Open the cash drawer (start a shift) before taking money', 'NO_SHIFT');
 
 /** After a change: tell every screen about the order and the drawer, return the fresh bill. */
 async function announce(restaurantId: string, invoiceId: string) {
@@ -181,12 +171,7 @@ invoiceRouter.post('/:id/payments', canPay, async (req, res) => {
       },
     });
 
-    if (paid + applied >= inv.total) {
-      const now = new Date();
-      await tx.invoice.update({ where: { id }, data: { status: 'PAID', paidAt: now } });
-      const order = await tx.order.update({ where: { id: inv.orderId }, data: { status: 'PAID' } });
-      await releaseTable(tx, restaurantId, order.tableId);
-    }
+    if (paid + applied >= inv.total) await settle(tx, restaurantId, id);
     return changeDue;
   });
 

@@ -5,6 +5,7 @@ import { nextNumber } from './counters.js';
 import { conflict } from './errors.js';
 import { orderDiscount } from './order-shape.js';
 import { prisma } from './prisma.js';
+import { releaseTable } from './tables.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -252,4 +253,47 @@ export async function activeInvoiceId(restaurantId: string, orderId: string) {
     select: { id: true },
   });
   return inv?.id ?? null;
+}
+
+// ───────────────────────── Settling ─────────────────────────
+
+/**
+ * Closes a fully paid bill: the invoice is PAID, the order PAID, its table freed and its
+ * booking (if the party came from one) completed.
+ */
+export async function settle(tx: Tx, restaurantId: string, invoiceId: string) {
+  const now = new Date();
+  const inv = await tx.invoice.update({
+    where: { id: invoiceId },
+    data: { status: 'PAID', paidAt: now },
+  });
+  const order = await tx.order.update({ where: { id: inv.orderId }, data: { status: 'PAID' } });
+  await releaseTable(tx, restaurantId, order.tableId);
+  await tx.reservation.updateMany({
+    where: { orderId: order.id, status: 'SEATED' },
+    data: { status: 'COMPLETED', closedAt: now },
+  });
+}
+
+/**
+ * Puts the booking deposit of a seated party onto their new bill, so it counts as paid.
+ * Returns true if the deposit covers the whole bill (the caller settles it).
+ * A deposit that was refunded (even partly) stays off the bill.
+ */
+export async function applyDeposit(tx: Tx, orderId: string, invoiceId: string, total: number) {
+  const booking = await tx.reservation.findUnique({ where: { orderId }, select: { id: true } });
+  if (!booking) return false;
+  const refunds = await tx.payment.count({
+    where: { reservationId: booking.id, kind: 'REFUND' },
+  });
+  if (refunds) return false;
+  await tx.payment.updateMany({
+    where: { reservationId: booking.id, kind: 'PAYMENT', invoiceId: null },
+    data: { invoiceId },
+  });
+  const paid = await tx.payment.aggregate({
+    where: { invoiceId, kind: 'PAYMENT' },
+    _sum: { amount: true },
+  });
+  return (paid._sum.amount ?? 0) >= total;
 }

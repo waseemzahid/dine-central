@@ -17,7 +17,7 @@ const POS_URL = '/';
 /** The thirteen modules from the overview deck. `to` is set once a module exists. */
 const MODULES: { label: string; icon: IconName; to?: string; href?: string }[] = [
   { label: 'Dashboard', icon: 'dashboard' },
-  { label: 'Reservations', icon: 'reservations' },
+  { label: 'Reservations', icon: 'reservations', to: '/reservations' },
   { label: 'Calendar', icon: 'calendar' },
   { label: 'Guests & Orders', icon: 'guests' },
   { label: 'Point of Sale', icon: 'pos', href: POS_URL },

@@ -16,7 +16,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
 import { nextNumber } from '../lib/counters.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { issueInvoice, loadInvoice } from '../lib/invoice.js';
+import { applyDeposit, issueInvoice, loadInvoice, settle } from '../lib/invoice.js';
 import { lockOrder, refreshKotStatus, sendPendingToKitchen } from '../lib/kitchen.js';
 import { loadKot, loadOrder, type OrderView } from '../lib/order-shape.js';
 import { priceLines, type PricedLine } from '../lib/pricing.js';
@@ -438,6 +438,10 @@ orderRouter.post('/:id/void', canVoid, async (req, res) => {
     const kots = await tx.kot.findMany({ where: { orderId: id }, select: { id: true } });
     for (const k of kots) await refreshKotStatus(tx, k.id);
     await releaseTable(tx, restaurantId, order.tableId);
+    await tx.reservation.updateMany({
+      where: { orderId: id, status: 'SEATED' },
+      data: { status: 'COMPLETED', closedAt: now },
+    });
     return kots.map((k) => k.id);
   });
   res.json(await announce(restaurantId, id, { changed: kotIds }));
@@ -476,6 +480,9 @@ orderRouter.post('/:id/bill', takeOrders, async (req, res) => {
         where: { id: order.tableId },
         data: { status: 'BILL_PRINTED' },
       });
+    // A booking deposit counts towards the bill; if it covers it all, the bill is settled.
+    if (await applyDeposit(tx, id, invoice.id, invoice.total))
+      await settle(tx, restaurantId, invoice.id);
     return { invoiceId: invoice.id, created: true };
   });
 
@@ -505,13 +512,18 @@ orderRouter.post('/:id/reopen', takeOrders, limitApprovals, async (req, res) => 
     if (row.status !== 'BILLED') throw conflict('This order has no open bill', 'NOT_BILLED');
     const invoice = await tx.invoice.findFirstOrThrow({
       where: { orderId: id, status: 'ISSUED' },
-      include: { payments: { select: { id: true }, take: 1 } },
+      // A booking deposit does not count: it comes off the bill again below.
+      include: { payments: { where: { reservationId: null }, select: { id: true }, take: 1 } },
     });
     if (invoice.payments.length)
       throw conflict(
         'Money has already been taken on this bill. Finish the payment, then refund.',
         'BILL_HAS_PAYMENTS',
       );
+    await tx.payment.updateMany({
+      where: { invoiceId: invoice.id, reservationId: { not: null } },
+      data: { invoiceId: null },
+    });
     await tx.invoice.update({
       where: { id: invoice.id },
       data: {

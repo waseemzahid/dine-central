@@ -71,6 +71,7 @@ model Restaurant {
   payments        Payment[]
   shifts          Shift[]
   cashMovements   CashMovement[]
+  reservations    Reservation[]
 
   @@map("restaurants")
 }
@@ -169,6 +170,7 @@ model User {
   shiftsOpened      Shift[]        @relation("ShiftOpenedBy")
   shiftsClosed      Shift[]        @relation("ShiftClosedBy")
   cashMovements     CashMovement[]
+  reservationsMade  Reservation[]
 
   @@unique([restaurantId, pinHash])
   @@index([restaurantId])
@@ -405,9 +407,10 @@ model DiningTable {
   isActive     Boolean     @default(true) @map("is_active")
   sortOrder    Int         @default(0) @map("sort_order")
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  area       FloorArea  @relation(fields: [areaId], references: [id])
-  orders     Order[]
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  area         FloorArea     @relation(fields: [areaId], references: [id])
+  orders       Order[]
+  reservations Reservation[]
 
   @@unique([restaurantId, label])
   @@map("tables")
@@ -475,6 +478,7 @@ model Order {
   voidedBy           User?        @relation("OrderVoidedBy", fields: [voidedById], references: [id])
   discountApprovedBy User?        @relation("OrderDiscountApprovedBy", fields: [discountApprovedById], references: [id])
   invoices           Invoice[]
+  reservation        Reservation?
   items              OrderItem[]
   kots               Kot[]
 
@@ -718,32 +722,35 @@ model BillSplit {
 
 /// Money in (PAYMENT) or back out (REFUND). Amounts are always positive paisa.
 model Payment {
-  id           String        @id @default(uuid())
-  restaurantId String        @map("restaurant_id")
-  invoiceId    String        @map("invoice_id")
-  splitId      String?       @map("split_id")
-  shiftId      String?       @map("shift_id")
-  kind         PaymentKind   @default(PAYMENT)
-  method       PaymentMethod
-  amount       Int // applied to the bill (cash: what was given minus the change)
-  tendered     Int? // cash handed over
-  change       Int? // cash given back
-  reference    String? // card slip / JazzCash / EasyPaisa / bank transaction id
-  reason       String? // refunds
-  takenById    String        @map("taken_by_id")
-  approvedById String?       @map("approved_by_id")
-  createdAt    DateTime      @default(now()) @map("created_at")
+  id            String        @id @default(uuid())
+  restaurantId  String        @map("restaurant_id")
+  invoiceId     String?       @map("invoice_id") // null: a booking deposit not on a bill yet
+  reservationId String?       @map("reservation_id") // set on booking deposits
+  splitId       String?       @map("split_id")
+  shiftId       String?       @map("shift_id")
+  kind          PaymentKind   @default(PAYMENT)
+  method        PaymentMethod
+  amount        Int // applied to the bill (cash: what was given minus the change)
+  tendered      Int? // cash handed over
+  change        Int? // cash given back
+  reference     String? // card slip / JazzCash / EasyPaisa / bank transaction id
+  reason        String? // refunds
+  takenById     String        @map("taken_by_id")
+  approvedById  String?       @map("approved_by_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  invoice    Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  split      BillSplit? @relation(fields: [splitId], references: [id], onDelete: SetNull)
-  shift      Shift?     @relation(fields: [shiftId], references: [id])
-  takenBy    User       @relation("PaymentTakenBy", fields: [takenById], references: [id])
-  approvedBy User?      @relation("PaymentApprovedBy", fields: [approvedById], references: [id])
+  restaurant  Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  invoice     Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+  split       BillSplit?   @relation(fields: [splitId], references: [id], onDelete: SetNull)
+  shift       Shift?       @relation(fields: [shiftId], references: [id])
+  takenBy     User         @relation("PaymentTakenBy", fields: [takenById], references: [id])
+  approvedBy  User?        @relation("PaymentApprovedBy", fields: [approvedById], references: [id])
 
   @@index([restaurantId, createdAt])
   @@index([invoiceId])
   @@index([shiftId])
+  @@index([reservationId])
   @@map("payments")
 }
 
@@ -790,4 +797,55 @@ model CashMovement {
 
   @@index([shiftId])
   @@map("cash_movements")
+}
+
+// ───────────────────────── Reservations (Day 17) ─────────────────────────
+
+enum ReservationStatus {
+  PENDING // asked for, not confirmed yet
+  CONFIRMED
+  SEATED // at the table: an order is open
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum ReservationSource {
+  PHONE
+  WALK_IN
+  ONLINE
+}
+
+/// A table booking from request to seated. Seating it opens an order on its table.
+model Reservation {
+  id           String            @id @default(uuid())
+  restaurantId String            @map("restaurant_id")
+  code         Int // per-restaurant number read out on the phone, e.g. R-0042
+  guestName    String            @map("guest_name")
+  guestPhone   String?           @map("guest_phone")
+  partySize    Int               @map("party_size")
+  startsAt     DateTime          @map("starts_at")
+  durationMin  Int               @default(90) @map("duration_min")
+  tableId      String?           @map("table_id")
+  status       ReservationStatus @default(PENDING)
+  source       ReservationSource @default(PHONE)
+  notes        String?
+  orderId      String?           @unique @map("order_id") // the order opened when seated
+  createdById  String            @map("created_by_id")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  seatedAt     DateTime?         @map("seated_at")
+  closedAt     DateTime?         @map("closed_at") // completed, no-show or cancelled
+  cancelReason String?           @map("cancel_reason")
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table      DiningTable? @relation(fields: [tableId], references: [id])
+  order      Order?       @relation(fields: [orderId], references: [id])
+  createdBy  User         @relation(fields: [createdById], references: [id])
+  payments   Payment[]
+
+  @@unique([restaurantId, code])
+  @@index([restaurantId, startsAt])
+  @@index([tableId, startsAt])
+  @@map("reservations")
 }

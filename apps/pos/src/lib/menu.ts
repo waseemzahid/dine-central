@@ -1,4 +1,4 @@
-import { formatPaisa, type Tag } from '@dine/shared';
+import { formatPaisa, type TableState, type Tag } from '@dine/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
@@ -64,27 +64,49 @@ export const useMenu = () =>
     staleTime: 10_000,
   });
 
+/** GET /api/floor: the live table map (Day 16). */
+export interface FloorTable {
+  id: string;
+  label: string;
+  capacity: number;
+  /** Worked out by the server from the table's orders and bookings. */
+  state: TableState;
+  status: TableState;
+  /** The order sitting at this table, if any. */
+  order: {
+    id: string;
+    orderNo: number;
+    status: 'OPEN' | 'HELD' | 'BILLED';
+    guests: number | null;
+    since: string;
+    waiter: string;
+    guestName: string | null;
+    readyCount: number;
+    billTotal: number | null;
+  } | null;
+  /** A booking starting within the hour (or up to half an hour late). */
+  reservation: {
+    id: string;
+    code: number;
+    guestName: string;
+    partySize: number;
+    startsAt: string;
+    status: 'PENDING' | 'CONFIRMED';
+    notes: string | null;
+  } | null;
+}
 export interface FloorArea {
   id: string;
   name: string;
-  tables: {
-    id: string;
-    label: string;
-    capacity: number;
-    status: 'FREE' | 'OCCUPIED' | 'RESERVED' | 'BILL_PRINTED';
-    /** The open order sitting at this table, if any. */
-    order: {
-      id: string;
-      orderNo: number;
-      guests: number | null;
-      since: string;
-      waiter: string;
-      readyCount: number;
-    } | null;
-  }[];
+  tables: FloorTable[];
 }
+/** Live: order, booking and floor events refetch it; the interval is a safety net. */
 export const useFloor = () =>
-  useQuery({ queryKey: ['floor'], queryFn: () => api<FloorArea[]>('/floor') });
+  useQuery({
+    queryKey: ['floor'],
+    queryFn: () => api<FloorArea[]>('/floor'),
+    refetchInterval: 60_000,
+  });
 
 export function useMoney() {
   const symbol = useMenu().data?.settings.currencySymbol ?? 'Rs';

@@ -1030,9 +1030,10 @@ function DiscountSheet(props: {
 
 // ───────────────────────── Table ─────────────────────────
 
+// Same colours as the live table map (components/pos/FloorView.tsx).
 const STATUS = {
   FREE: { label: 'Free', cls: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
-  OCCUPIED: { label: 'Occupied', cls: 'border-brand-300 bg-brand-50 text-brand-700' },
+  OCCUPIED: { label: 'Occupied', cls: 'border-red-300 bg-red-50 text-red-700' },
   RESERVED: { label: 'Reserved', cls: 'border-blue-300 bg-blue-50 text-blue-800' },
   BILL_PRINTED: { label: 'Bill out', cls: 'border-amber-300 bg-amber-50 text-amber-800' },
 } as const;
@@ -1134,13 +1135,13 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
           </button>
         ))}
         <span className="ml-auto hidden items-center gap-3 text-xs font-semibold text-muted sm:flex">
-          <Dot cls="bg-emerald-400" /> Free <Dot cls="bg-brand-400" /> Occupied
-          <Dot cls="bg-blue-400" /> Reserved
+          <Dot cls="bg-emerald-400" /> Free <Dot cls="bg-red-400" /> Occupied
+          <Dot cls="bg-blue-400" /> Reserved <Dot cls="bg-amber-400" /> Bill out
         </span>
       </div>
       <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
         {area?.tables.map((t) => {
-          const s = STATUS[t.status];
+          const s = STATUS[t.state];
           const on = pick?.id === t.id;
           const mine = t.id === table?.id;
           // A saved order can only move to a free table.

@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../components/icons';
 import { ApprovalPad } from '../components/pos/ApprovalPad';
 import { CartPanel } from '../components/pos/CartPanel';
 import { CashDrawerSheet } from '../components/pos/CashDrawerSheet';
+import { FloorView } from '../components/pos/FloorView';
 import { ItemSheet, ruleLabel } from '../components/pos/ItemSheet';
 import { OrdersDrawer } from '../components/pos/OrdersDrawer';
 import { Toasts, toast } from '../components/pos/Toasts';
@@ -34,6 +35,9 @@ export function PosPage() {
   const [sheet, setSheet] = useState<{ item: PosItem; line?: CartLine } | null>(null);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The middle column: the menu, or the live tables and bookings (Days 16–17).
+  const [view, setView] = useState<'menu' | 'tables'>('menu');
+  const [tablesTab, setTablesTab] = useState<'map' | 'bookings'>('map');
   const [cartOpen, setCartOpen] = useState(false);
   const [bump, setBump] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -172,7 +176,12 @@ export function PosPage() {
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Rail onOrders={() => setOrdersOpen(true)} onDrawer={() => setDrawerOpen(true)} />
+      <Rail
+        view={view}
+        onView={setView}
+        onOrders={() => setOrdersOpen(true)}
+        onDrawer={() => setDrawerOpen(true)}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
@@ -184,117 +193,131 @@ export function PosPage() {
         />
 
         <div className="flex min-h-0 flex-1 gap-5 px-5 pt-5 lg:px-6">
-          {/* ───── Menu ───── */}
-          <main className="flex min-w-0 flex-1 flex-col">
-            <div className="flex items-center gap-3.5">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-600">
-                <Icon name="pos" size={24} />
-              </span>
-              <div>
-                <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
-                  Point of Sale
-                </h1>
-                <Subtitle />
+          {view === 'tables' ? (
+            <main className="flex min-w-0 flex-1 flex-col">
+              <FloorView
+                tab={tablesTab}
+                onTab={setTablesTab}
+                onOpened={() => {
+                  // What was tapped is now in the order panel: back to the menu to add dishes.
+                  setView('menu');
+                  if (window.innerWidth < 1024) setCartOpen(true);
+                }}
+              />
+            </main>
+          ) : (
+            /* ───── Menu ───── */
+            <main className="flex min-w-0 flex-1 flex-col">
+              <div className="flex items-center gap-3.5">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-600">
+                  <Icon name="pos" size={24} />
+                </span>
+                <div>
+                  <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
+                    Point of Sale
+                  </h1>
+                  <Subtitle />
+                </div>
               </div>
-            </div>
 
-            <nav
-              aria-label="Categories"
-              className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
-            >
-              {tabs.map((t) => {
-                const on = !needle && tab === t.id;
-                return (
-                  <button
-                    key={t.id ?? 'all'}
-                    onClick={() => {
-                      setTab(t.id);
-                      setQ('');
-                    }}
-                    className={`min-h-11 shrink-0 rounded-full px-5 text-[15px] font-semibold transition active:scale-95 ${
-                      on
-                        ? 'bg-ink text-white shadow-md'
-                        : 'border border-line bg-white text-stone-700 hover:border-stone-300'
-                    }`}
-                  >
-                    {t.name}
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div className="-mx-2 mt-3 flex-1 overflow-y-auto px-2 pb-28 lg:pb-6">
-              {menu.isLoading && <SkeletonGrid />}
-              {menu.isError && (
-                <p className="mt-10 text-center text-red-600">
-                  Could not load the menu. Check the connection.
-                </p>
-              )}
-              {needle && !items.length && !combos.length && (
-                <p className="mt-16 text-center text-muted">Nothing on the menu matches “{q}”.</p>
-              )}
-
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-3.5">
-                {combos.map((c) => (
-                  <li key={c.id}>
-                    <Card
-                      bumped={bump === c.id}
-                      onTap={() => tapCombo(c)}
-                      art={
-                        <ComboArt
-                          names={c.items.map((i) => i.name)}
-                          imageUrl={c.imageUrl}
-                          className="aspect-[4/3] rounded-2xl"
-                        />
-                      }
-                      badge={
-                        <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm">
-                          Deal
-                        </span>
-                      }
-                      name={c.name}
-                      sub={c.items.map((i) => i.name).join(' + ')}
-                      price={money(c.pricePaisa)}
-                    />
-                  </li>
-                ))}
-                {items.map((item) => {
-                  const groups = groupsFor(item);
-                  const sub = [
-                    item.variants.length ? item.variants.map((v) => v.name).join(' / ') : null,
-                    groups.length ? 'add-ons' : null,
-                  ].filter(Boolean);
-                  const qty = cart.lines
-                    .filter((l) => l.refId === item.id)
-                    .reduce((a, l) => a + l.quantity, 0);
+              <nav
+                aria-label="Categories"
+                className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+              >
+                {tabs.map((t) => {
+                  const on = !needle && tab === t.id;
                   return (
-                    <li key={item.id}>
-                      <Card
-                        bumped={bump === item.id}
-                        onTap={() => tapItem(item)}
-                        art={
-                          <DishArt
-                            name={item.name}
-                            imageUrl={item.imageUrl}
-                            className="aspect-[4/3] rounded-2xl"
-                            plate="h-[66%] w-auto"
-                          />
-                        }
-                        badge={item.tags.slice(0, 2).map((t) => (
-                          <TagPill key={t} tag={t} className="shadow-sm" />
-                        ))}
-                        name={item.name}
-                        sub={sub.length ? `Tap to choose · ${sub.join(' · ')}` : 'Tap to add'}
-                        price={`${item.variants.length > 1 ? 'from ' : ''}${money(item.pricePaisa)}`}
-                        count={qty}
-                        hint={groups.length ? groups.map(ruleLabel).join(' · ') : undefined}
-                      />
-                    </li>
+                    <button
+                      key={t.id ?? 'all'}
+                      onClick={() => {
+                        setTab(t.id);
+                        setQ('');
+                      }}
+                      className={`min-h-11 shrink-0 rounded-full px-5 text-[15px] font-semibold transition active:scale-95 ${
+                        on
+                          ? 'bg-ink text-white shadow-md'
+                          : 'border border-line bg-white text-stone-700 hover:border-stone-300'
+                      }`}
+                    >
+                      {t.name}
+                    </button>
                   );
                 })}
-              </ul>
-            </div>
-          </main>
+              </nav>
+
+              <div className="-mx-2 mt-3 flex-1 overflow-y-auto px-2 pb-28 lg:pb-6">
+                {menu.isLoading && <SkeletonGrid />}
+                {menu.isError && (
+                  <p className="mt-10 text-center text-red-600">
+                    Could not load the menu. Check the connection.
+                  </p>
+                )}
+                {needle && !items.length && !combos.length && (
+                  <p className="mt-16 text-center text-muted">Nothing on the menu matches “{q}”.</p>
+                )}
+
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-3.5">
+                  {combos.map((c) => (
+                    <li key={c.id}>
+                      <Card
+                        bumped={bump === c.id}
+                        onTap={() => tapCombo(c)}
+                        art={
+                          <ComboArt
+                            names={c.items.map((i) => i.name)}
+                            imageUrl={c.imageUrl}
+                            className="aspect-[4/3] rounded-2xl"
+                          />
+                        }
+                        badge={
+                          <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+                            Deal
+                          </span>
+                        }
+                        name={c.name}
+                        sub={c.items.map((i) => i.name).join(' + ')}
+                        price={money(c.pricePaisa)}
+                      />
+                    </li>
+                  ))}
+                  {items.map((item) => {
+                    const groups = groupsFor(item);
+                    const sub = [
+                      item.variants.length ? item.variants.map((v) => v.name).join(' / ') : null,
+                      groups.length ? 'add-ons' : null,
+                    ].filter(Boolean);
+                    const qty = cart.lines
+                      .filter((l) => l.refId === item.id)
+                      .reduce((a, l) => a + l.quantity, 0);
+                    return (
+                      <li key={item.id}>
+                        <Card
+                          bumped={bump === item.id}
+                          onTap={() => tapItem(item)}
+                          art={
+                            <DishArt
+                              name={item.name}
+                              imageUrl={item.imageUrl}
+                              className="aspect-[4/3] rounded-2xl"
+                              plate="h-[66%] w-auto"
+                            />
+                          }
+                          badge={item.tags.slice(0, 2).map((t) => (
+                            <TagPill key={t} tag={t} className="shadow-sm" />
+                          ))}
+                          name={item.name}
+                          sub={sub.length ? `Tap to choose · ${sub.join(' · ')}` : 'Tap to add'}
+                          price={`${item.variants.length > 1 ? 'from ' : ''}${money(item.pricePaisa)}`}
+                          count={qty}
+                          hint={groups.length ? groups.map(ruleLabel).join(' · ') : undefined}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </main>
+          )}
 
           {/* ───── Order (side panel on wide screens) ───── */}
           <aside className="hidden w-[380px] shrink-0 pb-5 lg:block xl:w-[400px]">
@@ -501,14 +524,19 @@ function TopBar(props: {
 }
 
 /** Narrow dark rail on tablets, the deck's full sidebar on wide screens. */
-function Rail({ onOrders, onDrawer }: { onOrders: () => void; onDrawer: () => void }) {
+function Rail(props: {
+  view: 'menu' | 'tables';
+  onView: (v: 'menu' | 'tables') => void;
+  onOrders: () => void;
+  onDrawer: () => void;
+}) {
+  const { onOrders, onDrawer } = props;
   const { session, clear } = useSession();
   const canPay = useCanPay();
   const canAdmin = session?.user.role === 'OWNER' || session?.user.role === 'MANAGER';
-  const soon: { label: string; icon: IconName }[] = [
-    { label: 'Tables', icon: 'table' },
-    { label: 'Delivery', icon: 'delivery' },
-  ];
+  const soon: { label: string; icon: IconName }[] = [{ label: 'Delivery', icon: 'delivery' }];
+  const nav = (on: boolean) =>
+    on ? 'bg-brand-600 text-white shadow-ember' : 'text-stone-200 hover:bg-espresso-700';
 
   async function signOut() {
     if (session) await post('/auth/logout', { refreshToken: session.refreshToken }).catch(() => {});
@@ -532,10 +560,20 @@ function Rail({ onOrders, onDrawer }: { onOrders: () => void; onDrawer: () => vo
       </p>
 
       <nav className="mt-8 space-y-1">
-        <span className={`${row} bg-brand-600 text-white shadow-ember`}>
+        <button
+          onClick={() => props.onView('menu')}
+          className={`${row} w-full ${nav(props.view === 'menu')}`}
+        >
           <Icon name="pos" size={20} />
           <span className="hidden xl:inline">Point of Sale</span>
-        </span>
+        </button>
+        <button
+          onClick={() => props.onView('tables')}
+          className={`${row} w-full ${nav(props.view === 'tables')}`}
+        >
+          <Icon name="table" size={20} />
+          <span className="hidden xl:inline">Tables</span>
+        </button>
         <button onClick={onOrders} className={`${row} w-full text-stone-200 hover:bg-espresso-700`}>
           <Icon name="billing" size={20} />
           <span className="hidden xl:inline">Orders</span>

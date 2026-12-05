@@ -12,6 +12,8 @@ export const useLive = create<{ online: boolean }>(() => ({ online: false }));
 type Events = {
   'order:changed': { orderId: string; orderNo: number; tableId: string | null; status: string };
   'shift:changed': Record<string, never>;
+  'floor:changed': Record<string, never>;
+  'reservation:changed': { id: string };
   'kot:new': Kot;
   'kot:changed': Kot;
   'menu:changed': Record<string, never>;
@@ -78,6 +80,14 @@ function apply(qc: QueryClient, event: string, payload: unknown) {
     case 'menu:changed':
       void qc.invalidateQueries({ queryKey: ['pos-menu'] });
       emit('menu:changed', {});
+      break;
+    case 'floor:changed':
+      void qc.invalidateQueries({ queryKey: ['floor'] });
+      break;
+    case 'reservation:changed':
+      // A booking changes what the map shows (reserved tables) as well as the list.
+      void qc.invalidateQueries({ queryKey: ['reservations'] });
+      void qc.invalidateQueries({ queryKey: ['floor'] });
       break;
     case 'shift:changed':
       // Money moved: the drawer totals and any open bill may have changed.
