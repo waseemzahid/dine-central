@@ -116,6 +116,7 @@ model RestaurantSettings {
   receiptFooter    String?  @map("receipt_footer")
   invoicePrefix    String   @default("INV-") @map("invoice_prefix")
   taxNumber        String?  @map("tax_number") // NTN / STRN printed on receipts
+  turnTimeMin      Int      @default(90) @map("turn_time_min") // how long a party keeps a table
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)

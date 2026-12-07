@@ -18,7 +18,7 @@ const POS_URL = '/';
 const MODULES: { label: string; icon: IconName; to?: string; href?: string }[] = [
   { label: 'Dashboard', icon: 'dashboard' },
   { label: 'Reservations', icon: 'reservations', to: '/reservations' },
-  { label: 'Calendar', icon: 'calendar' },
+  { label: 'Calendar', icon: 'calendar', to: '/calendar' },
   { label: 'Guests & Orders', icon: 'guests' },
   { label: 'Point of Sale', icon: 'pos', href: POS_URL },
   { label: 'Billing', icon: 'billing', to: '/billing' },

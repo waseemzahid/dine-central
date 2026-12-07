@@ -17,6 +17,8 @@ export const updateSettingsSchema = z
     receiptFooter: z.string().max(500).nullable(),
     invoicePrefix: z.string().trim().max(10),
     taxNumber: z.string().trim().max(40).nullable(),
+    /** How long a party keeps a table, used for new bookings and the double-booking rule. */
+    turnTimeMin: z.number().int().min(15).max(600),
   })
   .partial()
   .strict();

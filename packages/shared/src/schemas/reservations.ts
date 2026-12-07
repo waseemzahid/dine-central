@@ -78,6 +78,18 @@ export const NEXT_STATUS: Record<ReservationStatus, readonly ReservationStatus[]
   CANCELLED: ['CONFIRMED'],
 };
 
+// ───────────────────────── Double-booking rule (Day 19) ─────────────────────────
+
+/** Longest a booking can hold a table; also how far back a search for overlaps must look. */
+export const MAX_DURATION_MIN = 600;
+
+/**
+ * Two stays at one table clash when they share any time. Back to back is fine: a table held
+ * until 9:30 can be booked again from 9:30.
+ */
+export const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) =>
+  a.start < b.end && b.start < a.end;
+
 const phone = z
   .string()
   .trim()
@@ -90,10 +102,13 @@ export const createReservationSchema = z
     guestPhone: phone.or(z.literal('')).nullable().optional(),
     partySize: z.number().int().min(1).max(200),
     startsAt: z.iso.datetime({ offset: true }),
-    durationMin: z.number().int().min(15).max(600).default(90),
+    /** How long the table is held. Left out on a new booking: the restaurant's turn time. */
+    durationMin: z.number().int().min(15).max(MAX_DURATION_MIN).optional(),
     tableId: z.uuid().nullable().optional(),
     source: z.enum(RESERVATION_SOURCES).default('PHONE'),
     notes: z.string().trim().max(500).nullable().optional(),
+    /** The party is bigger than the table and staff said that is fine (Day 19). */
+    allowSmallTable: z.boolean().optional(),
     /** Book it as confirmed straight away (e.g. the guest is on the phone and agrees). */
     confirmed: z.boolean().default(false),
   })

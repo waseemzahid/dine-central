@@ -1,5 +1,6 @@
 import {
   APPROVER_ROLES,
+  MAX_DURATION_MIN,
   NEXT_STATUS,
   PAY_ROLES,
   RESERVATION_ROLES,
@@ -14,12 +15,14 @@ import {
   type ReservationStatus,
 } from '@dine/shared';
 import { Router, type Request } from 'express';
+import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
+import { assertTableFree, assertTableFits, bookingRules, tableHolds } from '../lib/availability.js';
 import { nextNumber } from '../lib/counters.js';
 import { dayRange, today } from '../lib/dates.js';
 import { NO_SHIFT, openShift } from '../lib/drawer.js';
-import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { loadOrder } from '../lib/order-shape.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
@@ -30,6 +33,8 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  * Reservations (Day 17): bookings from the phone, walk-ins and online, from request to seated.
  *
  *   GET   /api/reservations?date=&status=&q=&partyMin=&partyMax=
+ *   GET   /api/reservations/calendar?from=&to=     bookings between two instants (Day 18)
+ *   GET   /api/reservations/availability?startsAt= which tables are free then (Day 19)
  *   POST  /api/reservations                 new booking
  *   PATCH /api/reservations/:id             change time, party, table, notes
  *   POST  /api/reservations/:id/status      confirm, cancel, no-show, complete
@@ -45,6 +50,7 @@ reservationRouter.use(requireAuth, requireRole(...RESERVATION_ROLES));
 const canPay = requireRole(...PAY_ROLES);
 const param = (req: Request, name: string) => String(req.params[name]);
 type Tx = Prisma.TransactionClient;
+const MIN = 60_000;
 const CLOSED: ReservationStatus[] = ['COMPLETED', 'NO_SHOW', 'CANCELLED'];
 
 /** Phones are kept as digits (and a leading +), so "0300 1234567" and "03001234567" match. */
@@ -188,6 +194,93 @@ reservationRouter.get('/', async (req, res) => {
   res.json({ date, reservations: rows.map(serialize) });
 });
 
+const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
+const DAY_MS = 24 * 60 * MIN;
+
+/**
+ * Bookings for the calendar (Day 18), kept light so a busy month loads quickly. Includes one
+ * that started before `from` but is still running then.
+ */
+reservationRouter.get('/calendar', async (req, res) => {
+  const { restaurantId } = tenant(req);
+  const { from, to } = z.object({ from: instant, to: instant }).parse(req.query);
+  if (to <= from || to.getTime() - from.getTime() > 45 * DAY_MS)
+    throw badRequest('Ask for at most 45 days at a time');
+  const rows = await prisma.reservation.findMany({
+    where: {
+      restaurantId,
+      startsAt: { gt: new Date(from.getTime() - MAX_DURATION_MIN * MIN), lt: to },
+    },
+    orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
+    include: {
+      table: { select: { id: true, label: true, capacity: true } },
+      order: { select: { orderNo: true } },
+    },
+  });
+  res.json({
+    reservations: rows
+      .filter((r) => r.startsAt.getTime() + r.durationMin * MIN > from.getTime())
+      .map((r) => ({
+        id: r.id,
+        ref: reservationCode(r.code),
+        guestName: r.guestName,
+        guestPhone: r.guestPhone,
+        partySize: r.partySize,
+        startsAt: r.startsAt,
+        durationMin: r.durationMin,
+        table: r.table,
+        status: r.status,
+        source: r.source,
+        notes: r.notes,
+        order: r.order,
+        next: NEXT_STATUS[r.status],
+        cancelReason: r.cancelReason,
+      })),
+  });
+});
+
+/**
+ * Every table and whether it is free for a stay, so the booking form can warn before saving
+ * (Day 19). `except` leaves out the booking being edited.
+ */
+reservationRouter.get('/availability', async (req, res) => {
+  const { restaurantId } = tenant(req);
+  const q = z
+    .object({
+      startsAt: instant,
+      durationMin: z.coerce.number().int().min(15).max(MAX_DURATION_MIN).optional(),
+      except: z.uuid().optional(),
+    })
+    .parse(req.query);
+  const rules = await bookingRules(prisma, restaurantId);
+  const durationMin = q.durationMin ?? rules.turnTimeMin;
+  const start = q.startsAt.getTime();
+  const holds = await tableHolds(prisma, restaurantId, rules, {
+    start,
+    end: start + durationMin * MIN,
+    except: q.except,
+  });
+  const tables = await prisma.diningTable.findMany({
+    where: { restaurantId, isActive: true },
+    orderBy: [{ area: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { label: 'asc' }],
+    select: { id: true, label: true, capacity: true, area: { select: { name: true } } },
+  });
+  res.json({
+    turnTimeMin: rules.turnTimeMin,
+    durationMin,
+    tables: tables.map((t) => {
+      const hold = holds.find((h) => h.tableId === t.id);
+      return {
+        id: t.id,
+        label: t.label,
+        capacity: t.capacity,
+        area: t.area.name,
+        taken: hold ? `Table ${t.label} ${hold.why}` : null,
+      };
+    }),
+  });
+});
+
 reservationRouter.get('/:id', async (req, res) => {
   res.json(await load(tenant(req).restaurantId, param(req, 'id')));
 });
@@ -199,6 +292,16 @@ reservationRouter.post('/', async (req, res) => {
   const input = createReservationSchema.parse(req.body);
   await ownTable(restaurantId, input.tableId);
   const id = await prisma.$transaction(async (tx) => {
+    const rules = await bookingRules(tx, restaurantId);
+    const durationMin = input.durationMin ?? rules.turnTimeMin;
+    if (input.tableId) {
+      const start = new Date(input.startsAt).getTime();
+      await assertTableFree(tx, restaurantId, rules, input.tableId, {
+        start,
+        end: start + durationMin * MIN,
+      });
+      if (!input.allowSmallTable) await assertTableFits(tx, input.tableId, input.partySize);
+    }
     const code = await nextNumber(tx, restaurantId, 'reservation');
     const r = await tx.reservation.create({
       data: {
@@ -208,7 +311,7 @@ reservationRouter.post('/', async (req, res) => {
         guestPhone: cleanPhone(input.guestPhone),
         partySize: input.partySize,
         startsAt: new Date(input.startsAt),
-        durationMin: input.durationMin,
+        durationMin,
         tableId: input.tableId ?? null,
         source: input.source,
         notes: input.notes || null,
@@ -235,6 +338,27 @@ reservationRouter.patch('/:id', async (req, res) => {
         'The party is already seated: move their order to change the table',
         'ALREADY_SEATED',
       );
+    if (status !== 'SEATED') {
+      // Only what actually changes is checked again, so fixing a name or a note on a booking
+      // never trips over a table that was accepted earlier.
+      const now = await tx.reservation.findUniqueOrThrow({ where: { id } });
+      const tableId = input.tableId === undefined ? now.tableId : input.tableId;
+      const start = input.startsAt ? new Date(input.startsAt).getTime() : now.startsAt.getTime();
+      const durationMin = input.durationMin ?? now.durationMin;
+      const partySize = input.partySize ?? now.partySize;
+      const newTable = tableId !== now.tableId;
+      if (
+        tableId &&
+        (newTable || start !== now.startsAt.getTime() || durationMin !== now.durationMin)
+      )
+        await assertTableFree(tx, restaurantId, await bookingRules(tx, restaurantId), tableId, {
+          start,
+          end: start + durationMin * MIN,
+          except: id,
+        });
+      if (tableId && (newTable || partySize > now.partySize) && !input.allowSmallTable)
+        await assertTableFits(tx, tableId, partySize);
+    }
     await tx.reservation.update({
       where: { id },
       data: {
@@ -252,12 +376,15 @@ reservationRouter.patch('/:id', async (req, res) => {
   res.json(await announce(restaurantId, id));
 });
 
-/** Confirm, cancel, no-show, complete, or bring a cancelled booking back. */
+/**
+ * Confirm, cancel, no-show, complete, or bring a cancelled booking back. If its table went to
+ * someone else meanwhile, it comes back without a table and `tableLost` says why.
+ */
 reservationRouter.post('/:id/status', async (req, res) => {
   const { restaurantId } = tenant(req);
   const id = param(req, 'id');
   const { status, reason } = reservationStatusSchema.parse(req.body);
-  await prisma.$transaction(async (tx) => {
+  const tableLost = await prisma.$transaction(async (tx) => {
     const current = await lock(tx, restaurantId, id);
     if (status === 'SEATED')
       throw badRequest('Use Seat to seat a party: it opens their order', 'USE_SEAT');
@@ -267,16 +394,33 @@ reservationRouter.post('/:id/status', async (req, res) => {
         'BAD_STATUS',
       );
     const closing = CLOSED.includes(status);
+    let lost = null as string | null;
+    if (CLOSED.includes(current)) {
+      const r = await tx.reservation.findUniqueOrThrow({ where: { id } });
+      if (r.tableId) {
+        const start = r.startsAt.getTime();
+        await assertTableFree(tx, restaurantId, await bookingRules(tx, restaurantId), r.tableId, {
+          start,
+          end: start + r.durationMin * MIN,
+          except: id,
+        }).catch((e: unknown) => {
+          if (!(e instanceof HttpError)) throw e;
+          lost = e.message;
+        });
+      }
+    }
     await tx.reservation.update({
       where: { id },
       data: {
         status,
+        ...(lost && { tableId: null }),
         closedAt: closing ? new Date() : null,
         cancelReason: status === 'CANCELLED' ? reason || null : null,
       },
     });
+    return lost;
   });
-  res.json(await announce(restaurantId, id));
+  res.json({ ...(await announce(restaurantId, id)), tableLost });
 });
 
 // ───────────────────────── Seat (Day 17 done-when) ─────────────────────────
@@ -313,6 +457,16 @@ reservationRouter.post('/:id/seat', async (req, res) => {
         `That table still has order #${busy.orderNo}. Pick another table or settle it first.`,
         'TABLE_BUSY',
       );
+
+    // Another table than the one booked: it must not be promised to someone else meanwhile.
+    if (tableId !== r.tableId) {
+      const start = Date.now();
+      await assertTableFree(tx, restaurantId, await bookingRules(tx, restaurantId), tableId, {
+        start,
+        end: start + r.durationMin * MIN,
+        except: id,
+      });
+    }
 
     const orderNo = await nextNumber(tx, restaurantId, 'order');
     const order = await tx.order.create({

@@ -16,6 +16,7 @@ import {
   localDay,
   shiftDay,
   timeOf,
+  useAvailability,
   useReservations,
   useSeat,
   type Reservation,
@@ -204,7 +205,12 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
   async function move(status: string, reason?: string) {
     setBusy(true);
     try {
-      await post(`/reservations/${r.id}/status`, { status, reason });
+      const res = await post<{ tableLost: string | null }>(`/reservations/${r.id}/status`, {
+        status,
+        reason,
+      });
+      if (res.tableLost)
+        toast({ text: `${r.guestName} needs a new table. ${res.tableLost}`, tone: 'error' });
       void qc.invalidateQueries({ queryKey: ['reservations'] });
       void qc.invalidateQueries({ queryKey: ['floor'] });
     } catch (e) {
@@ -473,7 +479,6 @@ function BookingForm(props: {
     partySize: b?.partySize ?? 2,
     date: localDay(initial),
     time: `${pad(initial.getHours())}:${pad(initial.getMinutes())}`,
-    durationMin: b?.durationMin ?? 90,
     tableId: b?.table?.id ?? '',
     source: (b?.source ?? (props.walkIn ? 'WALK_IN' : 'PHONE')) as ReservationSource,
     notes: b?.notes ?? '',
@@ -482,19 +487,31 @@ function BookingForm(props: {
   const [busy, setBusy] = useState(false);
   const tables = floor.data?.flatMap((a) => a.tables.map((t) => ({ ...t, area: a.name }))) ?? [];
 
+  // Checked while the form is filled in, so a double booking shows before it is saved.
+  const [openedAt] = useState(() => new Date());
+  const start = props.walkIn ? openedAt : new Date(`${f.date}T${f.time}:00`);
+  const validTime = !Number.isNaN(start.getTime());
+  const availability = useAvailability(
+    validTime ? start.toISOString() : null,
+    b?.durationMin,
+    b?.id,
+  );
+  const takenBy = new Map(availability.data?.tables.map((t) => [t.id, t.taken]));
+  const picked = tables.find((t) => t.id === f.tableId);
+  const taken = picked ? takenBy.get(picked.id) : null;
+  const tooSmall = !!picked && !taken && picked.capacity < f.partySize;
+
   async function save() {
     setBusy(true);
     try {
-      const startsAt = props.walkIn
-        ? new Date().toISOString()
-        : new Date(`${f.date}T${f.time}:00`).toISOString();
+      const startsAt = props.walkIn ? new Date().toISOString() : start.toISOString();
       const body = {
         guestName: f.guestName.trim(),
         guestPhone: f.guestPhone.trim() || null,
         partySize: f.partySize,
         startsAt,
-        durationMin: f.durationMin,
         tableId: f.tableId || null,
+        ...(tooSmall && { allowSmallTable: true }),
         notes: f.notes.trim() || null,
       };
       if (b) {
@@ -529,7 +546,8 @@ function BookingForm(props: {
     }
   }
 
-  const valid = f.guestName.trim().length >= 2 && (!props.walkIn || f.tableId);
+  const valid =
+    f.guestName.trim().length >= 2 && validTime && !taken && (!props.walkIn || f.tableId);
   return (
     <Modal
       title={b ? `Edit ${b.ref}` : props.walkIn ? 'Seat a walk-in' : 'New booking'}
@@ -544,7 +562,9 @@ function BookingForm(props: {
           onClick={save}
           className="min-h-13 w-full rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300 disabled:shadow-none"
         >
-          {busy ? 'Saving…' : b ? 'Save changes' : props.walkIn ? 'Seat now' : 'Book table'}
+          {busy
+            ? 'Saving…'
+            : `${b ? 'Save changes' : props.walkIn ? 'Seat now' : 'Book table'}${tooSmall ? ' anyway' : ''}`}
         </button>
       }
     >
@@ -622,16 +642,18 @@ function BookingForm(props: {
         )}
         {tables.map((t) => {
           const small = t.capacity < f.partySize;
-          const busyNow = props.walkIn && !!t.order;
+          const busyNow = (props.walkIn && !!t.order) || !!takenBy.get(t.id);
           return (
             <button
               key={t.id}
-              disabled={busyNow}
+              disabled={busyNow && f.tableId !== t.id}
               onClick={() => setF({ ...f, tableId: t.id })}
-              title={`${t.area} · ${t.capacity} seats`}
+              title={takenBy.get(t.id) ?? `${t.area} · ${t.capacity} seats`}
               className={`min-h-10 rounded-full px-3 text-sm font-semibold disabled:opacity-30 ${
                 f.tableId === t.id
-                  ? 'bg-brand-600 text-white'
+                  ? taken
+                    ? 'bg-red-600 text-white'
+                    : 'bg-brand-600 text-white'
                   : small
                     ? 'border border-dashed border-stone-300 text-stone-400'
                     : 'border border-line'
@@ -642,6 +664,18 @@ function BookingForm(props: {
           );
         })}
       </div>
+
+      {picked && (taken || tooSmall) && (
+        <p
+          role="alert"
+          className={`mt-3 flex gap-2 rounded-2xl p-3 text-sm font-medium ${taken ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900'}`}
+        >
+          <Icon name="alert" size={18} className="shrink-0" />
+          {taken
+            ? `${taken}. Pick another table or time.`
+            : `Table ${picked.label} seats ${picked.capacity}, but the party is ${f.partySize}.`}
+        </p>
+      )}
 
       {!props.walkIn && (
         <>

@@ -333,6 +333,11 @@ orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
       });
       if (busy) throw conflict('That table already has an order', 'TABLE_BUSY');
       await tx.order.update({ where: { id }, data: { tableId: input.tableId } });
+      // A seated booking moves with its party, so the calendar shows the right table.
+      await tx.reservation.updateMany({
+        where: { orderId: id },
+        data: { tableId: input.tableId },
+      });
       await tx.diningTable.update({ where: { id: input.tableId }, data: { status: 'OCCUPIED' } });
       await releaseTable(tx, restaurantId, order.tableId);
     }

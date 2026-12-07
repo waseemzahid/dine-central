@@ -1,5 +1,5 @@
 import type { PaymentMethod, ReservationSource, ReservationStatus } from '@dine/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, post } from './api';
 import { useCart } from './cart';
 import type { Order } from './orders';
@@ -64,6 +64,26 @@ export function useReservations(f: BookingFilters) {
     refetchInterval: 60_000,
   });
 }
+
+/** Which tables are free for a stay (Day 19): the booking form warns before saving. */
+export const useAvailability = (startsAt: string | null, durationMin?: number, except?: string) => {
+  const qs = new URLSearchParams({
+    startsAt: startsAt ?? '',
+    ...(durationMin && { durationMin: String(durationMin) }),
+    ...(except && { except }),
+  }).toString();
+  return useQuery({
+    queryKey: ['reservations', 'availability', qs],
+    queryFn: () =>
+      api<{
+        turnTimeMin: number;
+        tables: { id: string; label: string; capacity: number; taken: string | null }[];
+      }>(`/reservations/availability?${qs}`),
+    enabled: !!startsAt,
+    placeholderData: keepPreviousData,
+    staleTime: 5_000,
+  });
+};
 
 /** Today in the browser's time zone, as YYYY-MM-DD. */
 export const localDay = (d = new Date()) => d.toLocaleDateString('en-CA');

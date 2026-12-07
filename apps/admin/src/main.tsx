@@ -9,6 +9,7 @@ import { Layout } from './components/Layout';
 import { landingFor } from './lib/landing';
 import { useSession } from './lib/session';
 import { BillingPage } from './pages/BillingPage';
+import { CalendarPage } from './pages/CalendarPage';
 import { MenuPage } from './pages/MenuPage';
 import { ReservationsPage } from './pages/ReservationsPage';
 
@@ -51,6 +52,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/menu" element={<MenuPage />} />
             <Route path="/billing" element={<BillingPage />} />
             <Route path="/reservations" element={<ReservationsPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/menu" replace />} />
         </Routes>

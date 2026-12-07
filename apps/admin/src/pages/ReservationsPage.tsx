@@ -1,68 +1,29 @@
-import {
-  RESERVATION_SOURCES,
-  SOURCE_LABEL,
-  type ReservationSource,
-  type ReservationStatus,
-} from '@dine/shared';
+import { SOURCE_LABEL, type ReservationStatus } from '@dine/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { BookingForm } from '../components/bookings/BookingForm';
+import {
+  ACTION,
+  STATUS,
+  isUpcoming,
+  length,
+  localDay,
+  refreshBookings,
+  time,
+  useFloorSetup,
+  type BookingCore,
+  type SetupArea,
+  type SetupTable,
+} from '../components/bookings/data';
 import { api, del, patch, post } from '../lib/api';
 import { useMoney } from '../lib/menuData';
+import { useSession } from '../lib/session';
 import { Icon } from '../components/icons';
-import { Field, Modal, btn, inputCls } from '../components/ui';
+import { btn, inputCls } from '../components/ui';
 
-// ───────────────────────── Types (from the API) ─────────────────────────
-
-interface SetupTable {
-  id: string;
-  label: string;
-  capacity: number;
-  isActive: boolean;
-  areaId: string;
-}
-interface SetupArea {
-  id: string;
-  name: string;
-  sortOrder: number;
-  tables: SetupTable[];
-}
-interface Booking {
-  id: string;
-  ref: string;
-  guestName: string;
-  guestPhone: string | null;
-  partySize: number;
-  startsAt: string;
-  durationMin: number;
-  table: { id: string; label: string } | null;
-  status: ReservationStatus;
-  source: ReservationSource;
-  notes: string | null;
-  order: { orderNo: number } | null;
+interface Booking extends BookingCore {
   deposit: { paid: number; held: number; refunded: number; onBill: boolean };
-  next: ReservationStatus[];
-  createdBy: string;
-  cancelReason: string | null;
 }
-
-const localDay = (d = new Date()) => d.toLocaleDateString('en-CA');
-const time = (d: string) =>
-  new Date(d).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' });
-const STATUS: Record<ReservationStatus, [string, string]> = {
-  PENDING: ['Pending', 'bg-amber-50 text-amber-800'],
-  CONFIRMED: ['Confirmed', 'bg-blue-50 text-blue-800'],
-  SEATED: ['Seated', 'bg-emerald-50 text-emerald-800'],
-  COMPLETED: ['Completed', 'bg-stone-100 text-stone-600'],
-  NO_SHOW: ['No-show', 'bg-red-50 text-red-700'],
-  CANCELLED: ['Cancelled', 'bg-stone-100 text-stone-500'],
-};
-const ACTION: Partial<Record<ReservationStatus, string>> = {
-  CONFIRMED: 'Confirm',
-  PENDING: 'Back to pending',
-  CANCELLED: 'Cancel',
-  NO_SHOW: 'No-show',
-  COMPLETED: 'Complete',
-};
 
 /**
  * Reservations in the back office (Days 16–17): the floor plan (areas, tables, seats) and
@@ -112,7 +73,7 @@ function Bookings() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [party, setParty] = useState('');
-  const [form, setForm] = useState(false);
+  const [form, setForm] = useState<{ booking?: Booking; start: Date } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const qs = new URLSearchParams({ date: day });
   if (q.trim()) qs.set('q', q.trim());
@@ -136,8 +97,12 @@ function Bookings() {
     try {
       const reason = to === 'CANCELLED' ? (prompt('Why is it cancelled?') ?? '') : undefined;
       if (to === 'CANCELLED' && reason === '') return;
-      await post(`/reservations/${b.id}/status`, { status: to, reason });
-      void qc.invalidateQueries({ queryKey: ['bookings'] });
+      const r = await post<{ tableLost: string | null }>(`/reservations/${b.id}/status`, {
+        status: to,
+        reason,
+      });
+      if (r.tableLost) setError(`${b.guestName} needs a new table. ${r.tableLost}`);
+      refreshBookings(qc);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -170,7 +135,7 @@ function Bookings() {
           <option value="PENDING,CONFIRMED">Upcoming</option>
           {(Object.keys(STATUS) as ReservationStatus[]).map((s) => (
             <option key={s} value={s}>
-              {STATUS[s][0]}
+              {STATUS[s].label}
             </option>
           ))}
         </select>
@@ -186,7 +151,10 @@ function Bookings() {
           <option value="5-8">5–8 guests</option>
           <option value="9-">9 or more</option>
         </select>
-        <button onClick={() => setForm(true)} className={btn.primary}>
+        <button
+          onClick={() => setForm({ start: new Date(`${day}T20:00:00`) })}
+          className={btn.primary}
+        >
           <Icon name="plus" size={16} /> New booking
         </button>
       </div>
@@ -230,9 +198,9 @@ function Bookings() {
                   <td className="py-3">{b.table?.label ?? '—'}</td>
                   <td className="py-3">
                     <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS[b.status][1]}`}
+                      className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS[b.status].pill}`}
                     >
-                      {STATUS[b.status][0]}
+                      {STATUS[b.status].label}
                     </span>
                     {b.order && (
                       <span className="mt-1 block text-xs text-muted">
@@ -260,6 +228,14 @@ function Bookings() {
                   </td>
                   <td className="py-3 text-right">
                     <span className="inline-flex flex-wrap justify-end gap-1.5">
+                      {isUpcoming(b) && (
+                        <button
+                          onClick={() => setForm({ booking: b, start: new Date(b.startsAt) })}
+                          className="rounded-full border border-line px-3 py-1 text-xs font-semibold hover:bg-sand"
+                        >
+                          Edit
+                        </button>
+                      )}
                       {b.next.map((to) =>
                         ACTION[to] ? (
                           <button
@@ -280,158 +256,9 @@ function Bookings() {
         </div>
       )}
       {form && (
-        <NewBooking
-          day={day}
-          onClose={() => setForm(false)}
-          onSaved={() => {
-            setForm(false);
-            void qc.invalidateQueries({ queryKey: ['bookings'] });
-          }}
-        />
+        <BookingForm {...form} onClose={() => setForm(null)} onSaved={() => setForm(null)} />
       )}
     </Card>
-  );
-}
-
-function NewBooking(props: { day: string; onClose: () => void; onSaved: () => void }) {
-  const setup = useQuery({
-    queryKey: ['floor-setup'],
-    queryFn: () => api<SetupArea[]>('/floor/setup'),
-  });
-  const [f, setF] = useState({
-    guestName: '',
-    guestPhone: '',
-    partySize: '2',
-    date: props.day,
-    time: '20:00',
-    tableId: '',
-    source: 'PHONE' as ReservationSource,
-    notes: '',
-    confirmed: true,
-  });
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
-    setF({ ...f, [k]: e.target.value });
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      await post('/reservations', {
-        guestName: f.guestName,
-        guestPhone: f.guestPhone || null,
-        partySize: Number(f.partySize),
-        startsAt: new Date(`${f.date}T${f.time}:00`).toISOString(),
-        tableId: f.tableId || null,
-        source: f.source,
-        notes: f.notes || null,
-        confirmed: f.confirmed,
-      });
-      props.onSaved();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      title="New booking"
-      onClose={props.onClose}
-      footer={
-        <div className="flex items-center justify-end gap-3">
-          {error && <p className="mr-auto text-sm text-red-600">{error}</p>}
-          <button onClick={props.onClose} className={btn.ghost}>
-            Cancel
-          </button>
-          <button
-            onClick={save}
-            disabled={busy || f.guestName.trim().length < 2}
-            className={btn.primary}
-          >
-            Book table
-          </button>
-        </div>
-      }
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Guest name">
-          <input value={f.guestName} onChange={set('guestName')} className={inputCls} autoFocus />
-        </Field>
-        <Field label="Mobile">
-          <input
-            value={f.guestPhone}
-            onChange={set('guestPhone')}
-            placeholder="0300 1234567"
-            className={inputCls}
-          />
-        </Field>
-        <Field label="Guests">
-          <input
-            value={f.partySize}
-            onChange={set('partySize')}
-            type="number"
-            min={1}
-            max={200}
-            className={inputCls}
-          />
-        </Field>
-        <Field label="Table" hint="optional">
-          <select value={f.tableId} onChange={set('tableId')} className={inputCls}>
-            <option value="">Decide later</option>
-            {setup.data?.map((a) => (
-              <optgroup key={a.id} label={a.name}>
-                {a.tables
-                  .filter((t) => t.isActive)
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label} · {t.capacity} seats
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-        </Field>
-        <Field label="Date">
-          <input type="date" value={f.date} onChange={set('date')} className={inputCls} />
-        </Field>
-        <Field label="Time">
-          <input
-            type="time"
-            value={f.time}
-            step={900}
-            onChange={set('time')}
-            className={inputCls}
-          />
-        </Field>
-        <Field label="Booked by">
-          <select value={f.source} onChange={set('source')} className={inputCls}>
-            {RESERVATION_SOURCES.map((s) => (
-              <option key={s} value={s}>
-                {SOURCE_LABEL[s]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Notes">
-          <input
-            value={f.notes}
-            onChange={set('notes')}
-            placeholder="Birthday, high chair…"
-            className={inputCls}
-          />
-        </Field>
-      </div>
-      <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
-        <input
-          type="checkbox"
-          checked={f.confirmed}
-          onChange={(e) => setF({ ...f, confirmed: e.target.checked })}
-          className="size-4 accent-brand-600"
-        />
-        Confirmed with the guest
-      </label>
-    </Modal>
   );
 }
 
@@ -439,10 +266,7 @@ function NewBooking(props: { day: string; onClose: () => void; onSaved: () => vo
 
 function FloorPlan() {
   const qc = useQueryClient();
-  const setup = useQuery({
-    queryKey: ['floor-setup'],
-    queryFn: () => api<SetupArea[]>('/floor/setup'),
-  });
+  const setup = useFloorSetup();
   const [error, setError] = useState<string | null>(null);
   const [newArea, setNewArea] = useState('');
   const refresh = () => void qc.invalidateQueries({ queryKey: ['floor-setup'] });
@@ -502,6 +326,7 @@ function FloorPlan() {
         </form>
       </div>
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <TurnTime />
       {setup.isLoading && <div className="h-40 animate-pulse rounded-3xl bg-white" />}
       {areas.map((a, i) => (
         <AreaCard
@@ -515,6 +340,52 @@ function FloorPlan() {
         />
       ))}
     </div>
+  );
+}
+
+/** How long a party keeps a table: the default length of a booking (Day 19). */
+function TurnTime() {
+  const qc = useQueryClient();
+  const isOwner = useSession((s) => s.session?.user.role === 'OWNER');
+  const settings = useQuery({
+    queryKey: ['turn-time'],
+    queryFn: () => api<{ turnTimeMin: number }>('/settings'),
+  });
+  const [error, setError] = useState<string | null>(null);
+  const now = settings.data?.turnTimeMin;
+  if (!now) return null;
+  const options = [...new Set([45, 60, 75, 90, 105, 120, 150, 180, now])].sort((a, b) => a - b);
+  return (
+    <label className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white px-5 py-3 text-sm">
+      <span className="font-semibold">A party usually keeps a table for</span>
+      <select
+        value={now}
+        disabled={!isOwner}
+        aria-label="Turn time"
+        onChange={async (e) => {
+          setError(null);
+          try {
+            await patch('/settings', { turnTimeMin: Number(e.target.value) });
+            await qc.invalidateQueries({ queryKey: ['turn-time'] });
+            refreshBookings(qc);
+          } catch (err) {
+            setError((err as Error).message);
+          }
+        }}
+        className="rounded-full border border-line bg-white px-3 py-1.5 font-bold"
+      >
+        {options.map((m) => (
+          <option key={m} value={m}>
+            {length(m)}
+          </option>
+        ))}
+      </select>
+      <span className="text-muted">
+        New bookings hold their table this long, and nobody else can book it meanwhile.
+        {!isOwner && ' Only the owner can change it.'}
+      </span>
+      {error && <span className="text-red-600">{error}</span>}
+    </label>
   );
 }
 
