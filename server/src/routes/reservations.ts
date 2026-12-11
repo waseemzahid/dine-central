@@ -8,6 +8,7 @@ import {
   createReservationSchema,
   depositRefundSchema,
   depositSchema,
+  normalizePhone,
   reservationCode,
   reservationStatusSchema,
   seatSchema,
@@ -23,6 +24,7 @@ import { nextNumber } from '../lib/counters.js';
 import { dayRange, today } from '../lib/dates.js';
 import { NO_SHIFT, openShift } from '../lib/drawer.js';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js';
+import { linkGuest } from '../lib/guests.js';
 import { loadOrder } from '../lib/order-shape.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
@@ -53,12 +55,10 @@ type Tx = Prisma.TransactionClient;
 const MIN = 60_000;
 const CLOSED: ReservationStatus[] = ['COMPLETED', 'NO_SHOW', 'CANCELLED'];
 
-/** Phones are kept as digits (and a leading +), so "0300 1234567" and "03001234567" match. */
-const cleanPhone = (p: string | null | undefined) => (p ? p.replace(/[\s-]/g, '') : null);
-
 const include = {
   table: { select: { id: true, label: true, capacity: true } },
   order: { select: { id: true, orderNo: true, status: true } },
+  guest: { select: { id: true, allergies: true, isVip: true } },
   createdBy: { select: { name: true } },
   payments: {
     orderBy: { createdAt: 'asc' },
@@ -97,6 +97,7 @@ function serialize(r: Row) {
     status: r.status,
     source: r.source,
     notes: r.notes,
+    guest: r.guest,
     order: r.order,
     deposit: {
       paid,
@@ -180,7 +181,7 @@ reservationRouter.get('/', async (req, res) => {
       ...(q && {
         OR: [
           { guestName: { contains: q, mode: 'insensitive' as const } },
-          { guestPhone: { contains: q.replace(/[\s-]/g, '') } },
+          ...(normalizePhone(q) ? [{ guestPhone: { contains: normalizePhone(q)! } }] : []),
           { notes: { contains: q, mode: 'insensitive' as const } },
           // Booking numbers are short (R-0042); longer digit strings are phone numbers.
           ...(/^(r-?)?\d{1,6}$/i.test(q) ? [{ code: Number(q.replace(/\D/g, '')) }] : []),
@@ -215,6 +216,7 @@ reservationRouter.get('/calendar', async (req, res) => {
     include: {
       table: { select: { id: true, label: true, capacity: true } },
       order: { select: { orderNo: true } },
+      guest: { select: { id: true, allergies: true, isVip: true } },
     },
   });
   res.json({
@@ -232,6 +234,7 @@ reservationRouter.get('/calendar', async (req, res) => {
         status: r.status,
         source: r.source,
         notes: r.notes,
+        guest: r.guest,
         order: r.order,
         next: NEXT_STATUS[r.status],
         cancelReason: r.cancelReason,
@@ -302,13 +305,19 @@ reservationRouter.post('/', async (req, res) => {
       });
       if (!input.allowSmallTable) await assertTableFits(tx, input.tableId, input.partySize);
     }
+    const guestId = await linkGuest(tx, restaurantId, {
+      phone: input.guestPhone,
+      name: input.guestName,
+      source: input.source,
+    });
     const code = await nextNumber(tx, restaurantId, 'reservation');
     const r = await tx.reservation.create({
       data: {
         restaurantId,
         code,
         guestName: input.guestName,
-        guestPhone: cleanPhone(input.guestPhone),
+        guestPhone: normalizePhone(input.guestPhone),
+        guestId,
         partySize: input.partySize,
         startsAt: new Date(input.startsAt),
         durationMin,
@@ -359,11 +368,20 @@ reservationRouter.patch('/:id', async (req, res) => {
       if (tableId && (newTable || partySize > now.partySize) && !input.allowSmallTable)
         await assertTableFits(tx, tableId, partySize);
     }
+    const guestId =
+      input.guestPhone === undefined
+        ? undefined
+        : await linkGuest(tx, restaurantId, {
+            phone: input.guestPhone,
+            name: input.guestName,
+            source: input.source ?? 'PHONE',
+          });
     await tx.reservation.update({
       where: { id },
       data: {
+        guestId,
         ...(input.guestName !== undefined && { guestName: input.guestName }),
-        ...(input.guestPhone !== undefined && { guestPhone: cleanPhone(input.guestPhone) }),
+        ...(input.guestPhone !== undefined && { guestPhone: normalizePhone(input.guestPhone) }),
         ...(input.partySize !== undefined && { partySize: input.partySize }),
         ...(input.startsAt !== undefined && { startsAt: new Date(input.startsAt) }),
         ...(input.durationMin !== undefined && { durationMin: input.durationMin }),
@@ -478,6 +496,7 @@ reservationRouter.post('/:id/seat', async (req, res) => {
         guests: r.partySize,
         customerName: r.guestName,
         customerPhone: r.guestPhone,
+        guestId: r.guestId,
         createdById: userId,
       },
     });

@@ -70,6 +70,13 @@ export function PrintBillPage() {
         }
       />
       {b.customerName && <p>Guest: {b.customerName}</p>}
+      {b.orderType === 'DELIVERY' && (
+        <p className="text-[14px] font-bold">
+          {b.customerPhone}
+          <br />
+          {b.address}
+        </p>
+      )}
       <p>Served by {b.billedBy}</p>
       <Rule dashed />
 
@@ -102,6 +109,7 @@ export function PrintBillPage() {
         left={`${b.taxLabel} (${b.taxRateBp / 100}%)${b.pricesIncludeTax ? ' incl.' : ''}`}
         right={money(b.tax)}
       />
+      {b.deliveryCharge > 0 && <Pair left="Delivery" right={money(b.deliveryCharge)} />}
       <Rule />
       <Pair big left="TOTAL" right={money(b.total)} />
       <Rule />

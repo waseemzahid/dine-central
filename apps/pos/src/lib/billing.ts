@@ -35,6 +35,8 @@ export interface Invoice {
   serviceCharge: number;
   serviceChargeBp: number;
   tax: number;
+  deliveryCharge: number;
+  address: string | null;
   taxRateBp: number;
   taxLabel: string;
   pricesIncludeTax: boolean;
@@ -136,6 +138,8 @@ export interface ShiftReport {
     counted: number | null;
     variance: number | null;
   };
+  /** Cash riders have collected and not handed in (Day 22). */
+  riders: { riderId: string; name: string; held: number; orders: number }[];
   movements: {
     id: string;
     kind: 'PAY_IN' | 'PAY_OUT';
@@ -150,6 +154,7 @@ export interface ShiftReport {
     discount: number;
     serviceCharge: number;
     tax: number;
+    deliveryCharge: number;
     total: number;
     unpaidBills: number;
     unpaidTotal: number;

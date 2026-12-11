@@ -19,6 +19,8 @@ export const updateSettingsSchema = z
     taxNumber: z.string().trim().max(40).nullable(),
     /** How long a party keeps a table, used for new bookings and the double-booking rule. */
     turnTimeMin: z.number().int().min(15).max(600),
+    /** The usual delivery charge; the till can change it on an order. */
+    deliveryChargePaisa: z.number().int().min(0).max(10_000_000),
   })
   .partial()
   .strict();

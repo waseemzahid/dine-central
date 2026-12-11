@@ -44,6 +44,13 @@ export interface Order {
   customerName: string | null;
   customerPhone: string | null;
   customerAddress: string | null;
+  guest: { id: string; allergies: string | null; isVip: boolean } | null;
+  /** Pickup time, or when the delivery was promised. */
+  dueAt: string | null;
+  deliveryChargePaisa: number;
+  rider: { id: string; name: string } | null;
+  dispatchedAt: string | null;
+  deliveredAt: string | null;
   discount: Discount | null;
   createdBy: string;
   createdAt: string;
@@ -98,6 +105,9 @@ export interface Kot {
   table: string | null;
   guests: number | null;
   customerName: string | null;
+  /** From the guest's profile (Day 20). */
+  allergies: string | null;
+  dueAt: string | null;
   sentBy: string;
   createdAt: string;
   startedAt: string | null;

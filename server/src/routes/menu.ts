@@ -212,6 +212,7 @@ menuRouter.get('/', async (req, res) => {
       taxRateBp: settings?.taxRateBp ?? 1600,
       serviceChargeBp: settings?.serviceChargeBp ?? 0,
       pricesIncludeTax: settings?.pricesIncludeTax ?? false,
+      deliveryChargePaisa: settings?.deliveryChargePaisa ?? 0,
     },
     categories: categories.map(({ restaurantId: _r, items, ...c }) => ({
       ...c,

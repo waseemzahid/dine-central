@@ -7,6 +7,8 @@ import { printKot } from '../lib/print';
 import { Toasts, toast } from '../components/pos/Toasts';
 import { initials } from '../components/ui';
 import { patch, post } from '../lib/api';
+import { AllergyNote } from '../components/pos/GuestPanel';
+import { clock as timeOfDay } from '../lib/board';
 import { orderPlace, useKots, type Kot } from '../lib/orders';
 import { onLive, upsertKot, useLive } from '../lib/realtime';
 import { useSession } from '../lib/session';
@@ -399,6 +401,13 @@ function Ticket(props: {
           Order #{k.orderNo} · {k.sentBy.split(' ')[0]} · {time(k.createdAt)}
         </p>
       </header>
+      {k.dueAt && k.type !== 'DINE_IN' && (
+        <p className="flex items-center gap-1.5 bg-sand px-4 py-1.5 text-sm font-bold">
+          <Icon name="clock" size={15} /> {k.type === 'TAKEAWAY' ? 'Pickup' : 'Deliver by'}{' '}
+          {timeOfDay(k.dueAt)}
+        </p>
+      )}
+      {k.allergies && <AllergyNote text={k.allergies} className="rounded-none px-4 text-base" />}
 
       {live.length > 1 && !finished && (
         <div className="h-1.5 bg-stone-100">

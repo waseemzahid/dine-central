@@ -868,6 +868,11 @@ function BookingDetail(props: {
         {length(b.durationMin)}
         {b.order ? ` · order #${b.order.orderNo}` : ''}
       </p>
+      {b.guest?.allergies && (
+        <p className="mt-3 rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white">
+          Allergy: {b.guest.allergies}
+        </p>
+      )}
       {b.notes && <p className="mt-2 text-sm font-medium text-brand-700">{b.notes}</p>}
       {b.cancelReason && <p className="mt-2 text-sm text-muted">Cancelled: {b.cancelReason}</p>}
       {reason !== null && (

@@ -24,6 +24,7 @@ import {
 import { Icon } from '../icons';
 import { Modal, inputCls } from '../ui';
 import { CashDrawerSheet } from './CashDrawerSheet';
+import { AllergyNote } from './GuestPanel';
 import { MoneyPad, typedPaisa } from './MoneyPad';
 import { toast } from './Toasts';
 
@@ -276,6 +277,9 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
             <p className="mt-1 flex items-center gap-1 text-sm font-medium text-brand-700">
               <Icon name="note" size={13} /> {r.notes}
             </p>
+          )}
+          {r.guest?.allergies && (
+            <AllergyNote text={r.guest.allergies} className="mt-1.5 w-fit py-1" />
           )}
           {r.deposit.paid > 0 && (
             <p className="mt-1 text-sm font-semibold text-emerald-700">

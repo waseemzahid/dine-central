@@ -87,6 +87,33 @@ function OpenShift(props: { onClose: () => void; onOpened?: () => void }) {
   );
 }
 
+/** Money that is not in the drawer because it is still with a rider (Day 22). */
+function RidersHold({ shift }: { shift: ShiftReport }) {
+  const money = useMoney();
+  if (!shift.riders.length) return null;
+  return (
+    <div
+      className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950"
+      data-testid="riders-hold"
+    >
+      <p className="font-bold">Cash still with riders, not in the drawer</p>
+      <ul className="num mt-1.5 space-y-1">
+        {shift.riders.map((r) => (
+          <li key={r.riderId} className="flex justify-between">
+            <span>
+              {r.name} · {r.orders} deliver{r.orders === 1 ? 'y' : 'ies'}
+            </span>
+            <b>{money(r.held)}</b>
+          </li>
+        ))}
+      </ul>
+      {shift.status === 'OPEN' && (
+        <p className="mt-2 text-xs">Settle it under Takeaway &amp; delivery when they are back.</p>
+      )}
+    </div>
+  );
+}
+
 function DrawerSummary(props: {
   shift: ShiftReport;
   onClose: () => void;
@@ -139,6 +166,7 @@ function DrawerSummary(props: {
           <Line label="− Pay-outs" value={money(s.cash.payOuts)} />
         </dl>
       </div>
+      <RidersHold shift={s} />
       <p className="mt-5 mb-2 text-sm font-bold">Taken this shift</p>
       <ul className="divide-y divide-line rounded-2xl border border-line">
         {s.modes.map((m) => (
@@ -312,6 +340,7 @@ function CloseShift(props: {
       <BigAmount label="Counted cash" value={counted === null ? '—' : money(counted)} />
       <MoneyPad value={text} onChange={setText} />
       {variance !== null && <VarianceNote variance={variance} money={money} />}
+      <RidersHold shift={props.shift} />
       {props.shift.bills.unpaidBills > 0 && (
         <p className="mt-3 text-sm text-amber-800">
           {props.shift.bills.unpaidBills} bill(s) are still unpaid. They stay open for the next
@@ -356,6 +385,7 @@ function ClosedReport({ report: r, onClose }: { report: ShiftReport; onClose: ()
         <Line label="Counted cash" value={money(r.cash.counted ?? 0)} dark />
       </dl>
       <VarianceNote variance={r.cash.variance ?? 0} money={money} />
+      <RidersHold shift={r} />
       <p className="mt-5 mb-2 text-sm font-bold">Sales by mode</p>
       <ul className="divide-y divide-line rounded-2xl border border-line">
         {r.modes.map((m) => (

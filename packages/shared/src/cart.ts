@@ -21,6 +21,8 @@ export interface TotalsInput {
   /** Pass 0 for takeaway and delivery: service charge is a dine-in charge. */
   serviceChargeBp: number;
   pricesIncludeTax: boolean;
+  /** Delivery only: added at the very end, so it carries no discount, service charge or tax. */
+  deliveryCharge?: Paisa;
 }
 
 export interface Totals {
@@ -33,6 +35,7 @@ export interface Totals {
   serviceCharge: Paisa;
   /** Tax added on top for exclusive prices plus tax already inside inclusive prices. */
   tax: Paisa;
+  deliveryCharge: Paisa;
   total: Paisa;
 }
 
@@ -81,7 +84,7 @@ export function amountBeforeTax(inclusive: Paisa, taxRateBp: number): Paisa {
  *                      lines in proportion to their value so tax is charged on what is paid
  *  3. tax            = rate × discounted exclusive lines + tax inside discounted inclusive lines
  *  4. service charge = rate × food value after discount, before tax
- *  5. total          = discounted lines + tax on exclusive lines + service charge
+ *  5. total          = discounted lines + tax on exclusive lines + service charge + delivery
  *
  * Tax is rounded once per group (exclusive / inclusive), not per line, so it matches
  * working the bill out by hand.
@@ -114,6 +117,8 @@ export function calculateTotals(input: TotalsInput): Totals {
   const inclusiveTax = inclusiveNet - amountBeforeTax(inclusiveNet, input.taxRateBp);
   const netBeforeTax = exclusiveNet + inclusiveNet - inclusiveTax;
   const serviceCharge = percentOf(netBeforeTax, input.serviceChargeBp);
+  const deliveryCharge = input.deliveryCharge ?? 0;
+  assertPaisa(deliveryCharge);
 
   return {
     itemCount: input.lines.reduce((a, l) => a + l.quantity, 0),
@@ -122,6 +127,7 @@ export function calculateTotals(input: TotalsInput): Totals {
     netBeforeTax,
     serviceCharge,
     tax: exclusiveTax + inclusiveTax,
-    total: exclusiveNet + inclusiveNet + exclusiveTax + serviceCharge,
+    deliveryCharge,
+    total: exclusiveNet + inclusiveNet + exclusiveTax + serviceCharge + deliveryCharge,
   };
 }

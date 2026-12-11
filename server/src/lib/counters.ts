@@ -1,7 +1,14 @@
 import type { Prisma } from '../generated/prisma/client.js';
 
 /** Where each series starts. Order numbers start at 1001 so a first-day bill doesn't say #1. */
-const FIRST: Record<string, number> = { order: 1001, kot: 1, invoice: 1, reservation: 1 };
+const FIRST: Record<string, number> = {
+  order: 1001,
+  kot: 1,
+  invoice: 1,
+  reservation: 1,
+  purchase: 1,
+  receipt: 1,
+};
 
 /**
  * The next number in a restaurant's series, taken with one atomic upsert. The counter row stays

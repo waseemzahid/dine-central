@@ -5,23 +5,29 @@ import {
   VOID_ROLES,
   addItemsSchema,
   createOrderSchema,
+  guestPhone,
+  normalizePhone,
   reopenBillSchema,
   updateOrderSchema,
   voidOrderSchema,
   voidSchema,
   type OrderStatus,
+  type OrderType,
 } from '@dine/shared';
 import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
+import { billOrder } from '../lib/bill.js';
 import { nextNumber } from '../lib/counters.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { applyDeposit, issueInvoice, loadInvoice, settle } from '../lib/invoice.js';
+import { activeKots, linkGuest } from '../lib/guests.js';
+import { loadInvoice } from '../lib/invoice.js';
 import { lockOrder, refreshKotStatus, sendPendingToKitchen } from '../lib/kitchen.js';
 import { loadKot, loadOrder, type OrderView } from '../lib/order-shape.js';
 import { priceLines, type PricedLine } from '../lib/pricing.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
+import { returnStock } from '../lib/stock.js';
 import { ACTIVE, ON_TABLE, lockTable, releaseTable } from '../lib/tables.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
@@ -65,9 +71,31 @@ function customerData(input: {
   const clean = (v: string | null | undefined) => (v === undefined ? undefined : v?.trim() || null);
   return {
     customerName: clean(input.customerName),
-    customerPhone: clean(input.customerPhone),
+    customerPhone:
+      input.customerPhone === undefined ? undefined : normalizePhone(input.customerPhone),
     customerAddress: clean(input.customerAddress),
   };
+}
+
+/** Pickup or promised time, and the delivery charge (deliveries only). */
+function deliveryData(
+  type: OrderType,
+  input: { dueAt?: string | null; deliveryChargePaisa?: number },
+) {
+  return {
+    ...(input.dueAt !== undefined && {
+      dueAt: input.dueAt && type !== 'DINE_IN' ? new Date(input.dueAt) : null,
+    }),
+    ...(input.deliveryChargePaisa !== undefined &&
+      type === 'DELIVERY' && { deliveryChargePaisa: input.deliveryChargePaisa }),
+  };
+}
+
+/** A delivery only goes to the kitchen when a rider could find the guest afterwards. */
+async function canDeliver(tx: Tx, orderId: string) {
+  const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+  if (o.type === 'DELIVERY' && !(guestPhone(o.customerPhone) && o.customerAddress))
+    throw badRequest('A delivery needs a phone number and an address', 'DELIVERY_DETAILS');
 }
 
 type DiscountInput = { kind: 'flat'; paisa: number } | { kind: 'percent'; bp: number };
@@ -191,6 +219,12 @@ orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const input = createOrderSchema.parse(req.body);
   const discount = await discountData(req, input.discount, input.approvalPin);
+  const guest = {
+    phone: input.customerPhone,
+    name: input.customerName,
+    address: input.type === 'DELIVERY' ? input.customerAddress : null,
+    source: input.type === 'DELIVERY' ? ('PHONE' as const) : ('WALK_IN' as const),
+  };
 
   const result = await prisma.$transaction(async (tx) => {
     const lines = await priceLines(tx, restaurantId, input.items);
@@ -201,7 +235,7 @@ orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
         throw notFound('That table does not exist', 'TABLE_NOT_FOUND');
       const open = await tx.order.findFirst({
         where: { restaurantId, tableId: input.tableId, status: { in: ON_TABLE } },
-        select: { id: true, status: true },
+        select: { id: true, status: true, guestId: true },
       });
       if (open?.status === 'BILLED')
         throw conflict(
@@ -211,11 +245,23 @@ orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
       if (open) {
         orderId = open.id;
         await lockOrder(tx, restaurantId, open.id);
+        // The second waiter knows who is sitting here: put the guest on the order.
+        const guestId = open.guestId ? null : await linkGuest(tx, restaurantId, guest);
+        if (guestId)
+          await tx.order.update({
+            where: { id: open.id },
+            data: { guestId, ...customerData(input) },
+          });
       }
     }
     const joined = orderId !== null;
 
     if (!orderId) {
+      const guestId = await linkGuest(tx, restaurantId, guest);
+      const usual =
+        input.type === 'DELIVERY' && input.deliveryChargePaisa === undefined
+          ? await tx.restaurantSettings.findUnique({ where: { restaurantId } })
+          : null;
       const orderNo = await nextNumber(tx, restaurantId, 'order');
       const order = await tx.order.create({
         data: {
@@ -225,6 +271,9 @@ orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
           tableId: input.tableId ?? null,
           guests: input.guests ?? null,
           ...customerData(input),
+          guestId,
+          deliveryChargePaisa: usual?.deliveryChargePaisa ?? 0,
+          ...deliveryData(input.type, input),
           ...discount,
           createdById: userId,
         },
@@ -237,6 +286,7 @@ orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
     await insertLines(tx, restaurantId, orderId, userId, lines);
     let kotId: string | null = null;
     if (input.action === 'kot') {
+      await canDeliver(tx, orderId);
       kotId = await sendPendingToKitchen(tx, restaurantId, orderId, userId);
       await tx.order.update({ where: { id: orderId }, data: { status: 'OPEN', heldAt: null } });
     }
@@ -266,6 +316,7 @@ orderRouter.post('/:id/items', takeOrders, async (req, res) => {
     const lines = await priceLines(tx, restaurantId, input.items);
     await insertLines(tx, restaurantId, id, userId, lines);
     if (input.action !== 'kot') return null;
+    await canDeliver(tx, id);
     const sent = await sendPendingToKitchen(tx, restaurantId, id, userId);
     if (!sent)
       throw conflict('Everything on this order is already in the kitchen', 'NOTHING_TO_SEND');
@@ -281,6 +332,7 @@ orderRouter.post('/:id/kot', takeOrders, async (req, res) => {
   const id = param(req, 'id');
   const kotId = await prisma.$transaction(async (tx) => {
     await openOrder(tx, restaurantId, id);
+    await canDeliver(tx, id);
     const sent = await sendPendingToKitchen(tx, restaurantId, id, userId);
     if (!sent)
       throw conflict('Everything on this order is already in the kitchen', 'NOTHING_TO_SEND');
@@ -318,7 +370,7 @@ orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
   const id = param(req, 'id');
   const input = updateOrderSchema.parse(req.body);
 
-  await prisma.$transaction(async (tx) => {
+  const newGuest = await prisma.$transaction(async (tx) => {
     await openOrder(tx, restaurantId, id);
     const order = await tx.order.findUniqueOrThrow({ where: { id } });
     const discount = await discountData(req, input.discount, input.approvalPin, order);
@@ -342,16 +394,31 @@ orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
       await releaseTable(tx, restaurantId, order.tableId);
     }
 
+    const who = customerData(input);
+    let guestId = order.guestId;
+    if (Object.values(who).some((v) => v !== undefined))
+      guestId = await linkGuest(tx, restaurantId, {
+        phone: who.customerPhone === undefined ? order.customerPhone : who.customerPhone,
+        name: who.customerName,
+        address: order.type === 'DELIVERY' ? who.customerAddress : null,
+        source: order.type === 'DELIVERY' ? 'PHONE' : 'WALK_IN',
+      });
+
     await tx.order.update({
       where: { id },
       data: {
         ...(input.guests !== undefined && { guests: input.guests }),
-        ...customerData(input),
+        ...who,
+        guestId,
+        ...deliveryData(order.type, input),
         ...discount,
       },
     });
+    return guestId !== order.guestId || input.dueAt !== undefined;
   });
-  res.json(await announce(restaurantId, id));
+  // Another guest may mean another allergy: tickets already in the kitchen must show it.
+  const changed = newGuest ? await activeKots([id]) : [];
+  res.json(await announce(restaurantId, id, { changed }));
 });
 
 // ───────────────────────── Voids ─────────────────────────
@@ -412,6 +479,13 @@ orderRouter.post('/:id/items/:itemId/void', takeOrders, limitApprovals, async (r
         },
       });
     }
+    await returnStock(
+      tx,
+      restaurantId,
+      userId,
+      [{ id: line.id, quantity: qty, of: line.quantity, status: line.status }],
+      input.reason,
+    );
     if (line.kotId) await refreshKotStatus(tx, line.kotId);
     return line.kotId;
   });
@@ -431,6 +505,17 @@ orderRouter.post('/:id/void', canVoid, async (req, res) => {
       where: { id },
       data: { status: 'VOIDED', voidReason: reason, voidedById: userId, voidedAt: now },
     });
+    const lines = await tx.orderItem.findMany({
+      where: { orderId: id, status: { not: 'VOIDED' } },
+      select: { id: true, quantity: true, status: true },
+    });
+    await returnStock(
+      tx,
+      restaurantId,
+      userId,
+      lines.map((l) => ({ ...l, of: l.quantity })),
+      reason,
+    );
     await tx.orderItem.updateMany({
       where: { orderId: id, status: { not: 'VOIDED' } },
       data: {
@@ -465,30 +550,7 @@ orderRouter.post('/:id/bill', takeOrders, async (req, res) => {
   const { invoiceId, created } = await prisma.$transaction(async (tx) => {
     const row = await lockOrder(tx, restaurantId, id);
     if (!row) throw notFound('Order not found');
-    if (row.status === 'BILLED' || row.status === 'PAID') {
-      const current = await tx.invoice.findFirst({
-        where: { orderId: id, status: { not: 'CANCELLED' } },
-        select: { id: true },
-      });
-      if (current) return { invoiceId: current.id, created: false };
-    }
-    if (!ACTIVE.includes(row.status as OrderStatus))
-      throw conflict('This order is closed and cannot be billed', 'ORDER_CLOSED');
-
-    const invoice = await issueInvoice(tx, restaurantId, id, userId);
-    const order = await tx.order.update({
-      where: { id },
-      data: { status: 'BILLED', heldAt: null },
-    });
-    if (order.tableId)
-      await tx.diningTable.update({
-        where: { id: order.tableId },
-        data: { status: 'BILL_PRINTED' },
-      });
-    // A booking deposit counts towards the bill; if it covers it all, the bill is settled.
-    if (await applyDeposit(tx, id, invoice.id, invoice.total))
-      await settle(tx, restaurantId, invoice.id);
-    return { invoiceId: invoice.id, created: true };
+    return billOrder(tx, restaurantId, row, userId);
   });
 
   if (created) await announce(restaurantId, id);
@@ -538,7 +600,11 @@ orderRouter.post('/:id/reopen', takeOrders, limitApprovals, async (req, res) => 
         cancelReason: input.reason,
       },
     });
-    const order = await tx.order.update({ where: { id }, data: { status: 'OPEN' } });
+    const order = await tx.order.update({
+      where: { id },
+      // A delivery whose bill is reopened did not leave after all.
+      data: { status: 'OPEN', dispatchedAt: null },
+    });
     if (order.tableId)
       await tx.diningTable.update({ where: { id: order.tableId }, data: { status: 'OCCUPIED' } });
   });

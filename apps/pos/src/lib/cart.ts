@@ -50,6 +50,8 @@ export interface AttachedOrder {
   customerName: string | null;
   customerPhone: string | null;
   customerAddress: string | null;
+  dueAt: string | null;
+  deliveryChargePaisa: number;
   discount: Discount | null;
 }
 
@@ -61,6 +63,10 @@ interface CartState {
   table: { id: string; label: string } | null;
   guests: number;
   customer: Customer;
+  /** Pickup or promised time; null is as soon as possible. */
+  dueAt: string | null;
+  /** Null: the restaurant's usual delivery charge. */
+  deliveryCharge: number | null;
   lines: CartLine[];
   discount: Discount | null;
   /** Key of the line touched last, so the cart can flash it. */
@@ -72,6 +78,7 @@ interface CartState {
   setOrderType: (t: OrderType) => void;
   setTable: (table: CartState['table'], guests: number) => void;
   setCustomer: (c: Partial<Customer>) => void;
+  setDelivery: (d: { dueAt?: string | null; deliveryCharge?: number }) => void;
   setDiscount: (d: Discount | null) => void;
   /** Open a saved order on the till (or refresh it). New items already in the cart stay. */
   attach: (o: AttachedOrder) => void;
@@ -103,6 +110,8 @@ const empty = {
   table: null,
   guests: 2,
   customer: { name: '', phone: '', address: '' },
+  dueAt: null,
+  deliveryCharge: null,
   lines: [],
   discount: null,
   lastKey: null,
@@ -147,6 +156,7 @@ export const useCart = create<CartState>()(
       setOrderType: (orderType) => set({ orderType }),
       setTable: (table, guests) => set({ table, guests }),
       setCustomer: (c) => set((s) => ({ customer: { ...s.customer, ...c } })),
+      setDelivery: (d) => set(d),
       setDiscount: (discount) => set({ discount }),
       attach: (o) =>
         set({
@@ -160,6 +170,8 @@ export const useCart = create<CartState>()(
             phone: o.customerPhone ?? '',
             address: o.customerAddress ?? '',
           },
+          dueAt: o.dueAt,
+          deliveryCharge: o.type === 'DELIVERY' ? o.deliveryChargePaisa : null,
           discount: o.discount,
         }),
       clearDrafts: () => set({ lines: [], lastKey: null }),
@@ -171,7 +183,7 @@ export const useCart = create<CartState>()(
 
 /**
  * Bill totals for the till: the saved order's lines (voids left out) plus the new ones.
- * Service charge applies to dine-in only.
+ * Service charge applies to dine-in only, the delivery charge to deliveries only.
  */
 export function cartTotals(
   lines: CartLine[],
@@ -179,6 +191,7 @@ export function cartTotals(
   orderType: OrderType,
   settings: PosSettings | undefined,
   saved: (PricedLine & { status: string })[] = [],
+  deliveryCharge: number | null = null,
 ): Totals {
   return calculateTotals({
     lines: [
@@ -193,5 +206,7 @@ export function cartTotals(
     taxRateBp: settings?.taxRateBp ?? 0,
     serviceChargeBp: orderType === 'DINE_IN' ? (settings?.serviceChargeBp ?? 0) : 0,
     pricesIncludeTax: settings?.pricesIncludeTax ?? false,
+    deliveryCharge:
+      orderType === 'DELIVERY' ? (deliveryCharge ?? settings?.deliveryChargePaisa ?? 0) : 0,
   });
 }

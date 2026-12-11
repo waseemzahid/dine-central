@@ -7,13 +7,18 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { authRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 import { comboRouter } from './routes/combos.js';
+import { deliveryRouter } from './routes/delivery.js';
 import { eventsRouter } from './routes/events.js';
 import { floorRouter } from './routes/floor.js';
+import { guestRouter } from './routes/guests.js';
+import { inventoryRouter } from './routes/inventory.js';
 import { invoiceRouter } from './routes/invoices.js';
 import { kotRouter } from './routes/kots.js';
 import { menuRouter } from './routes/menu.js';
 import { modifierRouter } from './routes/modifiers.js';
 import { orderRouter } from './routes/orders.js';
+import { purchasingRouter } from './routes/purchasing.js';
+import { stockRouter } from './routes/stock.js';
 import { publicRouter } from './routes/public.js';
 import { reservationRouter } from './routes/reservations.js';
 import { settingsRouter } from './routes/settings.js';
@@ -41,6 +46,11 @@ export function createApp() {
   app.use('/api/invoices', invoiceRouter);
   app.use('/api/shifts', shiftRouter);
   app.use('/api/reservations', reservationRouter);
+  app.use('/api/guests', guestRouter);
+  app.use('/api/delivery', deliveryRouter);
+  app.use('/api/inventory', inventoryRouter);
+  app.use('/api/stock', stockRouter);
+  app.use('/api/purchasing', purchasingRouter);
   app.use('/api/public', publicRouter);
   // Dish photos stored on local disk (development). On Vercel they live in Vercel Blob. File names are random UUIDs, so a cached copy never goes stale.
   app.use(

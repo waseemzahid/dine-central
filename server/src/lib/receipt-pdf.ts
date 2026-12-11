@@ -143,6 +143,8 @@ export async function receiptPdf(inv: InvoiceView): Promise<Uint8Array> {
     right: money(inv.tax),
     size: 8.5,
   });
+  if (inv.deliveryCharge)
+    rows.push({ kind: 'pair', left: 'Delivery', right: money(inv.deliveryCharge), size: 8.5 });
   rows.push({ kind: 'rule' });
   rows.push({ kind: 'pair', left: 'TOTAL', right: money(inv.total), size: 12, bold: true });
   rows.push({ kind: 'rule' });

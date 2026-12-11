@@ -168,6 +168,7 @@ export function BillSheet(props: {
               label={`${inv.taxLabel} (${pct(inv.taxRateBp)})${inv.pricesIncludeTax ? ' incl.' : ''}`}
               value={money(inv.tax)}
             />
+            {inv.deliveryCharge > 0 && <Row label="Delivery" value={money(inv.deliveryCharge)} />}
             <div className="flex justify-between border-t border-dashed border-line pt-2 text-base">
               <dt className="font-extrabold">Total</dt>
               <dd className="font-extrabold" data-testid="bill-total">

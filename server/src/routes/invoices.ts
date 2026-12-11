@@ -3,6 +3,7 @@ import {
   ORDER_ROLES,
   PAY_ROLES,
   allocate,
+  boardStage,
   paymentSchema,
   refundSchema,
   shareLines,
@@ -16,6 +17,8 @@ import { dayRange, today } from '../lib/dates.js';
 import { NO_SHIFT, openShift } from '../lib/drawer.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { loadInvoice, lockInvoice, settle, type InvoiceLine } from '../lib/invoice.js';
+import { foodLeft } from '../lib/kitchen.js';
+import { loadKot } from '../lib/order-shape.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
@@ -119,7 +122,7 @@ invoiceRouter.post('/:id/payments', canPay, async (req, res) => {
   const id = param(req, 'id');
   const input = paymentSchema.parse(req.body);
 
-  const change = await prisma.$transaction(async (tx) => {
+  const { change, kots } = await prisma.$transaction(async (tx) => {
     if (!(await lockInvoice(tx, restaurantId, id))) throw notFound('Bill not found');
     const shiftId = await openShift(tx, restaurantId);
     if (!shiftId) throw NO_SHIFT();
@@ -171,9 +174,28 @@ invoiceRouter.post('/:id/payments', canPay, async (req, res) => {
       },
     });
 
-    if (paid + applied >= inv.total) await settle(tx, restaurantId, id);
-    return changeDue;
+    let kots: string[] = [];
+    if (paid + applied >= inv.total) {
+      await settle(tx, restaurantId, id);
+      // Cash and cards are paid by someone standing here: if their takeaway is ready, they
+      // leave with it. Paid from a phone, it waits on the board until it is picked up.
+      if (input.method === 'CASH' || input.method === 'CARD') {
+        const order = await tx.order.findUniqueOrThrow({
+          where: { id: inv.orderId },
+          include: { items: { select: { status: true } } },
+        });
+        if (order.type === 'TAKEAWAY' && boardStage(order) === 'READY') {
+          kots = await foodLeft(tx, order.id);
+          await tx.order.update({ where: { id: order.id }, data: { deliveredAt: new Date() } });
+        }
+      }
+    }
+    return { change: changeDue, kots };
   });
+  for (const k of kots) {
+    const kot = await loadKot(restaurantId, k);
+    if (kot) await broadcast(restaurantId, 'kot:changed', kot);
+  }
 
   res.status(201).json({ ...(await announce(restaurantId, id)), change });
 });

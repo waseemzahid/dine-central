@@ -61,6 +61,7 @@ export async function issueInvoice(tx: Tx, restaurantId: string, orderId: string
     taxRateBp: s.taxRateBp,
     serviceChargeBp,
     pricesIncludeTax: s.pricesIncludeTax,
+    deliveryCharge: order.deliveryChargePaisa,
   });
   const lines: InvoiceLine[] = order.items.map((i) => ({
     id: i.id,
@@ -99,6 +100,7 @@ export async function issueInvoice(tx: Tx, restaurantId: string, orderId: string
       serviceCharge: totals.serviceCharge,
       serviceChargeBp,
       tax: totals.tax,
+      deliveryCharge: totals.deliveryCharge,
       taxRateBp: s.taxRateBp,
       taxLabel: s.taxLabel,
       pricesIncludeTax: s.pricesIncludeTax,
@@ -122,6 +124,7 @@ export async function lockInvoice(tx: Tx, restaurantId: string, id: string) {
 export const invoiceInclude = {
   billedBy: { select: { name: true } },
   cancelledBy: { select: { name: true } },
+  order: { select: { customerAddress: true } },
   splits: { orderBy: { position: 'asc' } },
   payments: {
     orderBy: { createdAt: 'asc' },
@@ -180,6 +183,9 @@ export function serializeInvoice(inv: InvoiceRow) {
     serviceCharge: inv.serviceCharge,
     serviceChargeBp: inv.serviceChargeBp,
     tax: inv.tax,
+    deliveryCharge: inv.deliveryCharge,
+    /** Delivery: where the rider takes it. */
+    address: inv.order.customerAddress,
     taxRateBp: inv.taxRateBp,
     taxLabel: inv.taxLabel,
     pricesIncludeTax: inv.pricesIncludeTax,

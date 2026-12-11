@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon, type IconName } from '../components/icons';
+import { Icon } from '../components/icons';
 import { ApprovalPad } from '../components/pos/ApprovalPad';
+import { BoardView } from '../components/pos/BoardView';
 import { CartPanel } from '../components/pos/CartPanel';
 import { CashDrawerSheet } from '../components/pos/CashDrawerSheet';
 import { FloorView } from '../components/pos/FloorView';
@@ -11,12 +12,15 @@ import { Toasts, toast } from '../components/pos/Toasts';
 import { ComboArt, DishArt, initials, TagPill } from '../components/ui';
 import { post } from '../lib/api';
 import { useCanPay, useShift } from '../lib/billing';
+import { useBoard } from '../lib/board';
 import { cartTotals, useCart, type CartLine } from '../lib/cart';
 import { useMenu, useMoney, type PosCombo, type PosItem } from '../lib/menu';
 import { orderPlace, useOrder, useOrders } from '../lib/orders';
 import { onLive, useLive } from '../lib/realtime';
 import { useSession } from '../lib/session';
 import { chimeReady, unlockSound } from '../lib/sound';
+
+type View = 'menu' | 'tables' | 'board';
 
 /** The back office, on the same address under /admin. */
 const ADMIN_URL = '/admin/';
@@ -35,8 +39,9 @@ export function PosPage() {
   const [sheet, setSheet] = useState<{ item: PosItem; line?: CartLine } | null>(null);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // The middle column: the menu, or the live tables and bookings (Days 16–17).
-  const [view, setView] = useState<'menu' | 'tables'>('menu');
+  // The middle column: the menu, the live tables and bookings (Days 16–17), or the takeaway
+  // and delivery board (Day 21).
+  const [view, setView] = useState<View>('menu');
   const [tablesTab, setTablesTab] = useState<'map' | 'bookings'>('map');
   const [cartOpen, setCartOpen] = useState(false);
   const [bump, setBump] = useState<string | null>(null);
@@ -80,6 +85,14 @@ export function PosPage() {
       told.add(k.id);
       chimeReady();
       const mine = useCart.getState().orderId === k.orderId;
+      if (k.type !== 'DINE_IN') {
+        toast({
+          tone: 'ready',
+          text: `${orderPlace(k)} · order #${k.orderNo} is ready ${k.type === 'TAKEAWAY' ? 'for pickup' : 'for the rider'}`,
+          action: { label: 'Open board', onClick: () => setView('board') },
+        });
+        return;
+      }
       toast({
         tone: 'ready',
         text: `${orderPlace(k)} · KOT #${k.kotNo} is ready to serve`,
@@ -167,7 +180,18 @@ export function PosPage() {
     cart.orderType,
     data?.settings,
     saved?.id === cart.orderId ? saved.items : [],
+    cart.deliveryCharge,
   );
+
+  /** A new takeaway or phone order from the board: an empty order of that kind. */
+  function startOrder(type: 'DELIVERY' | 'TAKEAWAY') {
+    if (cart.lines.length && !confirm('Discard the items on the till that are not sent yet?'))
+      return;
+    cart.clear();
+    cart.setOrderType(type);
+    setView('menu');
+    if (window.innerWidth < 1024) setCartOpen(true);
+  }
   const tabs = [
     { id: null as string | null, name: 'All' },
     ...(data?.categories.filter((c) => c.items.length) ?? []),
@@ -193,7 +217,17 @@ export function PosPage() {
         />
 
         <div className="flex min-h-0 flex-1 gap-5 px-5 pt-5 lg:px-6">
-          {view === 'tables' ? (
+          {view === 'board' ? (
+            <main className="flex min-w-0 flex-1 flex-col">
+              <BoardView
+                onNew={startOrder}
+                onOpened={() => {
+                  setView('menu');
+                  if (window.innerWidth < 1024) setCartOpen(true);
+                }}
+              />
+            </main>
+          ) : view === 'tables' ? (
             <main className="flex min-w-0 flex-1 flex-col">
               <FloorView
                 tab={tablesTab}
@@ -320,9 +354,11 @@ export function PosPage() {
           )}
 
           {/* ───── Order (side panel on wide screens) ───── */}
-          <aside className="hidden w-[380px] shrink-0 pb-5 lg:block xl:w-[400px]">
-            <CartPanel onEditLine={editLine} />
-          </aside>
+          {view !== 'board' && (
+            <aside className="hidden w-[380px] shrink-0 pb-5 lg:block xl:w-[400px]">
+              <CartPanel onEditLine={editLine} />
+            </aside>
+          )}
         </div>
       </div>
 
@@ -525,8 +561,8 @@ function TopBar(props: {
 
 /** Narrow dark rail on tablets, the deck's full sidebar on wide screens. */
 function Rail(props: {
-  view: 'menu' | 'tables';
-  onView: (v: 'menu' | 'tables') => void;
+  view: View;
+  onView: (v: View) => void;
   onOrders: () => void;
   onDrawer: () => void;
 }) {
@@ -534,7 +570,7 @@ function Rail(props: {
   const { session, clear } = useSession();
   const canPay = useCanPay();
   const canAdmin = session?.user.role === 'OWNER' || session?.user.role === 'MANAGER';
-  const soon: { label: string; icon: IconName }[] = [{ label: 'Delivery', icon: 'delivery' }];
+  const ready = useBoard().data?.orders.filter((o) => o.stage === 'READY').length ?? 0;
   const nav = (on: boolean) =>
     on ? 'bg-brand-600 text-white shadow-ember' : 'text-stone-200 hover:bg-espresso-700';
 
@@ -574,6 +610,22 @@ function Rail(props: {
           <Icon name="table" size={20} />
           <span className="hidden xl:inline">Tables</span>
         </button>
+        <button
+          onClick={() => props.onView('board')}
+          aria-label="Takeaway and delivery"
+          className={`${row} relative w-full ${nav(props.view === 'board')}`}
+        >
+          <Icon name="delivery" size={20} />
+          <span className="hidden xl:inline">Takeaway &amp; delivery</span>
+          {ready > 0 && (
+            <span
+              title={`${ready} ready`}
+              className="num absolute top-1 left-8 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white ring-2 ring-espresso xl:left-6"
+            >
+              {ready}
+            </span>
+          )}
+        </button>
         <button onClick={onOrders} className={`${row} w-full text-stone-200 hover:bg-espresso-700`}>
           <Icon name="billing" size={20} />
           <span className="hidden xl:inline">Orders</span>
@@ -591,19 +643,6 @@ function Rail(props: {
           <Icon name="chef" size={20} />
           <span className="hidden xl:inline">Kitchen display</span>
         </Link>
-        {soon.map((l) => (
-          <span
-            key={l.label}
-            title={`${l.label}: arrives later in the build plan`}
-            className={`${row} cursor-default text-stone-500`}
-          >
-            <Icon name={l.icon} size={20} />
-            <span className="hidden xl:inline">{l.label}</span>
-            <span className="ml-auto hidden rounded-full bg-espresso-700 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-stone-400 xl:inline">
-              SOON
-            </span>
-          </span>
-        ))}
         {canAdmin && (
           <a href={ADMIN_URL} className={`${row} text-stone-200 hover:bg-espresso-700`}>
             <Icon name="menu" size={20} />

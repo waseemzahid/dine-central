@@ -12,6 +12,7 @@ export const useLive = create<{ online: boolean }>(() => ({ online: false }));
 type Events = {
   'order:changed': { orderId: string; orderNo: number; tableId: string | null; status: string };
   'shift:changed': Record<string, never>;
+  'guest:changed': { id: string };
   'floor:changed': Record<string, never>;
   'reservation:changed': { id: string };
   'kot:new': Kot;
@@ -60,6 +61,7 @@ function apply(qc: QueryClient, event: string, payload: unknown) {
       void qc.invalidateQueries({ queryKey: ['orders'] });
       void qc.invalidateQueries({ queryKey: ['order', p.orderId] });
       void qc.invalidateQueries({ queryKey: ['floor'] });
+      void qc.invalidateQueries({ queryKey: ['board'] });
       emit('order:changed', p);
       break;
     }
@@ -94,6 +96,11 @@ function apply(qc: QueryClient, event: string, payload: unknown) {
       void qc.invalidateQueries({ queryKey: ['shift'] });
       void qc.invalidateQueries({ queryKey: ['invoice'] });
       void qc.invalidateQueries({ queryKey: ['invoices'] });
+      void qc.invalidateQueries({ queryKey: ['board'] });
+      break;
+    case 'guest:changed':
+      void qc.invalidateQueries({ queryKey: ['guests'] });
+      void qc.invalidateQueries({ queryKey: ['reservations'] });
       break;
   }
 }
@@ -104,6 +111,7 @@ function catchUp(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ['order'] });
   void qc.invalidateQueries({ queryKey: ['kots'] });
   void qc.invalidateQueries({ queryKey: ['floor'] });
+  void qc.invalidateQueries({ queryKey: ['board'] });
 }
 
 /**

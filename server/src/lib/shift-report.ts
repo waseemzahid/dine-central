@@ -1,5 +1,6 @@
 import { PAYMENT_METHODS, type PaymentMethod } from '@dine/shared';
 import { prisma } from './prisma.js';
+import { riderCash } from './riders.js';
 
 type Range = { from: Date; to: Date };
 
@@ -34,7 +35,14 @@ export async function billSummary(restaurantId: string, range: Range) {
   const s = await prisma.invoice.aggregate({
     where: { restaurantId, status: 'PAID', paidAt: { gte: range.from, lt: range.to } },
     _count: { _all: true },
-    _sum: { subtotal: true, discount: true, serviceCharge: true, tax: true, total: true },
+    _sum: {
+      subtotal: true,
+      discount: true,
+      serviceCharge: true,
+      tax: true,
+      deliveryCharge: true,
+      total: true,
+    },
   });
   const open = await prisma.invoice.aggregate({
     where: { restaurantId, status: 'ISSUED' },
@@ -50,6 +58,7 @@ export async function billSummary(restaurantId: string, range: Range) {
     discount: s._sum.discount ?? 0,
     serviceCharge: s._sum.serviceCharge ?? 0,
     tax: s._sum.tax ?? 0,
+    deliveryCharge: s._sum.deliveryCharge ?? 0,
     total: s._sum.total ?? 0,
     unpaidBills: open._count._all,
     unpaidTotal: open._sum.total ?? 0,
@@ -106,6 +115,8 @@ export async function shiftReport(shiftId: string) {
       counted: shift.countedCash,
       variance: shift.variance,
     },
+    /** Cash riders had collected and not handed in (when the shift closed, or now). */
+    riders: await riderCash(shift.restaurantId, shift.closedAt ?? undefined),
     movements: shift.movements.map((m) => ({
       id: m.id,
       kind: m.kind,

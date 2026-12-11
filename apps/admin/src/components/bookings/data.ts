@@ -20,6 +20,7 @@ export interface BookingCore {
   status: ReservationStatus;
   source: ReservationSource;
   notes: string | null;
+  guest: { id: string; allergies: string | null; isVip: boolean } | null;
   order: { orderNo: number } | null;
   next: ReservationStatus[];
   cancelReason: string | null;

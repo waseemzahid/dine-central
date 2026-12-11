@@ -1,13 +1,16 @@
 /**
- * Demo data: 1 restaurant, 4 users, 20 dishes, 2 floor areas with 12 tables.
+ * Demo data: 1 restaurant, 5 users, 20 dishes with recipes, 2 floor areas with 12 tables,
+ * a few guests and bookings, opening stock, two suppliers and a purchase order.
  * Safe to run again: it deletes and recreates the demo restaurant.
  *
  *   Owner login : owner@demo.dinecentral.pk / demo1234
- *   Staff PINs  : cashier 1111, waiter 2222, chef 3333   (restaurant slug: demo)
+ *   Staff PINs  : cashier 1111, waiter 2222, chef 3333, rider 4444   (restaurant slug: demo)
  */
 import bcrypt from 'bcryptjs';
+import { UNIT_INFO, toBase, type Unit } from '@dine/shared';
 import { ensurePlans, TRIAL_DAYS } from '../src/lib/plans.js';
 import { prisma, type Tag } from '../src/lib/prisma.js';
+import { moveStock } from '../src/lib/stock.js';
 import { hashPin } from '../src/lib/tokens.js';
 
 const rs = (rupees: number) => Math.round(rupees * 100); // seed prices are whole rupees
@@ -81,6 +84,138 @@ const MENU: Record<string, Dish[]> = {
   ],
 };
 
+/** Made-up but believable Lahore prices: [unit it is bought in, rupees for one]. */
+const INGREDIENTS: Record<string, [Unit, number]> = {
+  Chicken: ['KG', 620],
+  Mutton: ['KG', 2300],
+  'Beef mince': ['KG', 1100],
+  'Chicken fillet': ['PCS', 170],
+  'Burger bun': ['PCS', 35],
+  'Cheese slice': ['PCS', 28],
+  Mayo: ['KG', 780],
+  Rice: ['KG', 360],
+  Flour: ['KG', 130],
+  Daal: ['KG', 420],
+  Tomato: ['KG', 120],
+  Onion: ['KG', 100],
+  Yogurt: ['KG', 240],
+  Milk: ['L', 220],
+  'Cooking oil': ['L', 560],
+  Butter: ['KG', 1700],
+  Garlic: ['KG', 480],
+  Spices: ['KG', 1500],
+  Sugar: ['KG', 150],
+  Lemon: ['PCS', 12],
+  Mint: ['G', 0.6],
+  'Soft drink 1.5 L': ['PCS', 165],
+};
+/** Opening stock and the warning level, in the unit it is bought in. */
+const STOCK: Record<string, [stock: number, low: number]> = {
+  Chicken: [24, 8],
+  'Chicken fillet': [60, 20],
+  Mutton: [9, 5],
+  'Beef mince': [11, 4],
+  'Burger bun': [72, 24],
+  'Cheese slice': [18, 20],
+  Mayo: [4.5, 1.5],
+  Rice: [40, 10],
+  Flour: [35, 10],
+  Daal: [8, 2],
+  Tomato: [14, 5],
+  Onion: [18, 5],
+  Yogurt: [3, 4],
+  Milk: [6, 5],
+  'Cooking oil': [22, 8],
+  Butter: [2.4, 1],
+  Garlic: [2, 0.5],
+  Spices: [5, 1],
+  Sugar: [9, 3],
+  Lemon: [40, 15],
+  Mint: [600, 200],
+  'Soft drink 1.5 L': [30, 12],
+};
+type Recipe = [ingredient: string, quantity: number, unit: Unit][];
+const bread = (flour: number, ...extra: Recipe): Recipe => [['Flour', flour, 'G'], ...extra];
+const karahi = (meat: string, kg: number): Recipe => [
+  [meat, kg, 'KG'],
+  ['Tomato', kg * 600, 'G'],
+  ['Cooking oil', kg * 180, 'ML'],
+  ['Garlic', kg * 30, 'G'],
+  ['Spices', kg * 30, 'G'],
+];
+const rice = (meat: string, grams: number): Recipe => [
+  ['Rice', 220, 'G'],
+  [meat, grams, 'G'],
+  ['Onion', 80, 'G'],
+  ['Yogurt', 60, 'G'],
+  ['Cooking oil', 45, 'ML'],
+  ['Spices', 12, 'G'],
+];
+const burger = (patty: Recipe): Recipe => [
+  ...patty,
+  ['Burger bun', 1, 'PCS'],
+  ['Mayo', 30, 'G'],
+  ['Cooking oil', 40, 'ML'],
+];
+const sweet = (milk: number, sugar: number): Recipe => [
+  ['Milk', milk, 'ML'],
+  ['Sugar', sugar, 'G'],
+];
+/** One portion of each dish; "Dish|Size" for dishes with sizes. */
+const RECIPES: Record<string, Recipe> = {
+  'Seekh Kebab (4)': [
+    ['Beef mince', 220, 'G'],
+    ['Onion', 50, 'G'],
+    ['Spices', 10, 'G'],
+  ],
+  'Chicken Tikka': [
+    ['Chicken', 350, 'G'],
+    ['Yogurt', 60, 'G'],
+    ['Spices', 12, 'G'],
+  ],
+  'BBQ Platter': [
+    ['Chicken', 700, 'G'],
+    ['Beef mince', 440, 'G'],
+    ['Yogurt', 120, 'G'],
+    ['Spices', 35, 'G'],
+  ],
+  'Chicken Karahi|Half': karahi('Chicken', 0.5),
+  'Chicken Karahi|Full': karahi('Chicken', 1),
+  'Mutton Karahi|Half': karahi('Mutton', 0.4),
+  'Mutton Karahi|Full': karahi('Mutton', 0.8),
+  'Daal Makhni': [
+    ['Daal', 180, 'G'],
+    ['Butter', 30, 'G'],
+    ['Milk', 50, 'ML'],
+    ['Spices', 8, 'G'],
+  ],
+  'Mutton Biryani': rice('Mutton', 200),
+  'Chicken Biryani': rice('Chicken', 250),
+  'Chicken Pulao': rice('Chicken', 220),
+  'Garlic Naan': bread(150, ['Garlic', 8, 'G'], ['Butter', 8, 'G']),
+  'Plain Naan': bread(150),
+  'Roghni Naan': bread(150, ['Milk', 40, 'ML'], ['Butter', 6, 'G']),
+  'Zinger Burger': burger([['Chicken fillet', 1, 'PCS']]),
+  'Beef Burger': burger([
+    ['Beef mince', 150, 'G'],
+    ['Cheese slice', 1, 'PCS'],
+  ]),
+  'Mint Margarita': [
+    ['Mint', 20, 'G'],
+    ['Lemon', 2, 'PCS'],
+    ['Sugar', 40, 'G'],
+  ],
+  'Lassi|Sweet': [
+    ['Yogurt', 220, 'G'],
+    ['Sugar', 35, 'G'],
+  ],
+  'Lassi|Salted': [['Yogurt', 220, 'G']],
+  'Soft Drink 1.5 L': [['Soft drink 1.5 L', 1, 'PCS']],
+  'Gulab Jamun (2)': [...sweet(180, 60), ['Flour', 30, 'G'], ['Cooking oil', 30, 'ML']],
+  Kheer: [...sweet(300, 45), ['Rice', 30, 'G']],
+  Kulfi: sweet(250, 40),
+};
+
 const MODIFIER_GROUPS = [
   {
     name: 'Spice level',
@@ -128,7 +263,11 @@ async function main() {
       address: 'Main Boulevard, Gulberg',
       city: 'Lahore',
       settings: {
-        create: { currencySymbol: 'PKR', receiptFooter: 'Thank you for dining with us!' },
+        create: {
+          currencySymbol: 'PKR',
+          receiptFooter: 'Thank you for dining with us!',
+          deliveryChargePaisa: rs(150),
+        },
       },
       subscriptions: {
         create: {
@@ -161,6 +300,13 @@ async function main() {
         role: 'CHEF',
         pinHash: hashPin(restaurantId, '3333'),
       },
+      {
+        restaurantId,
+        name: 'Kashif Mehmood',
+        role: 'RIDER',
+        phone: '03004445566',
+        pinHash: hashPin(restaurantId, '4444'),
+      },
     ],
   });
 
@@ -189,6 +335,13 @@ async function main() {
 
   // ── Categories and dishes ──
   const itemIds = new Map<string, string>();
+  const ingredients = new Map<string, string>();
+  for (const [name, [unit, cost]] of Object.entries(INGREDIENTS)) {
+    const row = await prisma.ingredient.create({
+      data: { restaurantId, name, unit, costPaisa: rs(cost) },
+    });
+    ingredients.set(name, row.id);
+  }
   let dishCount = 0;
   for (const [ci, [categoryName, dishes]] of Object.entries(MENU).entries()) {
     const category = await prisma.category.create({
@@ -220,8 +373,23 @@ async function main() {
             })),
           },
         },
+        include: { variants: true },
       });
       itemIds.set(dish.name, item.id);
+      for (const v of item.variants.length ? item.variants : [null]) {
+        const recipe = RECIPES[v ? `${dish.name}|${v.name}` : dish.name] ?? [];
+        await prisma.recipeLine.createMany({
+          data: recipe.map(([ingredient, quantity, unit], sortOrder) => ({
+            restaurantId,
+            menuItemId: item.id,
+            variantId: v?.id ?? null,
+            ingredientId: ingredients.get(ingredient)!,
+            quantity: toBase(quantity, unit),
+            unit,
+            sortOrder,
+          })),
+        });
+      }
       dishCount++;
     }
   }
@@ -269,6 +437,32 @@ async function main() {
     d.setMinutes(Math.round(d.getMinutes() / 15) * 15, 0, 0); // on the quarter hour
     return d;
   };
+  // ── Guests: the bookings below belong to them ──
+  const guestIds = new Map<string, string>();
+  for (const g of [
+    {
+      phone: '03001234567',
+      name: 'Ayesha Khan',
+      allergies: 'Peanuts',
+      seatingPreference: 'Window table',
+      isVip: true,
+      address: '24-B, Gulberg III, Lahore',
+    },
+    { phone: '03217654321', name: 'Bilal Ahmed', birthday: new Date('1988-12-20T00:00:00Z') },
+    { phone: '03335550000', name: 'Sara Malik', notes: 'Books for the whole family' },
+  ]) {
+    const { address, ...data } = { address: undefined, ...g };
+    const row = await prisma.guest.create({
+      data: {
+        restaurantId,
+        source: 'PHONE',
+        ...data,
+        ...(address && { addresses: { create: { restaurantId, label: 'Home', address } } }),
+      },
+    });
+    guestIds.set(g.phone, row.id);
+  }
+
   const bookings = [
     {
       guestName: 'Ayesha Khan',
@@ -304,6 +498,7 @@ async function main() {
         code: i + 1,
         guestName: b.guestName,
         guestPhone: b.guestPhone,
+        guestId: guestIds.get(b.guestPhone),
         partySize: b.partySize,
         startsAt: at(b.in),
         tableId: await tableId(b.table),
@@ -316,6 +511,103 @@ async function main() {
   }
   await prisma.counter.create({
     data: { restaurantId, name: 'reservation', value: bookings.length },
+  });
+
+  // ── Stock: a first count, then a delivery with dates, and an order on its way ──
+  const date = (days: number) =>
+    new Date(new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10));
+  const [metro, dairy] = await Promise.all([
+    prisma.supplier.create({
+      data: {
+        restaurantId,
+        name: 'Metro Cash & Carry',
+        phone: '03001112223',
+        address: 'Thokar Niaz Baig, Lahore',
+        notes: 'Delivers Mondays and Thursdays',
+      },
+    }),
+    prisma.supplier.create({
+      data: { restaurantId, name: 'Al-Noor Dairy', phone: '03004445555', notes: 'Every morning' },
+    }),
+  ]);
+  const priced = (name: string, quantity: number) => {
+    const [unit, cost] = INGREDIENTS[name];
+    return {
+      restaurantId,
+      ingredientId: ingredients.get(name)!,
+      quantity: toBase(quantity, unit),
+      unit,
+      costPaisa: rs(cost),
+    };
+  };
+  await prisma.$transaction(async (tx) => {
+    for (const [name, [, low]] of Object.entries(STOCK))
+      await tx.ingredient.update({
+        where: { id: ingredients.get(name)! },
+        data: { lowStock: low * UNIT_INFO[INGREDIENTS[name][0]].factor },
+      });
+    const count = await tx.stockCount.create({
+      data: { restaurantId, note: 'Opening stock', byId: owner.id },
+    });
+    await moveStock(
+      tx,
+      restaurantId,
+      owner.id,
+      Object.entries(STOCK).map(([name, [stock]]) => ({
+        ingredientId: ingredients.get(name)!,
+        kind: 'COUNT' as const,
+        counted: toBase(stock, INGREDIENTS[name][0]),
+        countId: count.id,
+        note: 'Opening stock',
+      })),
+    );
+    const lines = [
+      { ...priced('Milk', 12), expiresOn: date(1) },
+      { ...priced('Butter', 1), expiresOn: date(40) },
+    ];
+    const receipt = await tx.goodsReceipt.create({
+      data: {
+        restaurantId,
+        grnNo: 1,
+        supplierId: dairy.id,
+        billNo: 'AN-2217',
+        totalPaisa: rs(12 * 220 + 1700),
+        byId: owner.id,
+        lines: { createMany: { data: lines.map((l, sortOrder) => ({ ...l, sortOrder })) } },
+      },
+    });
+    await moveStock(
+      tx,
+      restaurantId,
+      owner.id,
+      lines.map((l) => ({
+        ingredientId: l.ingredientId,
+        kind: 'RECEIVE' as const,
+        change: l.quantity,
+        costPaisa: l.costPaisa,
+        receiptId: receipt.id,
+      })),
+    );
+    await tx.purchaseOrder.create({
+      data: {
+        restaurantId,
+        poNo: 1,
+        supplierId: metro.id,
+        expectedOn: date(2),
+        byId: owner.id,
+        lines: {
+          createMany: {
+            data: [priced('Cheese slice', 60), priced('Chicken fillet', 40), priced('Mayo', 5)],
+          },
+        },
+      },
+    });
+    await tx.counter.createMany({
+      data: [
+        { restaurantId, name: 'receipt', value: 1 },
+        { restaurantId, name: 'purchase', value: 1 },
+      ],
+    });
   });
 
   const users = await prisma.user.count({ where: { restaurantId } });

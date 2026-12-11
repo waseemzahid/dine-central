@@ -19,6 +19,7 @@ export interface Reservation {
   status: ReservationStatus;
   source: ReservationSource;
   notes: string | null;
+  guest: { id: string; allergies: string | null; isVip: boolean } | null;
   order: { id: string; orderNo: number; status: string } | null;
   deposit: {
     paid: number;

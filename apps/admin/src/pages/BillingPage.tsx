@@ -27,6 +27,7 @@ interface BillTotals {
   discount: number;
   serviceCharge: number;
   tax: number;
+  deliveryCharge: number;
   total: number;
   unpaidBills: number;
   unpaidTotal: number;
@@ -58,6 +59,8 @@ interface Shift {
     reason: string;
     by: string;
   }[];
+  /** Cash riders had not handed in when the shift closed (or now). */
+  riders: { riderId: string; name: string; held: number; orders: number }[];
   closeNote: string | null;
 }
 interface DayReport {
@@ -246,6 +249,7 @@ function DayClosing({ date }: { date: string }) {
             <Line label="Discounts" value={`− ${money(d.bills.discount)}`} />
             <Line label="Service charge" value={money(d.bills.serviceCharge)} />
             <Line label="Tax collected" value={money(d.bills.tax)} />
+            <Line label="Delivery charges" value={money(d.bills.deliveryCharge)} />
             <div className="flex justify-between border-t border-dashed border-line pt-2 text-base font-extrabold">
               <dt>Net sales</dt>
               <dd>{money(d.bills.total)}</dd>
@@ -283,6 +287,14 @@ function DayClosing({ date }: { date: string }) {
                         {s.closedBy && s.closedBy !== s.openedBy ? ` → ${s.closedBy}` : ''}
                         {s.closeNote ? ` · “${s.closeNote}”` : ''}
                       </span>
+                      {s.riders.map((r) => (
+                        <span
+                          key={r.riderId}
+                          className="block text-xs font-semibold text-amber-800"
+                        >
+                          {r.name} {s.status === 'OPEN' ? 'holds' : 'still held'} {money(r.held)}
+                        </span>
+                      ))}
                     </td>
                     <td className="py-3 text-right">{money(s.cash.float)}</td>
                     <td className="py-3 text-right">{money(s.cash.sales - s.cash.refunds)}</td>
@@ -429,6 +441,7 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
         discountLabel: string | null;
         serviceCharge: number;
         tax: number;
+        deliveryCharge: number;
         taxLabel: string;
         lines: {
           id: string;
@@ -481,6 +494,7 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
             )}
             {b.serviceCharge > 0 && <Line label="Service charge" value={money(b.serviceCharge)} />}
             <Line label={b.taxLabel} value={money(b.tax)} />
+            {b.deliveryCharge > 0 && <Line label="Delivery" value={money(b.deliveryCharge)} />}
             <div className="flex justify-between text-base font-extrabold">
               <dt>Total</dt>
               <dd>{money(b.total)}</dd>

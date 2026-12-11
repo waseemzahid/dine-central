@@ -10,6 +10,10 @@ import { landingFor } from './lib/landing';
 import { useSession } from './lib/session';
 import { BillingPage } from './pages/BillingPage';
 import { CalendarPage } from './pages/CalendarPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { DeliveryPage } from './pages/DeliveryPage';
+import { GuestsPage } from './pages/GuestsPage';
+import { InventoryPage } from './pages/InventoryPage';
 import { MenuPage } from './pages/MenuPage';
 import { ReservationsPage } from './pages/ReservationsPage';
 
@@ -49,12 +53,16 @@ createRoot(document.getElementById('root')!).render(
               </RequireManager>
             }
           >
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/menu" element={<MenuPage />} />
             <Route path="/billing" element={<BillingPage />} />
             <Route path="/reservations" element={<ReservationsPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/guests" element={<GuestsPage />} />
+            <Route path="/delivery" element={<DeliveryPage />} />
+            <Route path="/inventory" element={<InventoryPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/menu" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/dm-sans';
 import './index.css';
+import { landingFor } from './lib/landing';
 import { useRealtime } from './lib/realtime';
 import { useSession } from './lib/session';
 
@@ -13,6 +14,7 @@ import { PosPage } from './pages/PosPage';
 import { PrintBillPage } from './pages/PrintBillPage';
 import { PrintKotPage } from './pages/PrintKotPage';
 import { PrintShiftPage } from './pages/PrintShiftPage';
+import { RiderPage } from './pages/RiderPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -33,10 +35,11 @@ function Live({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** Chefs only take tickets; they land on the kitchen display. */
+/** Chefs only take tickets and riders only deliver: each has a screen of their own. */
 function Till() {
   const role = useSession((s) => s.session?.user.role);
-  return role === 'CHEF' ? <Navigate to="/kitchen" replace /> : <PosPage />;
+  if (role === 'CHEF' || role === 'RIDER') return <Navigate to={landingFor(role)} replace />;
+  return <PosPage />;
 }
 
 createRoot(document.getElementById('root')!).render(
@@ -58,6 +61,14 @@ createRoot(document.getElementById('root')!).render(
             element={
               <RequireSession>
                 <KitchenPage />
+              </RequireSession>
+            }
+          />
+          <Route
+            path="/rider"
+            element={
+              <RequireSession>
+                <RiderPage />
               </RequireSession>
             }
           />

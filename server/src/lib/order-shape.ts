@@ -12,6 +12,8 @@ const lineInclude = {
 export const orderInclude = {
   table: { select: { id: true, label: true } },
   createdBy: { select: { name: true } },
+  guest: { select: { id: true, allergies: true, isVip: true } },
+  rider: { select: { id: true, name: true } },
   items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: lineInclude },
   // The current bill, if one is printed (cancelled ones stay in the series but not here).
   invoices: {
@@ -56,6 +58,7 @@ export function serializeOrder(o: OrderRow, settings: Settings) {
     taxRateBp: settings.taxRateBp,
     serviceChargeBp: o.type === 'DINE_IN' ? settings.serviceChargeBp : 0,
     pricesIncludeTax: settings.pricesIncludeTax,
+    deliveryCharge: o.deliveryChargePaisa,
   });
   return {
     id: o.id,
@@ -67,6 +70,13 @@ export function serializeOrder(o: OrderRow, settings: Settings) {
     customerName: o.customerName,
     customerPhone: o.customerPhone,
     customerAddress: o.customerAddress,
+    /** The profile behind the phone number, with what the kitchen must know (Day 20). */
+    guest: o.guest,
+    dueAt: o.dueAt,
+    deliveryChargePaisa: o.deliveryChargePaisa,
+    rider: o.rider,
+    dispatchedAt: o.dispatchedAt,
+    deliveredAt: o.deliveredAt,
     discount,
     createdBy: o.createdBy.name,
     createdAt: o.createdAt,
@@ -120,6 +130,8 @@ export const kotInclude = {
       type: true,
       guests: true,
       customerName: true,
+      dueAt: true,
+      guest: { select: { allergies: true } },
       table: { select: { label: true } },
     },
   },
@@ -143,6 +155,9 @@ export function serializeKot(k: KotRow) {
     table: k.order.table?.label ?? null,
     guests: k.order.guests,
     customerName: k.order.customerName,
+    /** Read from the guest's profile each time, so a late note still reaches the cook. */
+    allergies: k.order.guest?.allergies ?? null,
+    dueAt: k.order.dueAt,
     sentBy: k.createdBy.name,
     createdAt: k.createdAt,
     startedAt: k.startedAt,

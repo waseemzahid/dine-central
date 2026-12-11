@@ -1,6 +1,7 @@
 import type { KitchenStep } from '@dine/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { nextNumber } from './counters.js';
+import { sellStock } from './stock.js';
 
 const STEP_RANK: Record<KitchenStep, number> = { NEW: 0, PREPARING: 1, READY: 2, SERVED: 3 };
 const STEPS: KitchenStep[] = ['NEW', 'PREPARING', 'READY', 'SERVED'];
@@ -17,6 +18,7 @@ export async function lockOrder(tx: Prisma.TransactionClient, restaurantId: stri
 /**
  * Puts every line of the order that the kitchen has not seen yet on a new KOT.
  * Returns null when there is nothing new, so a second tap never re-sends old food.
+ * This is the moment of sale for the stock: every dish passes here once, before its bill.
  * Call it with the order row already locked.
  */
 export async function sendPendingToKitchen(
@@ -38,7 +40,30 @@ export async function sendPendingToKitchen(
     where: { id: { in: pending.map((p) => p.id) }, status: 'PENDING' },
     data: { status: 'NEW', kotId: kot.id },
   });
+  await sellStock(
+    tx,
+    restaurantId,
+    userId,
+    pending.map((p) => p.id),
+  );
   return kot.id;
+}
+
+/**
+ * The food left with a rider or a guest: everything still on a ticket counts as served, so the
+ * kitchen screen clears. Returns the tickets that changed.
+ */
+export async function foodLeft(tx: Prisma.TransactionClient, orderId: string): Promise<string[]> {
+  await tx.orderItem.updateMany({
+    where: { orderId, status: { in: ['NEW', 'PREPARING', 'READY'] } },
+    data: { status: 'SERVED' },
+  });
+  const kots = await tx.kot.findMany({
+    where: { orderId, status: { in: ['NEW', 'PREPARING', 'READY'] } },
+    select: { id: true },
+  });
+  for (const k of kots) await refreshKotStatus(tx, k.id);
+  return kots.map((k) => k.id);
 }
 
 /**

@@ -69,6 +69,10 @@ const customer = {
     .nullable()
     .optional(),
   customerAddress: z.string().trim().max(300).nullable().optional(),
+  /** Pickup time of a takeaway, or the time a delivery was promised for. Null: as soon as possible. */
+  dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  /** Left out on a new delivery: the restaurant's usual charge. */
+  deliveryChargePaisa: paisaSchema.optional(),
 };
 
 /**

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
+import { clock } from '../lib/board';
 import type { Kot } from '../lib/orders';
 import { useSession } from '../lib/session';
 
@@ -76,7 +77,18 @@ export function PrintKotPage() {
             {k.type === 'DINE_IN' && k.guests ? ` · ${k.guests} PAX` : ''}
           </p>
           {k.customerName && k.type !== 'DINE_IN' && <p className="font-bold">{k.customerName}</p>}
+          {k.dueAt && k.type !== 'DINE_IN' && (
+            <p className="font-bold">
+              {k.type === 'TAKEAWAY' ? 'PICKUP' : 'DELIVER BY'} {clock(k.dueAt)}
+            </p>
+          )}
         </div>
+        {/* Black on white would be missed on paper too: the allergy prints inverted. */}
+        {k.allergies && (
+          <p className="my-2 bg-black px-2 py-1.5 text-center text-[16px] font-black text-white uppercase [print-color-adjust:exact]">
+            !! Allergy: {k.allergies} !!
+          </p>
+        )}
         <div className="flex justify-between text-[11px]">
           <span>Order #{k.orderNo}</span>
           <span>{sent.toLocaleDateString('en-PK')}</span>

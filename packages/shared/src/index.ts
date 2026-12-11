@@ -7,3 +7,7 @@ export * from './cart.js';
 export * from './schemas/orders.js';
 export * from './schemas/billing.js';
 export * from './schemas/reservations.js';
+export * from './schemas/guests.js';
+export * from './schemas/delivery.js';
+export * from './schemas/inventory.js';
+export * from './schemas/stock.js';

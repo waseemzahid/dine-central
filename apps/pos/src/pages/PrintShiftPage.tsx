@@ -58,6 +58,9 @@ export function PrintShiftPage() {
       <Pair left="Discounts" right={`- ${money(s.bills.discount)}`} />
       <Pair left="Service charge" right={money(s.bills.serviceCharge)} />
       <Pair left="Tax" right={money(s.bills.tax)} />
+      {s.bills.deliveryCharge > 0 && (
+        <Pair left="Delivery charges" right={money(s.bills.deliveryCharge)} />
+      )}
       <Pair strong left="Net sales" right={money(s.bills.total)} />
       {s.bills.unpaidBills > 0 && (
         <Pair left={`Unpaid bills (${s.bills.unpaidBills})`} right={money(s.bills.unpaidTotal)} />
@@ -85,6 +88,15 @@ export function PrintShiftPage() {
                 ? 'SHORT: less cash than expected.'
                 : 'OVER: more cash than expected.'}
           </p>
+        </>
+      )}
+      {s.riders.length > 0 && (
+        <>
+          <Rule dashed />
+          <p className="font-bold">STILL WITH RIDERS</p>
+          {s.riders.map((r) => (
+            <Pair key={r.riderId} left={`${r.name} (${r.orders})`} right={money(r.held)} />
+          ))}
         </>
       )}
       {s.movements.length > 0 && (

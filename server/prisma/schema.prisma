@@ -72,6 +72,17 @@ model Restaurant {
   shifts          Shift[]
   cashMovements   CashMovement[]
   reservations    Reservation[]
+  guests          Guest[]
+  guestAddresses  GuestAddress[]
+  ingredients     Ingredient[]
+  recipeLines     RecipeLine[]
+  stockMovements  StockMovement[]
+  stockCounts     StockCount[]
+  suppliers       Supplier[]
+  purchaseOrders  PurchaseOrder[]
+  purchaseLines   PurchaseLine[]
+  goodsReceipts   GoodsReceipt[]
+  goodsLines      GoodsLine[]
 
   @@map("restaurants")
 }
@@ -102,22 +113,23 @@ model Subscription {
 }
 
 model RestaurantSettings {
-  id               String   @id @default(uuid())
-  restaurantId     String   @unique @map("restaurant_id")
-  currency         String   @default("PKR")
-  currencySymbol   String   @default("Rs") @map("currency_symbol")
-  taxLabel         String   @default("GST") @map("tax_label")
-  taxRateBp        Int      @default(1600) @map("tax_rate_bp") // 16% GST
-  cardTaxRateBp    Int?     @map("card_tax_rate_bp") // some provinces charge less on card
-  serviceChargeBp  Int      @default(0) @map("service_charge_bp")
-  pricesIncludeTax Boolean  @default(false) @map("prices_include_tax")
-  timezone         String   @default("Asia/Karachi")
-  receiptHeader    String?  @map("receipt_header")
-  receiptFooter    String?  @map("receipt_footer")
-  invoicePrefix    String   @default("INV-") @map("invoice_prefix")
-  taxNumber        String?  @map("tax_number") // NTN / STRN printed on receipts
-  turnTimeMin      Int      @default(90) @map("turn_time_min") // how long a party keeps a table
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  id                  String   @id @default(uuid())
+  restaurantId        String   @unique @map("restaurant_id")
+  currency            String   @default("PKR")
+  currencySymbol      String   @default("Rs") @map("currency_symbol")
+  taxLabel            String   @default("GST") @map("tax_label")
+  taxRateBp           Int      @default(1600) @map("tax_rate_bp") // 16% GST
+  cardTaxRateBp       Int?     @map("card_tax_rate_bp") // some provinces charge less on card
+  serviceChargeBp     Int      @default(0) @map("service_charge_bp")
+  pricesIncludeTax    Boolean  @default(false) @map("prices_include_tax")
+  timezone            String   @default("Asia/Karachi")
+  receiptHeader       String?  @map("receipt_header")
+  receiptFooter       String?  @map("receipt_footer")
+  invoicePrefix       String   @default("INV-") @map("invoice_prefix")
+  taxNumber           String?  @map("tax_number") // NTN / STRN printed on receipts
+  turnTimeMin         Int      @default(90) @map("turn_time_min") // how long a party keeps a table
+  deliveryChargePaisa Int      @default(0) @map("delivery_charge_paisa") // usual charge, changeable per order
+  updatedAt           DateTime @updatedAt @map("updated_at")
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
@@ -156,22 +168,29 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  restaurant        Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant        Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   refreshTokens     RefreshToken[]
-  ordersCreated     Order[]        @relation("OrderCreatedBy")
-  ordersVoided      Order[]        @relation("OrderVoidedBy")
-  itemsAdded        OrderItem[]    @relation("OrderItemAddedBy")
-  itemsVoided       OrderItem[]    @relation("OrderItemVoidedBy")
-  kotsSent          Kot[]          @relation("KotCreatedBy")
-  discountsOk       Order[]        @relation("OrderDiscountApprovedBy")
-  invoicesBilled    Invoice[]      @relation("InvoiceBilledBy")
-  invoicesCancelled Invoice[]      @relation("InvoiceCancelledBy")
-  paymentsTaken     Payment[]      @relation("PaymentTakenBy")
-  paymentsApproved  Payment[]      @relation("PaymentApprovedBy")
-  shiftsOpened      Shift[]        @relation("ShiftOpenedBy")
-  shiftsClosed      Shift[]        @relation("ShiftClosedBy")
+  ordersCreated     Order[]         @relation("OrderCreatedBy")
+  ordersVoided      Order[]         @relation("OrderVoidedBy")
+  itemsAdded        OrderItem[]     @relation("OrderItemAddedBy")
+  itemsVoided       OrderItem[]     @relation("OrderItemVoidedBy")
+  kotsSent          Kot[]           @relation("KotCreatedBy")
+  discountsOk       Order[]         @relation("OrderDiscountApprovedBy")
+  invoicesBilled    Invoice[]       @relation("InvoiceBilledBy")
+  invoicesCancelled Invoice[]       @relation("InvoiceCancelledBy")
+  paymentsTaken     Payment[]       @relation("PaymentTakenBy")
+  paymentsApproved  Payment[]       @relation("PaymentApprovedBy")
+  shiftsOpened      Shift[]         @relation("ShiftOpenedBy")
+  shiftsClosed      Shift[]         @relation("ShiftClosedBy")
   cashMovements     CashMovement[]
   reservationsMade  Reservation[]
+  deliveries        Order[]         @relation("OrderRider")
+  riderCash         Payment[]       @relation("PaymentRider")
+  riderCashSettled  Payment[]       @relation("PaymentSettledBy")
+  stockMovements    StockMovement[]
+  stockCounts       StockCount[]
+  purchaseOrders    PurchaseOrder[]
+  goodsReceipts     GoodsReceipt[]
 
   @@unique([restaurantId, pinHash])
   @@index([restaurantId])
@@ -248,6 +267,7 @@ model MenuItem {
   modifierGroups MenuItemModifierGroup[]
   comboItems     ComboItem[]
   orderItems     OrderItem[]
+  recipe         RecipeLine[]
 
   @@index([restaurantId, categoryId])
   @@map("menu_items")
@@ -263,9 +283,10 @@ model ItemVariant {
   isDefault    Boolean @default(false) @map("is_default")
   sortOrder    Int     @default(0) @map("sort_order")
 
-  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  menuItem   MenuItem    @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem     @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
   comboItems ComboItem[]
+  recipe     RecipeLine[]
 
   @@index([menuItemId])
   @@map("item_variants")
@@ -462,6 +483,12 @@ model Order {
   customerName         String?       @map("customer_name")
   customerPhone        String?       @map("customer_phone")
   customerAddress      String?       @map("customer_address")
+  guestId              String?       @map("guest_id") // found or created from customerPhone
+  dueAt                DateTime?     @map("due_at") // pickup time, or when delivery was promised
+  deliveryChargePaisa  Int           @default(0) @map("delivery_charge_paisa")
+  riderId              String?       @map("rider_id")
+  dispatchedAt         DateTime?     @map("dispatched_at") // left with the rider
+  deliveredAt          DateTime?     @map("delivered_at") // delivered, or a takeaway handed over
   discountKind         DiscountKind? @map("discount_kind")
   discountValue        Int?          @map("discount_value") // paisa for FLAT, basis points for PERCENT
   discountApprovedById String?       @map("discount_approved_by_id")
@@ -480,10 +507,14 @@ model Order {
   discountApprovedBy User?        @relation("OrderDiscountApprovedBy", fields: [discountApprovedById], references: [id])
   invoices           Invoice[]
   reservation        Reservation?
+  guest              Guest?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  rider              User?        @relation("OrderRider", fields: [riderId], references: [id])
   items              OrderItem[]
   kots               Kot[]
 
   @@unique([restaurantId, orderNo])
+  @@index([guestId])
+  @@index([restaurantId, type, createdAt])
   @@index([restaurantId, status])
   @@index([tableId, status])
   @@map("orders")
@@ -539,6 +570,7 @@ model OrderItem {
   addedBy    User                @relation("OrderItemAddedBy", fields: [addedById], references: [id])
   voidedBy   User?               @relation("OrderItemVoidedBy", fields: [voidedById], references: [id])
   modifiers  OrderItemModifier[]
+  stock      StockMovement[]
 
   @@index([orderId])
   @@index([kotId])
@@ -673,6 +705,7 @@ model Invoice {
   serviceCharge        Int           @map("service_charge")
   serviceChargeBp      Int           @map("service_charge_bp")
   tax                  Int
+  deliveryCharge       Int           @default(0) @map("delivery_charge") // added after tax
   taxRateBp            Int           @map("tax_rate_bp")
   taxLabel             String        @map("tax_label")
   pricesIncludeTax     Boolean       @map("prices_include_tax")
@@ -738,6 +771,10 @@ model Payment {
   reason        String? // refunds
   takenById     String        @map("taken_by_id")
   approvedById  String?       @map("approved_by_id")
+  // Cash collected at the door stays with the rider (shiftId null) until it is handed in.
+  riderId       String?       @map("rider_id")
+  settledAt     DateTime?     @map("settled_at")
+  settledById   String?       @map("settled_by_id")
   createdAt     DateTime      @default(now()) @map("created_at")
 
   restaurant  Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -747,11 +784,14 @@ model Payment {
   shift       Shift?       @relation(fields: [shiftId], references: [id])
   takenBy     User         @relation("PaymentTakenBy", fields: [takenById], references: [id])
   approvedBy  User?        @relation("PaymentApprovedBy", fields: [approvedById], references: [id])
+  rider       User?        @relation("PaymentRider", fields: [riderId], references: [id])
+  settledBy   User?        @relation("PaymentSettledBy", fields: [settledById], references: [id])
 
   @@index([restaurantId, createdAt])
   @@index([invoiceId])
   @@index([shiftId])
   @@index([reservationId])
+  @@index([riderId, settledAt])
   @@map("payments")
 }
 
@@ -824,6 +864,7 @@ model Reservation {
   code         Int // per-restaurant number read out on the phone, e.g. R-0042
   guestName    String            @map("guest_name")
   guestPhone   String?           @map("guest_phone")
+  guestId      String?           @map("guest_id")
   partySize    Int               @map("party_size")
   startsAt     DateTime          @map("starts_at")
   durationMin  Int               @default(90) @map("duration_min")
@@ -842,11 +883,303 @@ model Reservation {
   restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   table      DiningTable? @relation(fields: [tableId], references: [id])
   order      Order?       @relation(fields: [orderId], references: [id])
+  guest      Guest?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
   createdBy  User         @relation(fields: [createdById], references: [id])
   payments   Payment[]
 
   @@unique([restaurantId, code])
   @@index([restaurantId, startsAt])
   @@index([tableId, startsAt])
+  @@index([guestId])
   @@map("reservations")
+}
+
+// ───────────────────────── Guests (Day 20) ─────────────────────────
+
+enum GuestSource {
+  PHONE
+  WALK_IN
+  ONLINE
+  REFERRAL
+  SOCIAL
+}
+
+/// One person, known by phone number. Created the first time the number is used on an order or
+/// a booking. Visits and the Regular / New / At-risk tags are worked out from paid orders.
+model Guest {
+  id                String      @id @default(uuid())
+  restaurantId      String      @map("restaurant_id")
+  phone             String // as normalizePhone() writes it: 03001234567
+  name              String?
+  birthday          DateTime?   @db.Date
+  anniversary       DateTime?   @db.Date
+  source            GuestSource @default(WALK_IN)
+  allergies         String? // shown on the till, the kitchen screen and the printed KOT
+  seatingPreference String?     @map("seating_preference")
+  notes             String?
+  isVip             Boolean     @default(false) @map("is_vip")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @default(now()) @updatedAt @map("updated_at")
+
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  addresses    GuestAddress[]
+  orders       Order[]
+  reservations Reservation[]
+
+  @@unique([restaurantId, phone])
+  @@map("guests")
+}
+
+/// A guest's address book; a delivery adds its address here.
+model GuestAddress {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  guestId      String   @map("guest_id")
+  label        String? // Home, Office
+  address      String
+  lastUsedAt   DateTime @default(now()) @map("last_used_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  guest      Guest      @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@index([guestId])
+  @@map("guest_addresses")
+}
+
+// ───────────────────────── Ingredients and recipes (Day 23) ─────────────────────────
+
+enum Unit {
+  KG
+  G
+  L
+  ML
+  PCS
+}
+
+model Ingredient {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  name         String
+  unit         Unit // how it is bought; costPaisa is for one of these
+  costPaisa    Int      @map("cost_paisa") // goods received move it to the weighted average
+  // What is in the house, in g, ml or pieces. Only lib/stock.ts writes it, together with a
+  // stock_movements row, so it always equals the sum of the movements.
+  stock        Decimal  @default(0) @db.Decimal(14, 3)
+  lowStock     Decimal? @map("low_stock") @db.Decimal(14, 3) // warn at or below this
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  recipes    RecipeLine[]
+  movements  StockMovement[]
+  ordered    PurchaseLine[]
+  received   GoodsLine[]
+
+  @@index([restaurantId])
+  @@map("ingredients")
+}
+
+/// What goes into one portion of a dish, or of one of its sizes.
+model RecipeLine {
+  id           String  @id @default(uuid())
+  restaurantId String  @map("restaurant_id")
+  menuItemId   String  @map("menu_item_id")
+  variantId    String? @map("variant_id") // set when the dish has sizes: one recipe per size
+  ingredientId String  @map("ingredient_id")
+  quantity     Decimal @db.Decimal(12, 3) // always in g, ml or pieces
+  unit         Unit // the unit it was typed in, for showing it back
+  sortOrder    Int     @default(0) @map("sort_order")
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem     @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  variant    ItemVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  ingredient Ingredient   @relation(fields: [ingredientId], references: [id])
+
+  @@index([menuItemId])
+  @@index([ingredientId])
+  @@map("recipe_lines")
+}
+
+// ───────────────────────────── Stock (Days 24-25) ─────────────────────────────
+
+enum StockKind {
+  OPENING // the first count of an ingredient
+  SALE // sent to the kitchen
+  VOID // the sale was taken back
+  RECEIVE // goods from a supplier
+  WASTE
+  COUNT // the difference found when counting
+}
+
+enum WasteReason {
+  SPOILED
+  EXPIRED
+  BURNT
+  DROPPED
+  STAFF_MEAL
+  OTHER
+  VOIDED // cooked, then taken off the order
+}
+
+/// Every change of stock, never edited or deleted. The sum per ingredient is its stock.
+model StockMovement {
+  id           String       @id @default(uuid())
+  restaurantId String       @map("restaurant_id")
+  ingredientId String       @map("ingredient_id")
+  kind         StockKind
+  quantity     Decimal      @db.Decimal(14, 3) // g, ml or pieces; minus when it left
+  balance      Decimal      @db.Decimal(14, 3) // stock right after this row
+  valuePaisa   Int          @map("value_paisa") // quantity at the cost of that moment
+  reason       WasteReason?
+  note         String?
+  orderItemId  String?      @map("order_item_id")
+  receiptId    String?      @map("receipt_id")
+  countId      String?      @map("count_id")
+  byId         String       @map("by_id")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  ingredient Ingredient    @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  orderItem  OrderItem?    @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  receipt    GoodsReceipt? @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  count      StockCount?   @relation(fields: [countId], references: [id], onDelete: SetNull)
+  by         User          @relation(fields: [byId], references: [id])
+
+  @@index([restaurantId, createdAt])
+  @@index([ingredientId, createdAt])
+  @@index([orderItemId])
+  @@map("stock_movements")
+}
+
+/// One stock count. Its movements hold what was counted (balance) and the difference (quantity).
+model StockCount {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  note         String?
+  byId         String   @map("by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  by         User            @relation(fields: [byId], references: [id])
+  movements  StockMovement[]
+
+  @@index([restaurantId, createdAt])
+  @@map("stock_counts")
+}
+
+model Supplier {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  name         String
+  phone        String?
+  address      String?
+  notes        String?
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders     PurchaseOrder[]
+  receipts   GoodsReceipt[]
+
+  @@index([restaurantId])
+  @@map("suppliers")
+}
+
+enum PurchaseStatus {
+  ORDERED
+  PARTIAL // some of it came
+  RECEIVED // all of it came, or the rest is no longer expected
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id           String         @id @default(uuid())
+  restaurantId String         @map("restaurant_id")
+  poNo         Int            @map("po_no")
+  supplierId   String         @map("supplier_id")
+  status       PurchaseStatus @default(ORDERED)
+  expectedOn   DateTime?      @map("expected_on") @db.Date
+  note         String?
+  byId         String         @map("by_id")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  supplier   Supplier       @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  by         User           @relation(fields: [byId], references: [id])
+  lines      PurchaseLine[]
+  receipts   GoodsReceipt[]
+
+  @@unique([restaurantId, poNo])
+  @@index([restaurantId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseLine {
+  id           String  @id @default(uuid())
+  restaurantId String  @map("restaurant_id")
+  orderId      String  @map("order_id")
+  ingredientId String  @map("ingredient_id")
+  quantity     Decimal @db.Decimal(14, 3) // g, ml or pieces
+  unit         Unit // as ordered; costPaisa is for one of these
+  costPaisa    Int     @map("cost_paisa")
+  sortOrder    Int     @default(0) @map("sort_order")
+
+  restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ingredient Ingredient    @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([ingredientId])
+  @@map("purchase_lines")
+}
+
+/// Goods that came in (GRN), against a purchase order or bought directly.
+model GoodsReceipt {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  grnNo        Int      @map("grn_no")
+  orderId      String?  @map("order_id")
+  supplierId   String?  @map("supplier_id") // empty for a cash buy at the market
+  billNo       String?  @map("bill_no") // the supplier's own bill number
+  note         String?
+  totalPaisa   Int      @map("total_paisa")
+  byId         String   @map("by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      PurchaseOrder?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  supplier   Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  by         User            @relation(fields: [byId], references: [id])
+  lines      GoodsLine[]
+  movements  StockMovement[]
+
+  @@unique([restaurantId, grnNo])
+  @@index([restaurantId, createdAt])
+  @@index([orderId])
+  @@map("goods_receipts")
+}
+
+model GoodsLine {
+  id           String    @id @default(uuid())
+  restaurantId String    @map("restaurant_id")
+  receiptId    String    @map("receipt_id")
+  ingredientId String    @map("ingredient_id")
+  quantity     Decimal   @db.Decimal(14, 3) // g, ml or pieces
+  unit         Unit // as bought; costPaisa is for one of these
+  costPaisa    Int       @map("cost_paisa")
+  expiresOn    DateTime? @map("expires_on") @db.Date
+  clearedAt    DateTime? @map("cleared_at") // thrown away or used up: no more reminders
+  sortOrder    Int       @default(0) @map("sort_order")
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  receipt    GoodsReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  ingredient Ingredient   @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([receiptId])
+  @@index([ingredientId])
+  @@index([restaurantId, expiresOn])
+  @@map("goods_lines")
 }

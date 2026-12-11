@@ -47,6 +47,8 @@ export interface PosSettings {
   taxRateBp: number;
   serviceChargeBp: number;
   pricesIncludeTax: boolean;
+  /** The usual delivery charge. */
+  deliveryChargePaisa: number;
 }
 export interface PosMenu {
   settings: PosSettings;

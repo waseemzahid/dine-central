@@ -7,5 +7,6 @@ import type { Role } from '@dine/shared';
 export function landingFor(role: Role): string {
   if (role === 'OWNER' || role === 'MANAGER') return '/admin/';
   if (role === 'CHEF') return '/kitchen';
+  if (role === 'RIDER') return '/rider';
   return '/';
 }

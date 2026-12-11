@@ -24,6 +24,7 @@ import { useSession } from '../../lib/session';
 import { Icon } from '../icons';
 import { Modal, inputCls } from '../ui';
 import { BillSheet } from './BillSheet';
+import { GuestAllergy, GuestButton, GuestFields } from './GuestPanel';
 import { toast } from './Toasts';
 
 /** Orders this till settled itself, so it does not announce them as done elsewhere. */
@@ -55,7 +56,14 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   const orderQ = useOrder(cart.orderId);
   const order = orderQ.data?.id === cart.orderId ? orderQ.data : undefined;
   const saved = order?.items ?? [];
-  const totals = cartTotals(cart.lines, cart.discount, cart.orderType, settings, saved);
+  const totals = cartTotals(
+    cart.lines,
+    cart.discount,
+    cart.orderType,
+    settings,
+    saved,
+    cart.deliveryCharge,
+  );
   const drafts = cart.lines.length;
   const toSend = drafts + (order?.pendingCount ?? 0);
   const empty = drafts === 0 && saved.length === 0;
@@ -91,6 +99,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
     qc.setQueryData(['order', o.id], o);
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['floor'] });
+    void qc.invalidateQueries({ queryKey: ['board'] });
   }
 
   async function save(action: 'kot' | 'hold', quiet = false): Promise<Order | undefined> {
@@ -112,9 +121,12 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
             type: c.orderType,
             tableId: dineIn ? c.table?.id : undefined,
             guests: dineIn ? c.guests : undefined,
-            customerName: dineIn ? undefined : c.customer.name,
-            customerPhone: dineIn ? undefined : c.customer.phone,
+            customerName: c.customer.name,
+            customerPhone: c.customer.phone,
             customerAddress: c.orderType === 'DELIVERY' ? c.customer.address : undefined,
+            dueAt: dineIn ? undefined : c.dueAt,
+            deliveryChargePaisa:
+              c.orderType === 'DELIVERY' ? (c.deliveryCharge ?? undefined) : undefined,
             discount: c.discount,
             approvalPin,
             items,
@@ -278,14 +290,11 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               <Icon name="chevronDown" size={16} className="text-muted" />
             </button>
           ) : (
-            <CustomerFields delivery={cart.orderType === 'DELIVERY'} onSaved={took} />
+            <GuestFields order={order} onSaved={took} />
           )}
-          {cart.orderType === 'DINE_IN' && (
-            <span className="text-xs text-muted">
-              Server: {(order?.createdBy ?? user?.name ?? '').split(' ')[0]}
-            </span>
-          )}
+          {cart.orderType === 'DINE_IN' && <GuestButton order={order} onSaved={took} />}
         </div>
+        {cart.orderType === 'DINE_IN' && <GuestAllergy />}
       </header>
 
       <div className="mt-3 flex-1 space-y-3 overflow-y-auto px-5 pb-2">
@@ -387,6 +396,9 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
             }`}
             value={money(totals.tax)}
           />
+          {cart.orderType === 'DELIVERY' && (
+            <Row label="Delivery" value={money(totals.deliveryCharge)} />
+          )}
         </dl>
         <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-line pt-3">
           <span className="text-lg font-extrabold">Total</span>
@@ -852,55 +864,6 @@ function VoidOrderSheet(props: { order: Order; onClose: () => void; onDone: (o: 
         className={`${inputCls} mt-3`}
       />
     </Modal>
-  );
-}
-
-function CustomerFields({ delivery, onSaved }: { delivery: boolean; onSaved: (o: Order) => void }) {
-  const { customer, setCustomer, orderId } = useCart();
-  const field =
-    'min-w-0 rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100';
-  // On a saved order, changes are stored when the field is left.
-  const store = () => {
-    if (!orderId) return;
-    const c = useCart.getState().customer;
-    patch<Order>(`/orders/${orderId}`, {
-      customerName: c.name,
-      customerPhone: c.phone,
-      customerAddress: delivery ? c.address : undefined,
-    })
-      .then(onSaved)
-      .catch((e) => toast({ text: errorText(e), tone: 'error' }));
-  };
-  return (
-    <div className="grid w-full grid-cols-2 gap-2">
-      <input
-        value={customer.name}
-        onChange={(e) => setCustomer({ name: e.target.value })}
-        onBlur={store}
-        placeholder="Guest name"
-        aria-label="Guest name"
-        className={field}
-      />
-      <input
-        value={customer.phone}
-        onChange={(e) => setCustomer({ phone: e.target.value })}
-        onBlur={store}
-        placeholder="03xx xxxxxxx"
-        inputMode="tel"
-        aria-label="Phone"
-        className={field}
-      />
-      {delivery && (
-        <input
-          value={customer.address}
-          onChange={(e) => setCustomer({ address: e.target.value })}
-          onBlur={store}
-          placeholder="Delivery address"
-          aria-label="Delivery address"
-          className={`${field} col-span-2`}
-        />
-      )}
-    </div>
   );
 }
 

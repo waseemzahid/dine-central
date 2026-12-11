@@ -193,6 +193,11 @@ function Bookings() {
                       {b.guestPhone ? ` · ${b.guestPhone}` : ''}
                     </span>
                     {b.notes && <span className="block text-xs text-brand-700">{b.notes}</span>}
+                    {b.guest?.allergies && (
+                      <span className="block text-xs font-bold text-red-700">
+                        Allergy: {b.guest.allergies}
+                      </span>
+                    )}
                   </td>
                   <td className="py-3">{b.partySize}</td>
                   <td className="py-3">{b.table?.label ?? '—'}</td>
