@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ClockPanel } from '../components/ClockPanel';
 import { Icon } from '../components/icons';
 import { post } from '../lib/api';
 import { landingFor } from '../lib/landing';
 import { useSession, type Session } from '../lib/session';
 
-type Mode = 'pin' | 'email';
+type Mode = 'pin' | 'clock' | 'email';
+const MODES: { id: Mode; label: string; title: string }[] = [
+  { id: 'pin', label: 'Staff PIN', title: 'Who’s on shift?' },
+  { id: 'clock', label: 'Clock in / out', title: 'Start or end your shift' },
+  { id: 'email', label: 'Manager', title: 'Owner / manager sign in' },
+];
 
 export function LoginPage() {
   const { tillSlug, setSession } = useSession();
@@ -19,6 +25,12 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
+  /** Someone typed their PIN to clock in or out: their card is on screen. */
+  const [clocking, setClocking] = useState<string | null>(null);
+  const clockDone = useCallback(() => {
+    setClocking(null);
+    setPin('');
+  }, []);
 
   async function submit(body: unknown, path: string) {
     setBusy(true);
@@ -46,12 +58,14 @@ export function LoginPage() {
     if (k === '⌫') return setPin((p) => p.slice(0, -1));
     const next = (pin + k).slice(0, 4);
     setPin(next);
-    if (next.length === 4) void submit({ restaurantSlug: slug, pin: next }, '/auth/pin-login');
+    if (next.length < 4) return;
+    if (mode === 'clock') setClocking(next);
+    else void submit({ restaurantSlug: slug, pin: next }, '/auth/pin-login');
   }
 
   // Physical keyboards work on the PIN pad too.
   useEffect(() => {
-    if (mode !== 'pin' || editSlug) return;
+    if (mode === 'email' || editSlug || clocking) return;
     const onKey = (e: KeyboardEvent) => {
       if (/^\d$/.test(e.key)) press(e.key);
       if (e.key === 'Backspace') press('⌫');
@@ -70,25 +84,28 @@ export function LoginPage() {
             dine<span className="text-brand-600">central</span>
           </p>
           <h1 className="mt-4 text-[28px] font-extrabold tracking-tight lg:mt-0">
-            {mode === 'pin' ? 'Who’s on shift?' : 'Owner / manager sign in'}
+            {MODES.find((m) => m.id === mode)!.title}
           </h1>
 
-          <div className="mt-5 grid grid-cols-2 rounded-full bg-sand p-1 text-sm font-bold">
-            {(['pin', 'email'] as const).map((m) => (
+          <div className="mt-5 grid grid-cols-3 rounded-full bg-sand p-1 text-sm font-bold">
+            {MODES.map(({ id: m, label }) => (
               <button
                 key={m}
                 onClick={() => {
                   setMode(m);
                   setError(null);
+                  clockDone();
                 }}
                 className={`min-h-10 rounded-full transition ${mode === m ? 'bg-brand-600 text-white shadow-ember' : 'text-muted'}`}
               >
-                {m === 'pin' ? 'Staff PIN' : 'Owner / Manager'}
+                {label}
               </button>
             ))}
           </div>
 
-          {mode === 'pin' ? (
+          {clocking ? (
+            <ClockPanel slug={slug} pin={clocking} onDone={clockDone} />
+          ) : mode !== 'email' ? (
             <div className="mt-6">
               {editSlug ? (
                 <label className="block text-xs font-semibold tracking-wider text-muted uppercase">

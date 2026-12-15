@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/icons';
 import { printKot } from '../lib/print';
+import { SoldOutSheet } from '../components/pos/SoldOutSheet';
 import { Toasts, toast } from '../components/pos/Toasts';
 import { initials } from '../components/ui';
 import { patch, post } from '../lib/api';
+import { useCan } from '../lib/billing';
 import { AllergyNote } from '../components/pos/GuestPanel';
 import { clock as timeOfDay } from '../lib/board';
 import { orderPlace, useKots, type Kot } from '../lib/orders';
@@ -66,6 +68,8 @@ export function KitchenPage() {
   const done = useKots('done');
   const online = useLive((s) => s.online);
   const now = useNow(1000);
+  const canSoldOut = useCan('menu.soldOut');
+  const [soldOut, setSoldOut] = useState(false);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [sound, setSound] = useState(() => localStorage.getItem('kds-sound') !== 'off');
   const [started, setStarted] = useState(soundReady);
@@ -209,6 +213,14 @@ export function KitchenPage() {
             />
             {online ? 'Live' : 'Offline'}
           </span>
+          {canSoldOut && (
+            <button
+              onClick={() => setSoldOut(true)}
+              className="flex min-h-11 items-center gap-1.5 rounded-2xl bg-white/10 px-3.5 text-sm font-bold hover:bg-white/15"
+            >
+              <Icon name="ban" size={16} /> Sold out
+            </button>
+          )}
           {session?.user.role !== 'CHEF' && (
             <Link
               to="/"
@@ -220,6 +232,7 @@ export function KitchenPage() {
           <SwitchStaff name={session?.user.name ?? ''} />
         </div>
       </header>
+      {soldOut && <SoldOutSheet onClose={() => setSoldOut(false)} />}
 
       <div className="flex min-h-0 flex-1">
         {/* ───── Tickets ───── */}

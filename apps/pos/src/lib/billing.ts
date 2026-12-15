@@ -1,4 +1,4 @@
-import { PAY_ROLES, type InvoiceStatus, type OrderType, type PaymentMethod } from '@dine/shared';
+import type { InvoiceStatus, OrderType, PaymentMethod, Permission } from '@dine/shared';
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { ApiError, api } from './api';
@@ -59,6 +59,7 @@ export interface Invoice {
     kind: 'PAYMENT' | 'REFUND';
     method: PaymentMethod;
     amount: number;
+    tip: number;
     tendered: number | null;
     change: number | null;
     reference: string | null;
@@ -125,6 +126,7 @@ export interface ShiftReport {
     received: number;
     refunded: number;
     net: number;
+    tips: number;
   }[];
   received: number;
   refunded: number;
@@ -132,6 +134,8 @@ export interface ShiftReport {
     float: number;
     sales: number;
     refunds: number;
+    /** Cash tips: in the drawer until they are paid out to the staff. */
+    tips: number;
     payIns: number;
     payOuts: number;
     expected: number;
@@ -177,18 +181,32 @@ export const usePaidToday = (enabled: boolean) =>
     enabled,
   });
 
-export const useCanPay = () => {
-  const role = useSession((s) => s.session?.user.role);
-  return !!role && (PAY_ROLES as readonly string[]).includes(role);
-};
+/**
+ * What the signed-in person may do, as the owner set it (Day 26). Asked again when the owner
+ * changes something. The server decides in the end; this only hides what would be refused.
+ */
+export function useCan(permission: Permission) {
+  const userId = useSession((s) => s.session?.user.id);
+  const me = useQuery({
+    queryKey: ['me', userId],
+    queryFn: () => api<{ permissions: Permission[] }>('/auth/me'),
+    enabled: !!userId,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+  return me.data?.permissions.includes(permission) ?? false;
+}
+
+export const useCanPay = () => useCan('payment.take');
 
 /** The open cash drawer, or null. Only staff who take money ask. */
 export function useShift() {
   const canPay = useCanPay();
+  const runsDrawer = useCan('drawer.manage');
   return useQuery({
     queryKey: ['shift'],
     queryFn: () => api<ShiftReport | null>('/shifts/current'),
-    enabled: canPay,
+    enabled: canPay || runsDrawer,
     refetchInterval: 60_000,
   });
 }

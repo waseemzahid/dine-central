@@ -60,6 +60,24 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   return body as T;
 }
 
+/** Saves a file from the API (a report). It needs the sign-in token, so a plain link will not do. */
+export async function download(path: string, retry = true): Promise<void> {
+  const token = useSession.getState().session?.accessToken;
+  const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401 && retry && (await refreshTokens())) return download(path, false);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body?.error?.message ?? 'The file could not be made');
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download =
+    /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'report';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export const post = <T>(path: string, data: unknown) =>
   api<T>(path, { method: 'POST', body: JSON.stringify(data) });
 

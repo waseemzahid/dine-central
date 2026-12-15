@@ -69,6 +69,7 @@ export function PrintShiftPage() {
       <p className="font-bold">CASH DRAWER</p>
       <Pair left="Opening float" right={money(s.cash.float)} />
       <Pair left="+ Cash sales" right={money(s.cash.sales)} />
+      {s.cash.tips > 0 && <Pair left="+ Cash tips" right={money(s.cash.tips)} />}
       <Pair left="- Cash refunds" right={money(s.cash.refunds)} />
       <Pair left="+ Pay-ins" right={money(s.cash.payIns)} />
       <Pair left="- Pay-outs" right={money(s.cash.payOuts)} />

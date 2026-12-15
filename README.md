@@ -38,8 +38,9 @@ With Docker, also create the test database once: `docker compose exec postgres c
 | Who                     | How                                                                   |
 | ----------------------- | --------------------------------------------------------------------- |
 | Owner (POS or admin)    | `owner@demo.dinecentral.pk` / `demo1234`                              |
+| Manager                 | `manager@demo.dinecentral.pk` / `demo1234`, approval PIN `8888`       |
 | Cashier · Waiter · Chef | Restaurant `demo`, PIN `1111` · `2222` · `3333`                       |
-| Rider                   | Restaurant `demo`, PIN `4444`                                         |
+| Rider · second waiter   | Restaurant `demo`, PIN `4444` · `5555`                                |
 | Owner approval PIN      | `9999`: approves discounts, reopened bills, refunds (signs no one in) |
 
 **Everyone uses one address: `http://localhost:5173`.** The sign-in page sends each person to their screen:
@@ -71,12 +72,13 @@ Vercel Functions cannot keep a WebSocket open, so in production tills and kitche
 
 Environment variables (Vercel → Settings → Environment Variables):
 
-| Name                | Value                                                                                   |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `DATABASE_URL`      | Neon **pooled** URL (host has `-pooler`), ending `?sslmode=require`                     |
-| `DIRECT_URL`        | the same URL **without** `-pooler` in the host                                          |
-| `JWT_ACCESS_SECRET` | a long random string                                                                    |
-| `PIN_PEPPER`        | a long random string. **Never change it** once staff have PINs: every PIN stops working |
+| Name                | Value                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | Neon **pooled** URL (host has `-pooler`), ending `?sslmode=require`                                  |
+| `DIRECT_URL`        | the same URL **without** `-pooler` in the host                                                       |
+| `JWT_ACCESS_SECRET` | a long random string                                                                                 |
+| `PIN_PEPPER`        | a long random string. **Never change it** once staff have PINs: every PIN stops working              |
+| `CRON_SECRET`       | a long random string (16+ characters). Lets Vercel run the nightly job that stores the day's figures |
 
 Do not set `NODE_ENV` there: the build needs the dev tools (TypeScript, Prisma CLI). Then Storage → **Blob** → create a store and connect it to the project, which adds `BLOB_READ_WRITE_TOKEN`.
 
@@ -123,6 +125,11 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 - **Stock (Day 24).** `ingredients.stock` changes only in `moveStock()` (`server/src/lib/stock.ts`), together with a `stock_movements` row, so it always equals the sum of the movements. Sending to the kitchen is the moment of sale: each line takes its recipe (per size; a deal takes every dish in it). A void reverses exactly what was taken, even if the recipe changed since; food the kitchen had already started goes to wastage instead of back on the shelf. Selling is never blocked by stock: below zero means a delivery or a count is missing. The first count of an ingredient is its opening stock.
 - **Reminders (Day 24).** The dashboard lists what is at or below its warning level and deliveries that expire within 3 days. Batches are not tracked on every sale: the oldest date is assumed to be used first (`lotsLeft`), and "Used up" or "Throw away" ends a reminder.
 - **Purchasing (Day 25).** A purchase order changes no stock; goods received (GRN) do, in parts if needed, with or without an order. Receiving moves the ingredient's cost to the weighted average (`averageCost`), which food cost and stock value then use. Stock value is quantity × that cost, rounded per ingredient; stock below zero is worth nothing.
+- **Permissions (Day 26).** `packages/shared/src/permissions.ts` lists what each role may do and the defaults; the owner's changes are stored per restaurant (Back office → Staff → Permissions) and the API checks them on every request. "Approve" permissions can be asked for by anyone on the till with the PIN of someone who has them; "access" ones are not offered at all. Only the owner can change managers and permissions.
+- **Attendance and activity log (Day 27).** Staff clock in and out with their PIN on the sign-in page. Voids, discounts, reopened bills and refunds are written to the log in the same transaction as the change: who did it, who approved it, when, and how much. Tips are kept apart from sales.
+- **Dashboard (Day 28).** Today's figures come from the same function as day closing, so the two always agree. Without "Sales, reports and activity log" a manager sees the floor and kitchen, not the money.
+- **Daily figures (Day 29).** Finished days are added up once and kept in `daily_summaries` (`server/src/lib/daily.ts`); today is always live. The nightly job (`GET /api/cron/daily-summaries` on Vercel, 01:30 in Pakistan; an hourly check on a normal server) fills them in, and a report that finds a day missing fills it itself. Change how a figure is worked out and you must raise `SUMMARY_VERSION`.
+- **Reports (Day 30).** Food-cost % is what the ingredients cost when they were used ÷ the sales without tax of the dishes that have a recipe. Excel and PDF exports use the same data as the screen.
 - **Migrations must be plain ASCII**: the no-Docker database on Windows does not use UTF-8, so it also cannot store Urdu text. Neon and Docker can.
 - **Refresh tokens** are opaque and stored hashed. They rotate on every use; reusing an old one revokes all of that user's sessions.
 
@@ -155,4 +162,9 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 | 23  | Ingredients and recipes: units, unit cost, recipe per dish and size                | Every dish shows its food cost and margin %                                  | ✅     |
 | 24  | Automatic stock deduction, reversal on void, low-stock and expiry reminders        | Selling 10 burgers reduces buns by exactly 10                                | ✅     |
 | 25  | Suppliers, purchase orders, goods received, wastage, stock count and valuation     | Stock value report matches quantity × cost for 5 checked items               | ✅     |
-| 26  | Staff profiles, permission matrix per role, shift roster                           | A waiter cannot give a discount unless the owner allows it                   | next   |
+| 26  | Staff profiles, permission matrix per role, shift roster                           | A waiter cannot give a discount unless the owner allows it                   | ✅     |
+| 27  | PIN clock-in / out, sales and tips per person, log of voids, discounts and refunds | Owner sees who voided which item and when                                    | ✅     |
+| 28  | Dashboard: today's sales, live table map, kitchen and delivery status; phones      | Dashboard numbers equal the day closing report                               | ✅     |
+| 29  | Revenue: daily trend, channels, best and slow dishes, date filter; daily summaries | 90 days of data loads in under 2 seconds                                     | ✅     |
+| 30  | Food-cost %, peak hours, payment modes, staff sales; Excel and PDF export          | Food-cost % matches the recipe costs from Day 23                             | ✅     |
+| 31  | Loyalty: one QR per restaurant, join with phone number, points on every paid bill  | Paying a Rs 2,500 bill adds 25 points to the right guest                     | next   |

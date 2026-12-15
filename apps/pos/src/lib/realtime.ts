@@ -18,6 +18,7 @@ type Events = {
   'kot:new': Kot;
   'kot:changed': Kot;
   'menu:changed': Record<string, never>;
+  'staff:changed': Record<string, never>;
 };
 type Handler<E extends keyof Events> = (payload: Events[E]) => void;
 const handlers = new Map<keyof Events, Set<Handler<never>>>();
@@ -79,8 +80,13 @@ function apply(qc: QueryClient, event: string, payload: unknown) {
       emit('kot:changed', kot);
       break;
     }
+    case 'staff:changed':
+      // The owner may have changed what this role can do.
+      void qc.invalidateQueries({ queryKey: ['me'] });
+      break;
     case 'menu:changed':
       void qc.invalidateQueries({ queryKey: ['pos-menu'] });
+      void qc.invalidateQueries({ queryKey: ['sold-out'] });
       emit('menu:changed', {});
       break;
     case 'floor:changed':

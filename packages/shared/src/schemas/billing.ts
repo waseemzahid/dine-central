@@ -1,10 +1,4 @@
 import { z } from 'zod';
-import type { Role } from '../roles.js';
-
-/** Who may take payments, refunds and run the cash drawer. */
-export const PAY_ROLES = ['OWNER', 'MANAGER', 'CASHIER'] as const satisfies readonly Role[];
-/** Whose PIN approves discounts, reopened bills and refunds. */
-export const APPROVER_ROLES = ['OWNER', 'MANAGER'] as const satisfies readonly Role[];
 
 export const PAYMENT_METHODS = ['CASH', 'CARD', 'JAZZCASH', 'EASYPAISA', 'BANK_TRANSFER'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -41,6 +35,11 @@ export const paymentSchema = z
     amount: paisa,
     /** Cash only: what the guest handed over, if more than the amount (change is given back). */
     tendered: paisa.optional(),
+    /**
+     * For the staff, on top of the bill (Day 27). With cash it comes out of what was handed
+     * over; by card or wallet it is charged as well as the amount.
+     */
+    tip: paisaOrZero.optional(),
     reference: z.string().trim().max(60).optional(),
     /** Pay one share of a split bill. */
     splitId: z.uuid().optional(),

@@ -12,6 +12,7 @@ import { env } from '../env.js';
 import { conflict, unauthorized } from '../lib/errors.js';
 import { ensurePlans, TRIAL_DAYS } from '../lib/plans.js';
 import { prisma, type User } from '../lib/prisma.js';
+import { permissionsOf } from '../lib/permissions.js';
 import { randomSuffix, slugify } from '../lib/slug.js';
 import { hashPin, issueTokens, sha256 } from '../lib/tokens.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
@@ -184,5 +185,6 @@ authRouter.get('/me', requireAuth, async (req, res) => {
       restaurant: { select: { id: true, name: true, slug: true } },
     },
   });
-  res.json(user);
+  // What this role may do right now (Day 26): the screens hide what it may not.
+  res.json({ ...user, permissions: await permissionsOf(restaurantId, user.role) });
 });

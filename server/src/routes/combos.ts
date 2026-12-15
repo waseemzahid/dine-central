@@ -8,14 +8,15 @@ import {
 import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.js';
 import { comboInclude, serializeCombo } from '../lib/menu-shape.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma, type Prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
-import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
+import { requireAuth, tenant } from '../middleware/auth.js';
 
 /** Combos / deals (Day 5): several dishes sold together at one price. */
 export const comboRouter = Router();
 comboRouter.use(requireAuth);
-const canEdit = requireRole('OWNER', 'MANAGER');
+const canEdit = requirePermission('menu.edit');
 const idParam = z.object({ id: z.uuid() });
 
 async function ownedCombo(restaurantId: string, id: string) {
@@ -100,19 +101,15 @@ comboRouter.patch('/:id', canEdit, async (req, res) => {
   res.json(combo);
 });
 
-comboRouter.patch(
-  '/:id/availability',
-  requireRole('OWNER', 'MANAGER', 'CASHIER', 'CHEF'),
-  async (req, res) => {
-    const { restaurantId } = tenant(req);
-    const { id } = idParam.parse(req.params);
-    const { isAvailable } = availabilitySchema.parse(req.body);
-    await ownedCombo(restaurantId, id);
-    await prisma.combo.update({ where: { id }, data: { isAvailable } });
-    await broadcast(restaurantId, 'menu:changed', {});
-    res.json({ id, isAvailable });
-  },
-);
+comboRouter.patch('/:id/availability', requirePermission('menu.soldOut'), async (req, res) => {
+  const { restaurantId } = tenant(req);
+  const { id } = idParam.parse(req.params);
+  const { isAvailable } = availabilitySchema.parse(req.body);
+  await ownedCombo(restaurantId, id);
+  await prisma.combo.update({ where: { id }, data: { isAvailable } });
+  await broadcast(restaurantId, 'menu:changed', {});
+  res.json({ id, isAvailable });
+});
 
 comboRouter.delete('/:id', canEdit, async (req, res) => {
   const { restaurantId } = tenant(req);

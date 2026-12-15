@@ -1,8 +1,6 @@
 import {
-  APPROVER_ROLES,
   MAX_DURATION_MIN,
   NEXT_STATUS,
-  PAY_ROLES,
   RESERVATION_ROLES,
   RESERVATION_STATUSES,
   createReservationSchema,
@@ -19,6 +17,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
+import { audit } from '../lib/audit.js';
 import { assertTableFree, assertTableFits, bookingRules, tableHolds } from '../lib/availability.js';
 import { nextNumber } from '../lib/counters.js';
 import { dayRange, today } from '../lib/dates.js';
@@ -26,6 +25,7 @@ import { NO_SHIFT, openShift } from '../lib/drawer.js';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { linkGuest } from '../lib/guests.js';
 import { loadOrder } from '../lib/order-shape.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { ON_TABLE, lockTable } from '../lib/tables.js';
@@ -49,7 +49,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  */
 export const reservationRouter = Router();
 reservationRouter.use(requireAuth, requireRole(...RESERVATION_ROLES));
-const canPay = requireRole(...PAY_ROLES);
+const canPay = requirePermission('payment.take');
 const param = (req: Request, name: string) => String(req.params[name]);
 type Tx = Prisma.TransactionClient;
 const MIN = 60_000;
@@ -555,7 +555,7 @@ reservationRouter.post('/:id/deposit-refund', canPay, limitApprovals, async (req
   const approver = await approvedBy(
     tenant(req),
     input.approvalPin,
-    APPROVER_ROLES,
+    'bill.refund',
     'Refunding a deposit',
   );
   await prisma.$transaction(async (tx) => {
@@ -582,6 +582,15 @@ reservationRouter.post('/:id/deposit-refund', canPay, limitApprovals, async (req
         takenById: userId,
         approvedById: approver,
       },
+    });
+    const booking = await tx.reservation.findUniqueOrThrow({ where: { id } });
+    await audit(tx, restaurantId, {
+      action: 'DEPOSIT_REFUND',
+      byId: userId,
+      approvedById: approver,
+      summary: `Deposit of booking ${booking.code}, ${booking.guestName}`,
+      amountPaisa: held,
+      reason: input.reason,
     });
   });
   await broadcast(restaurantId, 'shift:changed', {});

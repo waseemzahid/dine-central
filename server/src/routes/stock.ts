@@ -13,9 +13,10 @@ import { Router, type Request } from 'express';
 import type { Prisma, StockKind } from '../generated/prisma/client.js';
 import { dayRange, today } from '../lib/dates.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { expiringLots, moveStock } from '../lib/stock.js';
-import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
+import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
  * Stock in the house (Days 24-25). Amounts come back in g, ml or pieces, with the unit each
@@ -30,7 +31,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  *   POST /api/stock/lots/:id/clear  a dated delivery is used up: no more reminders
  */
 export const stockRouter = Router();
-stockRouter.use(requireAuth, requireRole('OWNER', 'MANAGER'));
+stockRouter.use(requireAuth, requirePermission('inventory.manage'));
 
 async function stockList(restaurantId: string) {
   const rows = await prisma.ingredient.findMany({

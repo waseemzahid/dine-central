@@ -5,6 +5,7 @@ import {
   updateRestaurantSchema,
   updateSettingsSchema,
 } from '@dine/shared';
+import { timezoneOf } from '../lib/dates.js';
 import { badRequest } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import { saveImage } from '../lib/storage.js';
@@ -28,11 +29,14 @@ settingsRouter.get('/', async (req, res) => {
 settingsRouter.patch('/', requireRole('OWNER'), async (req, res) => {
   const { restaurantId } = tenant(req);
   const input = updateSettingsSchema.parse(req.body);
+  const newDays = !!input.timezone && input.timezone !== (await timezoneOf(restaurantId));
   const settings = await prisma.restaurantSettings.upsert({
     where: { restaurantId },
     create: { restaurantId, ...input },
     update: input,
   });
+  // Another time zone cuts the days elsewhere: finished days are added up again (Day 29).
+  if (newDays) await prisma.dailySummary.deleteMany({ where: { restaurantId } });
   res.json(settings);
 });
 

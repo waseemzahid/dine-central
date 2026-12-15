@@ -366,11 +366,16 @@ function PaymentPanel(props: {
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [text, setText] = useState(paisaText(owed));
   const [reference, setReference] = useState('');
+  const [tip, setTip] = useState(0);
   const [busy, setBusy] = useState(false);
   const typed = typedPaisa(text) ?? 0;
   const cash = method === 'CASH';
   const applied = Math.min(typed, owed);
-  const change = cash ? Math.max(0, typed - owed) : 0;
+  // A tip is given by whoever settles the bill. In cash it comes out of what they handed over.
+  const tipNow = typed < owed ? 0 : tip;
+  const change = cash ? Math.max(0, typed - owed - tipNow) : 0;
+  const tipShort = cash && tipNow > 0 && typed < owed + tipNow;
+  const over = cash ? typed - owed : 0;
   const tooMuch = !cash && typed > owed;
 
   // Notes a guest is likely to hand over for this amount.
@@ -387,6 +392,7 @@ function PaymentPanel(props: {
         method,
         amount: typed,
         ...(cash && { tendered: typed }),
+        ...(tipNow > 0 && { tip: tipNow }),
         ...(reference.trim() && !cash && { reference: reference.trim() }),
         ...(props.share && { splitId: props.share.id }),
       });
@@ -421,7 +427,7 @@ function PaymentPanel(props: {
             aria-checked={method === m}
             onClick={() => {
               setMethod(m);
-              setText(paisaText(owed));
+              setText(paisaText(owed + (m === 'CASH' ? tip : 0)));
             }}
             className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[11px] font-bold transition ${
               method === m
@@ -457,8 +463,23 @@ function PaymentPanel(props: {
             </span>
           )}
           {tooMuch && <span className="font-semibold text-red-600">More than what is due</span>}
+          {tipShort && (
+            <span className="font-semibold text-red-600">
+              Needs {money(owed + tipNow)} with the tip
+            </span>
+          )}
         </div>
       </div>
+
+      <TipPicker
+        tip={tipNow}
+        disabled={typed < owed}
+        change={over > 0 ? over : 0}
+        onTip={(next) => {
+          setTip(next);
+          if (cash && typed < owed + next) setText(paisaText(owed + next));
+        }}
+      />
 
       <div className="mt-3">
         <MoneyPad
@@ -482,7 +503,7 @@ function PaymentPanel(props: {
         />
       )}
       <button
-        disabled={busy || typed <= 0 || tooMuch}
+        disabled={busy || typed <= 0 || tooMuch || tipShort}
         onClick={take}
         className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99] disabled:bg-stone-300 disabled:shadow-none"
       >
@@ -490,13 +511,85 @@ function PaymentPanel(props: {
           'Taking payment…'
         ) : cash && change > 0 ? (
           <span className="flex flex-col leading-tight">
-            <span>Take {money(owed)}</span>
+            <span>Take {money(owed + tipNow)}</span>
             <span className="text-sm font-bold text-white/85">give {money(change)} change</span>
           </span>
         ) : (
-          `Take ${money(applied)} by ${PAYMENT_METHOD_LABEL[method]}`
+          `Take ${money(applied + tipNow)} by ${PAYMENT_METHOD_LABEL[method]}`
         )}
       </button>
+    </div>
+  );
+}
+
+/** A tip for whoever served (Day 27), on top of the bill and never part of the sales. */
+function TipPicker(props: {
+  tip: number;
+  change: number;
+  disabled: boolean;
+  onTip: (paisa: number) => void;
+}) {
+  const money = useMoney();
+  const [typing, setTyping] = useState(false);
+  const presets = [5000, 10000, 20000];
+  const chip = (on: boolean) =>
+    `num min-h-9 shrink-0 rounded-full px-3 text-sm font-bold transition disabled:opacity-40 ${
+      on ? 'bg-ink text-white' : 'border border-line text-stone-700 hover:bg-sand'
+    }`;
+  const other = props.tip > 0 && !presets.includes(props.tip) && props.tip !== props.change;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Tip">
+      <span className="mr-1 text-xs font-semibold text-muted">Tip</span>
+      <button
+        disabled={props.disabled}
+        onClick={() => {
+          setTyping(false);
+          props.onTip(0);
+        }}
+        className={chip(props.tip === 0 && !typing)}
+      >
+        None
+      </button>
+      {presets.map((p) => (
+        <button
+          key={p}
+          disabled={props.disabled}
+          onClick={() => {
+            setTyping(false);
+            props.onTip(p);
+          }}
+          className={chip(props.tip === p && !typing)}
+        >
+          {p / 100}
+        </button>
+      ))}
+      {props.change > 0 && !presets.includes(props.change) && (
+        <button
+          disabled={props.disabled}
+          onClick={() => {
+            setTyping(false);
+            props.onTip(props.change);
+          }}
+          className={chip(props.tip === props.change && !typing)}
+        >
+          Keep the change {money(props.change)}
+        </button>
+      )}
+      {typing || other ? (
+        <input
+          autoFocus={typing}
+          inputMode="decimal"
+          aria-label="Tip amount"
+          placeholder="Rs"
+          defaultValue={other ? paisaText(props.tip) : ''}
+          onChange={(e) => props.onTip(typedPaisa(e.target.value) ?? 0)}
+          className="num h-9 w-20 rounded-full border border-line px-3 text-sm font-bold outline-none focus:border-brand-400"
+        />
+      ) : (
+        <button disabled={props.disabled} onClick={() => setTyping(true)} className={chip(false)}>
+          Other
+        </button>
+      )}
     </div>
   );
 }

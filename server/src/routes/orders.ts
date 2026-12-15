@@ -1,12 +1,11 @@
 import {
-  APPROVER_ROLES,
   ORDER_ROLES,
   ORDER_STATUSES,
-  VOID_ROLES,
   addItemsSchema,
   createOrderSchema,
   guestPhone,
   normalizePhone,
+  percentOf,
   reopenBillSchema,
   updateOrderSchema,
   voidOrderSchema,
@@ -17,6 +16,7 @@ import {
 import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
+import { audit } from '../lib/audit.js';
 import { billOrder } from '../lib/bill.js';
 import { nextNumber } from '../lib/counters.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
@@ -39,7 +39,6 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 export const orderRouter = Router();
 orderRouter.use(requireAuth);
 const takeOrders = requireRole(...ORDER_ROLES);
-const canVoid = requireRole(...VOID_ROLES);
 
 type Tx = Prisma.TransactionClient;
 
@@ -115,8 +114,49 @@ async function discountData(
   const kind = d.kind === 'flat' ? ('FLAT' as const) : ('PERCENT' as const);
   const value = d.kind === 'flat' ? d.paisa : d.bp;
   if (current?.discountKind === kind && current.discountValue === value) return {};
-  const approver = await approvedBy(tenant(req), pin, APPROVER_ROLES, 'A discount');
+  const approver = await approvedBy(tenant(req), pin, 'discount.apply', 'A discount');
   return { discountKind: kind, discountValue: value, discountApprovedById: approver };
+}
+
+/** Notes a discount given, changed or taken off, with what it is worth right now. */
+async function auditDiscount(
+  tx: Tx,
+  restaurantId: string,
+  userId: string,
+  orderId: string,
+  d: Awaited<ReturnType<typeof discountData>>,
+) {
+  if (d.discountKind === undefined) return; // not touched
+  const order = await tx.order.findUniqueOrThrow({
+    where: { id: orderId },
+    select: {
+      id: true,
+      orderNo: true,
+      items: {
+        where: { status: { not: 'VOIDED' } },
+        select: { unitPaisa: true, quantity: true },
+      },
+    },
+  });
+  const subtotal = order.items.reduce((a, i) => a + i.unitPaisa * i.quantity, 0);
+  const off = d.discountKind === null;
+  const value = d.discountValue ?? 0;
+  await audit(tx, restaurantId, {
+    action: off ? 'DISCOUNT_OFF' : 'DISCOUNT',
+    byId: userId,
+    approvedById: d.discountApprovedById,
+    order,
+    summary: off
+      ? 'No discount'
+      : d.discountKind === 'PERCENT'
+        ? `${value / 100}% off`
+        : 'Amount off',
+    amountPaisa: off
+      ? null
+      : d.discountKind === 'PERCENT'
+        ? percentOf(subtotal, value)
+        : Math.min(value, subtotal || value),
+  });
 }
 
 /** After a change is committed: tell every screen, then return the fresh order. */
@@ -284,6 +324,7 @@ orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
     }
 
     await insertLines(tx, restaurantId, orderId, userId, lines);
+    if (!joined) await auditDiscount(tx, restaurantId, userId, orderId, discount);
     let kotId: string | null = null;
     if (input.action === 'kot') {
       await canDeliver(tx, orderId);
@@ -366,7 +407,7 @@ orderRouter.post('/:id/recall', takeOrders, async (req, res) => {
 
 /** Guests, customer details, discount, or moving a dine-in order to another free table. */
 orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
-  const { restaurantId } = tenant(req);
+  const { restaurantId, userId } = tenant(req);
   const id = param(req, 'id');
   const input = updateOrderSchema.parse(req.body);
 
@@ -414,6 +455,9 @@ orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
         ...discount,
       },
     });
+    // Taking "no discount" off an order that had none is not worth a line in the log.
+    if (discount.discountKind !== null || order.discountKind)
+      await auditDiscount(tx, restaurantId, userId, id, discount);
     return guestId !== order.guestId || input.dueAt !== undefined;
   });
   // Another guest may mean another allergy: tickets already in the kitchen must show it.
@@ -425,7 +469,7 @@ orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
 
 /**
  * Voids a line, or part of it (2 of 4 naan), with a reason. Lines the kitchen has not seen can
- * be voided by whoever took the order; once the kitchen has them it takes a cashier or manager.
+ * be voided by whoever took the order; once the kitchen has them it takes 'order.void'.
  */
 orderRouter.post('/:id/items/:itemId/void', takeOrders, limitApprovals, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
@@ -441,14 +485,15 @@ orderRouter.post('/:id/items/:itemId/void', takeOrders, limitApprovals, async (r
     });
     if (!line) throw notFound('That line is not on this order');
     if (line.status === 'VOIDED') throw conflict('That line is already voided', 'ALREADY_VOIDED');
-    // Once the kitchen has it, a cashier or manager voids it, or approves with their PIN.
-    if (line.status !== 'PENDING')
-      await approvedBy(
-        tenant(req),
-        input.approvalPin,
-        VOID_ROLES,
-        'Voiding food the kitchen already has',
-      );
+    const approver =
+      line.status === 'PENDING'
+        ? null
+        : await approvedBy(
+            tenant(req),
+            input.approvalPin,
+            'order.void',
+            'Voiding food the kitchen already has',
+          );
 
     const qty = input.quantity ?? line.quantity;
     if (qty > line.quantity) throw badRequest(`Only ${line.quantity} on this line`);
@@ -486,6 +531,21 @@ orderRouter.post('/:id/items/:itemId/void', takeOrders, limitApprovals, async (r
       [{ id: line.id, quantity: qty, of: line.quantity, status: line.status }],
       input.reason,
     );
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id },
+      select: { id: true, orderNo: true },
+    });
+    await audit(tx, restaurantId, {
+      action: 'ITEM_VOID',
+      byId: userId,
+      approvedById: approver,
+      order,
+      summary: `${qty} x ${line.name}${line.variantName ? ` (${line.variantName})` : ''}${
+        line.status === 'PENDING' ? ', before the kitchen had it' : ''
+      }`,
+      amountPaisa: line.unitPaisa * qty,
+      reason: input.reason,
+    });
     if (line.kotId) await refreshKotStatus(tx, line.kotId);
     return line.kotId;
   });
@@ -493,10 +553,11 @@ orderRouter.post('/:id/items/:itemId/void', takeOrders, limitApprovals, async (r
 });
 
 /** Cancels the whole order with a reason: every line is voided and the table freed. */
-orderRouter.post('/:id/void', canVoid, async (req, res) => {
+orderRouter.post('/:id/void', takeOrders, limitApprovals, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const id = param(req, 'id');
-  const { reason } = voidOrderSchema.parse(req.body);
+  const { reason, approvalPin } = voidOrderSchema.parse(req.body);
+  const approver = await approvedBy(tenant(req), approvalPin, 'order.void', 'Voiding an order');
 
   const kotIds = await prisma.$transaction(async (tx) => {
     await openOrder(tx, restaurantId, id);
@@ -507,7 +568,16 @@ orderRouter.post('/:id/void', canVoid, async (req, res) => {
     });
     const lines = await tx.orderItem.findMany({
       where: { orderId: id, status: { not: 'VOIDED' } },
-      select: { id: true, quantity: true, status: true },
+      select: { id: true, quantity: true, status: true, unitPaisa: true, name: true },
+    });
+    await audit(tx, restaurantId, {
+      action: 'ORDER_VOID',
+      byId: userId,
+      approvedById: approver,
+      order,
+      summary: lines.map((l) => `${l.quantity} x ${l.name}`).join(', ') || 'Empty order',
+      amountPaisa: lines.reduce((a, l) => a + l.unitPaisa * l.quantity, 0),
+      reason,
     });
     await returnStock(
       tx,
@@ -563,13 +633,13 @@ orderRouter.post('/:id/bill', takeOrders, async (req, res) => {
  * Needs a manager; not possible once money has been taken on it.
  */
 orderRouter.post('/:id/reopen', takeOrders, limitApprovals, async (req, res) => {
-  const { restaurantId } = tenant(req);
+  const { restaurantId, userId } = tenant(req);
   const id = param(req, 'id');
   const input = reopenBillSchema.parse(req.body);
   const approver = await approvedBy(
     tenant(req),
     input.approvalPin,
-    APPROVER_ROLES,
+    'bill.reopen',
     'Reopening a bill',
   );
 
@@ -604,6 +674,16 @@ orderRouter.post('/:id/reopen', takeOrders, limitApprovals, async (req, res) => 
       where: { id },
       // A delivery whose bill is reopened did not leave after all.
       data: { status: 'OPEN', dispatchedAt: null },
+    });
+    await audit(tx, restaurantId, {
+      action: 'BILL_REOPEN',
+      byId: userId,
+      approvedById: approver,
+      order,
+      invoiceNo: invoice.number,
+      summary: `Bill ${invoice.number} cancelled`,
+      amountPaisa: invoice.total,
+      reason: input.reason,
     });
     if (order.tableId)
       await tx.diningTable.update({ where: { id: order.tableId }, data: { status: 'OCCUPIED' } });

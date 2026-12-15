@@ -12,9 +12,10 @@ import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { nextNumber } from '../lib/counters.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { moveStock } from '../lib/stock.js';
-import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
+import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
  * Suppliers, purchase orders and goods received (Day 25). A purchase order changes no stock;
@@ -25,7 +26,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  *   /api/purchasing/receipts    GET, POST
  */
 export const purchasingRouter = Router();
-purchasingRouter.use(requireAuth, requireRole('OWNER', 'MANAGER'));
+purchasingRouter.use(requireAuth, requirePermission('inventory.manage'));
 const param = (req: Request, name: string) => String(req.params[name]);
 type Tx = Prisma.TransactionClient;
 

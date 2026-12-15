@@ -13,6 +13,11 @@ const envSchema = z.object({
   /** Where dish photos are written when Vercel Blob (BLOB_READ_WRITE_TOKEN) is not set up. */
   UPLOAD_DIR: z.string().default('uploads'),
   /**
+   * Vercel Cron sends this as a Bearer token to GET /api/cron/daily-summaries (Day 29).
+   * Without it that address answers 404; reports then fill missing days themselves.
+   */
+  CRON_SECRET: z.string().min(16, 'CRON_SECRET must be at least 16 characters').optional(),
+  /**
    * How many proxies sit in front of the API, so rate limits see the guest's real IP.
    * 1 = one proxy in front (Vercel, Nginx). 0 = none, the API is reached directly.
    */

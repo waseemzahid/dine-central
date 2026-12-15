@@ -193,6 +193,8 @@ export function serializeInvoice(inv: InvoiceRow) {
     paid,
     refunded,
     balance: inv.total - paid,
+    /** On top of the bill, for the staff (Day 27). */
+    tips: payments.reduce((a, p) => a + p.tip, 0),
     splitMode: inv.splitMode,
     splits: inv.splits.map((s) => {
       const sPaid = sum(payments.filter((p) => p.splitId === s.id));
@@ -212,6 +214,7 @@ export function serializeInvoice(inv: InvoiceRow) {
       kind: p.kind,
       method: p.method,
       amount: p.amount,
+      tip: p.tip,
       tendered: p.tendered,
       change: p.change,
       reference: p.reference,

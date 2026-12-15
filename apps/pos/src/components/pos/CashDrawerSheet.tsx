@@ -2,7 +2,7 @@ import { PAYMENT_METHOD_LABEL } from '@dine/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { post } from '../../lib/api';
-import { useShift, type ShiftReport } from '../../lib/billing';
+import { useCan, useShift, type ShiftReport } from '../../lib/billing';
 import { useMoney } from '../../lib/menu';
 import { printShift } from '../../lib/print';
 import { Icon } from '../icons';
@@ -18,9 +18,18 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something w
  */
 export function CashDrawerSheet(props: { onClose: () => void; onOpened?: () => void }) {
   const shift = useShift();
+  const runsDrawer = useCan('drawer.manage');
   const [view, setView] = useState<'main' | 'in' | 'out' | 'close'>('main');
   const [closed, setClosed] = useState<ShiftReport | null>(null);
 
+  if (!runsDrawer)
+    return (
+      <Modal title="The cash drawer is closed" onClose={props.onClose} width="max-w-md">
+        <p className="text-muted">
+          Payments need an open drawer. Ask a cashier or manager to open it, then try again.
+        </p>
+      </Modal>
+    );
   if (closed) return <ClosedReport report={closed} onClose={props.onClose} />;
   if (shift.isLoading)
     return (
@@ -162,7 +171,7 @@ function DrawerSummary(props: {
           <Line label="+ Cash sales" value={money(s.cash.sales)} />
           <Line label="+ Pay-ins" value={money(s.cash.payIns)} />
           <Line label="− Refunds" value={money(s.cash.refunds)} />
-          <span />
+          <Line label="+ Tips" value={money(s.cash.tips)} />
           <Line label="− Pay-outs" value={money(s.cash.payOuts)} />
         </dl>
       </div>
@@ -226,7 +235,7 @@ function Movement(props: { shift: ShiftReport; kind: 'in' | 'out'; onDone: () =>
   const amount = typedPaisa(text) ?? 0;
   const out = props.kind === 'out';
   const reasons = out
-    ? ['Supplier', 'Petty cash', 'Staff advance', 'Bank deposit']
+    ? ['Supplier', 'Petty cash', 'Tips to staff', 'Staff advance', 'Bank deposit']
     : ['Change top-up', 'Owner cash'];
 
   async function save() {

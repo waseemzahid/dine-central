@@ -5,13 +5,14 @@ import { ApprovalPad } from '../components/pos/ApprovalPad';
 import { BoardView } from '../components/pos/BoardView';
 import { CartPanel } from '../components/pos/CartPanel';
 import { CashDrawerSheet } from '../components/pos/CashDrawerSheet';
+import { SoldOutSheet } from '../components/pos/SoldOutSheet';
 import { FloorView } from '../components/pos/FloorView';
 import { ItemSheet, ruleLabel } from '../components/pos/ItemSheet';
 import { OrdersDrawer } from '../components/pos/OrdersDrawer';
 import { Toasts, toast } from '../components/pos/Toasts';
 import { ComboArt, DishArt, initials, TagPill } from '../components/ui';
 import { post } from '../lib/api';
-import { useCanPay, useShift } from '../lib/billing';
+import { useCan, useShift } from '../lib/billing';
 import { useBoard } from '../lib/board';
 import { cartTotals, useCart, type CartLine } from '../lib/cart';
 import { useMenu, useMoney, type PosCombo, type PosItem } from '../lib/menu';
@@ -39,6 +40,7 @@ export function PosPage() {
   const [sheet, setSheet] = useState<{ item: PosItem; line?: CartLine } | null>(null);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [soldOutOpen, setSoldOutOpen] = useState(false);
   // The middle column: the menu, the live tables and bookings (Days 16–17), or the takeaway
   // and delivery board (Day 21).
   const [view, setView] = useState<View>('menu');
@@ -205,6 +207,7 @@ export function PosPage() {
         onView={setView}
         onOrders={() => setOrdersOpen(true)}
         onDrawer={() => setDrawerOpen(true)}
+        onSoldOut={() => setSoldOutOpen(true)}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -405,6 +408,7 @@ export function PosPage() {
 
       {ordersOpen && <OrdersDrawer onClose={() => setOrdersOpen(false)} />}
       {drawerOpen && <CashDrawerSheet onClose={() => setDrawerOpen(false)} />}
+      {soldOutOpen && <SoldOutSheet onClose={() => setSoldOutOpen(false)} />}
       <ApprovalPad />
       <Toasts />
     </div>
@@ -485,7 +489,7 @@ function TopBar(props: {
 }) {
   const session = useSession((s) => s.session);
   const online = useLive((s) => s.online);
-  const canPay = useCanPay();
+  const runsDrawer = useCan('drawer.manage');
   const shift = useShift();
   const orders = useOrders().data ?? [];
   const ready = orders.reduce((a, o) => a + o.readyCount, 0);
@@ -520,7 +524,7 @@ function TopBar(props: {
             </span>
           )}
         </button>
-        {canPay && !shift.isLoading && (
+        {runsDrawer && !shift.isLoading && (
           <button
             onClick={props.onDrawer}
             title={shift.data ? 'Cash drawer is open' : 'Open the cash drawer before taking money'}
@@ -565,10 +569,12 @@ function Rail(props: {
   onView: (v: View) => void;
   onOrders: () => void;
   onDrawer: () => void;
+  onSoldOut: () => void;
 }) {
   const { onOrders, onDrawer } = props;
   const { session, clear } = useSession();
-  const canPay = useCanPay();
+  const runsDrawer = useCan('drawer.manage');
+  const canSoldOut = useCan('menu.soldOut');
   const canAdmin = session?.user.role === 'OWNER' || session?.user.role === 'MANAGER';
   const ready = useBoard().data?.orders.filter((o) => o.stage === 'READY').length ?? 0;
   const nav = (on: boolean) =>
@@ -630,13 +636,23 @@ function Rail(props: {
           <Icon name="billing" size={20} />
           <span className="hidden xl:inline">Orders</span>
         </button>
-        {canPay && (
+        {runsDrawer && (
           <button
             onClick={onDrawer}
             className={`${row} w-full text-stone-200 hover:bg-espresso-700`}
           >
             <Icon name="drawer" size={20} />
             <span className="hidden xl:inline">Cash drawer</span>
+          </button>
+        )}
+        {canSoldOut && (
+          <button
+            onClick={props.onSoldOut}
+            aria-label="Sold out"
+            className={`${row} w-full text-stone-200 hover:bg-espresso-700`}
+          >
+            <Icon name="ban" size={20} />
+            <span className="hidden xl:inline">Sold out</span>
           </button>
         )}
         <Link to="/kitchen" className={`${row} text-stone-200 hover:bg-espresso-700`}>

@@ -10,6 +10,12 @@
       "maxDuration": 30
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/daily-summaries",
+      "schedule": "30 20 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",

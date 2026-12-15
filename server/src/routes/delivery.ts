@@ -1,7 +1,5 @@
 import {
-  APPROVER_ROLES,
   ORDER_ROLES,
-  PAY_ROLES,
   assignRiderSchema,
   boardStage,
   deliverSchema,
@@ -11,6 +9,7 @@ import {
 import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
+import { audit } from '../lib/audit.js';
 import { billOrder } from '../lib/bill.js';
 import { dayRange, today } from '../lib/dates.js';
 import { NO_SHIFT, openShift } from '../lib/drawer.js';
@@ -18,6 +17,7 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { lockInvoice, settle } from '../lib/invoice.js';
 import { foodLeft, lockOrder } from '../lib/kitchen.js';
 import { loadKot, loadSettings, orderInclude, serializeOrder } from '../lib/order-shape.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { riderCash } from '../lib/riders.js';
@@ -316,7 +316,7 @@ deliveryRouter.post('/orders/:id/back', staff, async (req, res) => {
  */
 deliveryRouter.post(
   '/riders/:id/settle',
-  requireRole(...PAY_ROLES),
+  requirePermission('payment.take'),
   limitApprovals,
   async (req, res) => {
     const { restaurantId, userId } = tenant(req);
@@ -324,8 +324,10 @@ deliveryRouter.post(
     const input = settleRiderSchema.parse(req.body);
     const rider = await prisma.user.findFirst({ where: { id: riderId, restaurantId } });
     if (!rider) throw notFound('Rider not found');
-    if (input.counted < input.expected)
-      await approvedBy(tenant(req), input.approvalPin, APPROVER_ROLES, 'Accepting less cash');
+    const approver =
+      input.counted < input.expected
+        ? await approvedBy(tenant(req), input.approvalPin, 'rider.short', 'Accepting less cash')
+        : null;
 
     await prisma.$transaction(async (tx) => {
       const held = await tx.$queryRaw<{ id: string; amount: number }[]>`
@@ -356,6 +358,14 @@ deliveryRouter.post(
             amount: Math.abs(diff),
             reason: `Rider ${rider.name}: cash ${diff < 0 ? 'short' : 'over'}`,
           },
+        });
+      if (diff < 0)
+        await audit(tx, restaurantId, {
+          action: 'RIDER_SHORT',
+          byId: userId,
+          approvedById: approver,
+          summary: `${rider.name} handed in less than they collected`,
+          amountPaisa: -diff,
         });
     });
     await broadcast(restaurantId, 'shift:changed', {});

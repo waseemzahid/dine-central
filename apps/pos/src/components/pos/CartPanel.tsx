@@ -1,14 +1,8 @@
-import {
-  VOID_REASONS,
-  VOID_ROLES,
-  rupeesToPaisa,
-  type Discount,
-  type OrderType,
-} from '@dine/shared';
+import { VOID_REASONS, rupeesToPaisa, type Discount, type OrderType } from '@dine/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError, api, patch, post } from '../../lib/api';
-import { withApproval, type Invoice } from '../../lib/billing';
+import { useCan, withApproval, type Invoice } from '../../lib/billing';
 import { cartTotals, useCart, type CartLine } from '../../lib/cart';
 import { pct, useFloor, useMenu, useMoney } from '../../lib/menu';
 import {
@@ -20,7 +14,6 @@ import {
   type OrderLine,
 } from '../../lib/orders';
 import { printBill, printKot } from '../../lib/print';
-import { useSession } from '../../lib/session';
 import { Icon } from '../icons';
 import { Modal, inputCls } from '../ui';
 import { BillSheet } from './BillSheet';
@@ -47,7 +40,6 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   const qc = useQueryClient();
   const settings = useMenu().data?.settings;
   const money = useMoney();
-  const user = useSession((s) => s.session?.user);
   const [sheet, setSheet] = useState<'discount' | 'table' | 'void' | null>(null);
   const [lineSheet, setLineSheet] = useState<OrderLine | null>(null);
   const [busy, setBusy] = useState<'kot' | 'hold' | 'bill' | null>(null);
@@ -67,7 +59,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   const drafts = cart.lines.length;
   const toSend = drafts + (order?.pendingCount ?? 0);
   const empty = drafts === 0 && saved.length === 0;
-  const canVoid = !!user && (VOID_ROLES as readonly string[]).includes(user.role);
+  const canVoid = useCan('order.void');
   const billed = order?.status === 'BILLED';
 
   // Keep the till in step with the saved order, whoever changed it.
@@ -480,7 +472,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               </button>
             </>
           )}
-          {cart.orderId && canVoid && !billed && (
+          {cart.orderId && !billed && (
             <>
               {' · '}
               <button onClick={() => setSheet('void')} className="font-semibold text-red-600">
@@ -689,7 +681,7 @@ function LineSheet(props: {
   const [busy, setBusy] = useState(false);
   const voided = l.status === 'VOIDED';
   const sent = l.status !== 'PENDING';
-  // Once the kitchen has it, a waiter needs a cashier's or manager's PIN to void it.
+  // Once the kitchen has it, voiding takes the permission, or the PIN of someone who has it.
   const needsPin = sent && !props.canVoidSent;
 
   async function run(fn: () => Promise<Order | unknown>) {
@@ -759,8 +751,7 @@ function LineSheet(props: {
           {needsPin && (
             <p className="mt-4 flex gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
               <Icon name="lock" size={18} className="shrink-0" />
-              The kitchen already has this, so a cashier or manager approves the void with their
-              PIN.
+              The kitchen already has this, so someone who may void food approves it with their PIN.
             </p>
           )}
           <p className="mt-5 text-sm font-bold">Why is it being voided?</p>
@@ -829,9 +820,14 @@ function VoidOrderSheet(props: { order: Order; onClose: () => void; onDone: (o: 
           onClick={async () => {
             setBusy(true);
             try {
-              props.onDone(
-                await post<Order>(`/orders/${props.order.id}/void`, { reason: reason.trim() }),
+              const voided = await withApproval((approvalPin) =>
+                post<Order>(`/orders/${props.order.id}/void`, {
+                  reason: reason.trim(),
+                  approvalPin,
+                }),
               );
+              if (voided) props.onDone(voided);
+              else setBusy(false); // PIN pad cancelled
             } catch (e) {
               toast({ text: errorText(e), tone: 'error' });
               setBusy(false);
@@ -876,6 +872,7 @@ function DiscountSheet(props: {
   onClose: () => void;
 }) {
   const money = useMoney();
+  const mayDiscount = useCan('discount.apply');
   const [kind, setKind] = useState<Discount['kind']>(props.current?.kind ?? 'percent');
   const [text, setText] = useState(
     props.current?.kind === 'flat'
@@ -907,7 +904,11 @@ function DiscountSheet(props: {
   return (
     <Modal
       title="Discount"
-      subtitle="A manager approves discounts. On a cashier or waiter till, a manager enters their PIN."
+      subtitle={
+        mayDiscount
+          ? 'Given under your name.'
+          : 'Someone who may give discounts approves it with their PIN on this till.'
+      }
       onClose={props.onClose}
       width="max-w-md"
       footer={

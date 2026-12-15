@@ -10,6 +10,7 @@ import { api, patch } from '../lib/api';
 import { keys, toRupeesText, useMoney } from '../lib/menuData';
 import { useSession } from '../lib/session';
 import { Icon } from '../components/icons';
+import { Tabs } from '../components/page';
 import { Field, Modal, btn, inputCls } from '../components/ui';
 
 // ───────────────────────── Types (from the API) ─────────────────────────
@@ -20,9 +21,12 @@ interface ModeRow {
   received: number;
   refunded: number;
   net: number;
+  tips: number;
 }
 interface BillTotals {
   bills: number;
+  guests: number;
+  averageTicket: number;
   subtotal: number;
   discount: number;
   serviceCharge: number;
@@ -48,6 +52,7 @@ interface Shift {
     refunds: number;
     payIns: number;
     payOuts: number;
+    tips: number;
     expected: number;
     counted: number | null;
     variance: number | null;
@@ -125,7 +130,7 @@ export function BillingPage() {
             {tab === 'closing' ? 'Day closing' : tab === 'bills' ? 'Bills' : 'Bill settings'}
           </h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {tab !== 'settings' && (
             <input
               type="date"
@@ -136,25 +141,15 @@ export function BillingPage() {
               className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold"
             />
           )}
-          <div role="tablist" className="flex rounded-full bg-sand p-1">
-            {(
-              [
-                ['closing', 'Day closing'],
-                ['bills', 'Bills'],
-                ['settings', 'Settings'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={`rounded-full px-4 py-2 text-sm font-bold ${tab === id ? 'bg-ink text-white' : 'text-muted'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            tabs={[
+              ['closing', 'Day closing'],
+              ['bills', 'Bills'],
+              ['settings', 'Settings'],
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
         </div>
       </div>
 
@@ -180,6 +175,7 @@ function DayClosing({ date }: { date: string }) {
   if (q.error) return <p className="text-red-600">{(q.error as Error).message}</p>;
   const d = q.data!;
   const received = d.modes.reduce((a, m) => a + m.net, 0);
+  const tips = d.modes.reduce((a, m) => a + m.tips, 0);
   const closed = d.shifts.filter((s) => s.status === 'CLOSED');
 
   return (
@@ -188,10 +184,14 @@ function DayClosing({ date }: { date: string }) {
         <Stat
           label="Net sales"
           value={money(d.bills.total)}
-          sub={`${d.bills.bills} bills paid`}
+          sub={`${d.bills.bills} bills paid, ${d.bills.guests} guests, ${money(d.bills.averageTicket)} on average`}
           accent
         />
-        <Stat label="Money received" value={money(received)} sub="all modes, after refunds" />
+        <Stat
+          label="Money received"
+          value={money(received)}
+          sub={tips ? `after refunds, plus ${money(tips)} in tips` : 'all modes, after refunds'}
+        />
         <Stat
           label="Cash variance"
           value={`${d.variance > 0 ? '+' : ''}${money(d.variance)}`}
@@ -215,8 +215,8 @@ function DayClosing({ date }: { date: string }) {
             <thead className="text-left text-xs text-muted">
               <tr>
                 <th className="pb-2 font-semibold">Mode</th>
-                <th className="pb-2 text-right font-semibold">Payments</th>
-                <th className="pb-2 text-right font-semibold">Received</th>
+                <th className="hidden pb-2 text-right font-semibold sm:table-cell">Payments</th>
+                <th className="hidden pb-2 text-right font-semibold sm:table-cell">Received</th>
                 <th className="pb-2 text-right font-semibold">Refunds</th>
                 <th className="pb-2 text-right font-semibold">Net</th>
               </tr>
@@ -225,8 +225,8 @@ function DayClosing({ date }: { date: string }) {
               {d.modes.map((m) => (
                 <tr key={m.method}>
                   <td className="py-2 font-semibold">{PAYMENT_METHOD_LABEL[m.method]}</td>
-                  <td className="py-2 text-right">{m.count}</td>
-                  <td className="py-2 text-right">{money(m.received)}</td>
+                  <td className="hidden py-2 text-right sm:table-cell">{m.count}</td>
+                  <td className="hidden py-2 text-right sm:table-cell">{money(m.received)}</td>
                   <td className="py-2 text-right text-red-600">
                     {m.refunded ? `− ${money(m.refunded)}` : ''}
                   </td>
@@ -234,9 +234,10 @@ function DayClosing({ date }: { date: string }) {
                 </tr>
               ))}
               <tr className="font-extrabold">
-                <td className="pt-3" colSpan={4}>
-                  Total
-                </td>
+                <td className="pt-3">Total</td>
+                <td className="hidden sm:table-cell" />
+                <td className="hidden sm:table-cell" />
+                <td />
                 <td className="pt-3 text-right">{money(received)}</td>
               </tr>
             </tbody>
@@ -301,6 +302,9 @@ function DayClosing({ date }: { date: string }) {
                     <td className="py-3 text-right text-xs">
                       +{money(s.cash.payIns)}
                       <br />−{money(s.cash.payOuts)}
+                      {s.cash.tips > 0 && (
+                        <span className="block text-muted">{money(s.cash.tips)} tips</span>
+                      )}
                     </td>
                     <td className="py-3 text-right font-semibold">{money(s.cash.expected)}</td>
                     <td className="py-3 text-right font-semibold">

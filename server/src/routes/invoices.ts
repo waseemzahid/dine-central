@@ -1,7 +1,6 @@
 import {
-  APPROVER_ROLES,
   ORDER_ROLES,
-  PAY_ROLES,
+  PAYMENT_METHOD_LABEL,
   allocate,
   boardStage,
   paymentSchema,
@@ -13,12 +12,14 @@ import {
 import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { approvedBy, limitApprovals } from '../lib/approval.js';
+import { audit } from '../lib/audit.js';
 import { dayRange, today } from '../lib/dates.js';
 import { NO_SHIFT, openShift } from '../lib/drawer.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { loadInvoice, lockInvoice, settle, type InvoiceLine } from '../lib/invoice.js';
 import { foodLeft } from '../lib/kitchen.js';
 import { loadKot } from '../lib/order-shape.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
@@ -29,7 +30,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  */
 export const invoiceRouter = Router();
 invoiceRouter.use(requireAuth);
-const canPay = requireRole(...PAY_ROLES);
+const canPay = requirePermission('payment.take');
 const takeOrders = requireRole(...ORDER_ROLES);
 
 const param = (req: Request, name: string) => String(req.params[name]);
@@ -115,7 +116,7 @@ invoiceRouter.get('/:id', async (req, res) => {
 /**
  * Takes money for a bill, or for one share of a split bill. Several payments in different
  * modes settle one bill (Rs 2,000 cash + Rs 1,000 JazzCash). Cash may be more than what is
- * owed: the rest is change. Once everything is paid the order closes and the table is freed.
+ * owed: the rest is change, or a tip for the staff (Day 27). Once everything is paid the order closes and the table is freed.
  */
 invoiceRouter.post('/:id/payments', canPay, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
@@ -147,6 +148,7 @@ invoiceRouter.post('/:id/payments', canPay, async (req, res) => {
       if (owed <= 0) throw conflict('That share is already paid', 'SHARE_PAID');
     }
 
+    const tip = input.tip ?? 0;
     let applied = input.amount;
     let tendered: number | null = null;
     let changeDue = 0;
@@ -154,7 +156,9 @@ invoiceRouter.post('/:id/payments', canPay, async (req, res) => {
       // Cash can be more than owed: the extra goes back as change.
       tendered = input.tendered ?? input.amount;
       applied = Math.min(input.amount, owed);
-      changeDue = tendered - applied;
+      changeDue = tendered - applied - tip;
+      if (changeDue < 0)
+        throw badRequest('The cash given does not cover the bill and the tip', 'TIP_TOO_MUCH');
     } else if (input.amount > owed) {
       throw badRequest(`Only ${(owed / 100).toFixed(2)} is left to pay`, 'OVERPAY');
     }
@@ -167,6 +171,7 @@ invoiceRouter.post('/:id/payments', canPay, async (req, res) => {
         shiftId,
         method: input.method,
         amount: applied,
+        tip,
         tendered,
         change: input.method === 'CASH' ? changeDue : null,
         reference: input.reference || null,
@@ -283,7 +288,7 @@ invoiceRouter.post('/:id/refunds', canPay, limitApprovals, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const id = param(req, 'id');
   const input = refundSchema.parse(req.body);
-  const approver = await approvedBy(tenant(req), input.approvalPin, APPROVER_ROLES, 'A refund');
+  const approver = await approvedBy(tenant(req), input.approvalPin, 'bill.refund', 'A refund');
 
   await prisma.$transaction(async (tx) => {
     if (!(await lockInvoice(tx, restaurantId, id))) throw notFound('Bill not found');
@@ -311,6 +316,16 @@ invoiceRouter.post('/:id/refunds', canPay, limitApprovals, async (req, res) => {
         takenById: userId,
         approvedById: approver,
       },
+    });
+    await audit(tx, restaurantId, {
+      action: 'REFUND',
+      byId: userId,
+      approvedById: approver,
+      order: { id: inv.orderId, orderNo: inv.orderNo },
+      invoiceNo: inv.number,
+      summary: `${PAYMENT_METHOD_LABEL[input.method]} back on ${inv.number}`,
+      amountPaisa: input.amount,
+      reason: input.reason,
     });
   });
   res.status(201).json(await announce(restaurantId, id));

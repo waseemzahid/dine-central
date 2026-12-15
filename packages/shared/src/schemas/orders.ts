@@ -19,8 +19,6 @@ export type KitchenStep = (typeof KITCHEN_STEPS)[number];
 
 /** Who may take orders. Chefs and riders only see the kitchen and delivery screens. */
 export const ORDER_ROLES = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER'] as const;
-/** Who may void a line that the kitchen already has, or a whole order. */
-export const VOID_ROLES = ['OWNER', 'MANAGER', 'CASHIER'] as const;
 /** Who works the kitchen display. Waiters may mark food Served from the till. */
 export const KITCHEN_ROLES = ['OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'CHEF'] as const;
 
@@ -144,7 +142,10 @@ export const voidSchema = z
 export type VoidInput = z.input<typeof voidSchema>;
 
 export const voidOrderSchema = z
-  .object({ reason: z.string().trim().min(3, 'Say why, in a few words').max(200) })
+  .object({
+    reason: z.string().trim().min(3, 'Say why, in a few words').max(200),
+    approvalPin: approvalPinSchema,
+  })
   .strict();
 
 export const kitchenStepSchema = z.object({ status: z.enum(KITCHEN_STEPS) }).strict();

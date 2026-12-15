@@ -17,7 +17,7 @@ const INNER = WIDTH - 2 * PAD;
 
 // The standard PDF fonts only cover Western European letters.
 const SWAP: Record<string, string> = { '–': '-', '—': '-', '‘': "'", '’': "'", '“': '"', '”': '"' };
-const clean = (s: string) =>
+export const clean = (s: string) =>
   [...s].map((c) => SWAP[c] ?? (c.charCodeAt(0) > 255 && c !== '•' ? '?' : c)).join('');
 
 type Row =
@@ -161,6 +161,8 @@ export async function receiptPdf(inv: InvoiceView): Promise<Uint8Array> {
       continue;
     }
     rows.push({ kind: 'pair', left: `Paid by ${label}`, right: money(p.amount), size: 8.5 });
+    if (p.tip)
+      rows.push({ kind: 'pair', left: '   Tip, thank you', right: money(p.tip), size: 8.5 });
     if (p.tendered && p.change)
       rows.push({
         kind: 'text',

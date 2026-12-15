@@ -15,8 +15,9 @@ import { Router, type Request } from 'express';
 import type { Prisma } from '../generated/prisma/client.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { loadSettings } from '../lib/order-shape.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
-import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
+import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
  * Ingredients, recipes and food cost (Day 23). Owners and managers only: costs and margins
@@ -28,7 +29,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  *   PUT  /api/inventory/recipes/:dishId    replaces the recipe of the dish or of one size
  */
 export const inventoryRouter = Router();
-inventoryRouter.use(requireAuth, requireRole('OWNER', 'MANAGER'));
+inventoryRouter.use(requireAuth, requirePermission('inventory.manage'));
 const param = (req: Request, name: string) => String(req.params[name]);
 
 // ───────────────────────── Ingredients ─────────────────────────

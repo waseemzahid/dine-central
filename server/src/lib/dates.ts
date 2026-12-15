@@ -1,4 +1,5 @@
 import { badRequest } from './errors.js';
+import { prisma } from './prisma.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -38,4 +39,24 @@ export function dayRange(date: string, timeZone: string): { from: Date; to: Date
 /** Today's date (YYYY-MM-DD) in the restaurant's time zone. */
 export function today(timeZone: string, at = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(at);
+}
+
+const MIN = 60 * 1000;
+/** A moment so many minutes after midnight of `date` in restaurant time. */
+export const atMinute = (date: string, minute: number, timeZone: string) =>
+  new Date(dayRange(date, timeZone).from.getTime() + minute * MIN);
+
+/** "6:30 PM" in restaurant time, for messages and the activity log. */
+export const clockText = (at: Date, timeZone: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })
+    .format(at)
+    .replace(/\s/g, ' '); // newer Node versions put a narrow no-break space before AM / PM
+
+/** Which clock the restaurant lives by. */
+export async function timezoneOf(restaurantId: string) {
+  const s = await prisma.restaurantSettings.findUnique({
+    where: { restaurantId },
+    select: { timezone: true },
+  });
+  return s?.timezone ?? 'Asia/Karachi';
 }

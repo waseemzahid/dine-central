@@ -16,6 +16,8 @@ import { GuestsPage } from './pages/GuestsPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { MenuPage } from './pages/MenuPage';
 import { ReservationsPage } from './pages/ReservationsPage';
+import { RevenuePage } from './pages/RevenuePage';
+import { StaffPage } from './pages/StaffPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -61,6 +63,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/guests" element={<GuestsPage />} />
             <Route path="/delivery" element={<DeliveryPage />} />
             <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/staff" element={<StaffPage />} />
+            <Route path="/revenue" element={<RevenuePage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

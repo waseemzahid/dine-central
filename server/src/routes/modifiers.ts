@@ -8,9 +8,10 @@ import {
 import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.js';
 import { groupInclude, serializeGroup } from '../lib/menu-shape.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma, type Prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
-import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
+import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
  * Add-on groups (Day 5): "Spice level — pick 1", "Extras — pick up to 3".
@@ -18,7 +19,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  */
 export const modifierRouter = Router();
 modifierRouter.use(requireAuth);
-const canEdit = requireRole('OWNER', 'MANAGER');
+const canEdit = requirePermission('menu.edit');
 const idParam = z.object({ id: z.uuid() });
 
 async function ownedGroup(restaurantId: string, id: string) {
@@ -112,7 +113,7 @@ modifierRouter.patch('/:id', canEdit, async (req, res) => {
 /** Sold-out for a single add-on ("no fries today"). */
 modifierRouter.patch(
   '/modifiers/:id/availability',
-  requireRole('OWNER', 'MANAGER', 'CASHIER', 'CHEF'),
+  requirePermission('menu.soldOut'),
   async (req, res) => {
     const { restaurantId } = tenant(req);
     const { id } = idParam.parse(req.params);

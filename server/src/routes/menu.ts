@@ -21,10 +21,11 @@ import {
   serializeGroup,
   serializeItem,
 } from '../lib/menu-shape.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma, type Prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { saveImage } from '../lib/storage.js';
-import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
+import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
  * Menu management.
@@ -38,8 +39,8 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  */
 export const menuRouter = Router();
 menuRouter.use(requireAuth);
-const canEdit = requireRole('OWNER', 'MANAGER');
-const canToggleStock = requireRole('OWNER', 'MANAGER', 'CASHIER', 'CHEF');
+const canEdit = requirePermission('menu.edit');
+const canToggleStock = requirePermission('menu.soldOut');
 
 const idParam = z.object({ id: z.uuid() });
 

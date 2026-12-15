@@ -136,6 +136,7 @@ export function PrintBillPage() {
         ) : (
           <div key={p.id}>
             <Pair left={`Paid by ${PAYMENT_METHOD_LABEL[p.method]}`} right={money(p.amount)} />
+            {p.tip > 0 && <Pair left="  Tip, thank you" right={money(p.tip)} />}
             {p.tendered !== null && p.change ? (
               <p className="pl-4 text-[11px]">
                 Given {money(p.tendered)} · change {money(p.change)}

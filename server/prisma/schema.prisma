@@ -83,6 +83,10 @@ model Restaurant {
   purchaseLines   PurchaseLine[]
   goodsReceipts   GoodsReceipt[]
   goodsLines      GoodsLine[]
+  rosterShifts    RosterShift[]
+  attendance      Attendance[]
+  auditLogs       AuditLog[]
+  dailySummaries  DailySummary[]
 
   @@map("restaurants")
 }
@@ -191,6 +195,10 @@ model User {
   stockCounts       StockCount[]
   purchaseOrders    PurchaseOrder[]
   goodsReceipts     GoodsReceipt[]
+  rosterShifts      RosterShift[]
+  attendance        Attendance[]
+  auditBy           AuditLog[]      @relation("AuditBy")
+  auditApproved     AuditLog[]      @relation("AuditApprovedBy")
 
   @@unique([restaurantId, pinHash])
   @@index([restaurantId])
@@ -209,6 +217,87 @@ model RolePermission {
 
   @@unique([restaurantId, role, permission])
   @@map("permissions")
+}
+
+/// A planned shift (Day 26). Minutes count from midnight of `date` in restaurant time, so
+/// 18:00 to 02:00 is 1080 to 1560 and belongs to the day it starts.
+model RosterShift {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  userId       String   @map("user_id")
+  date         String // 2026-12-05
+  startMin     Int      @map("start_min")
+  endMin       Int      @map("end_min")
+  note         String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, startMin])
+  @@index([restaurantId, date])
+  @@map("roster_shifts")
+}
+
+/// Clock-in and clock-out by PIN (Day 27). No clockOut: still at work.
+model Attendance {
+  id           String    @id @default(uuid())
+  restaurantId String    @map("restaurant_id")
+  userId       String    @map("user_id")
+  clockIn      DateTime  @default(now()) @map("clock_in")
+  clockOut     DateTime? @map("clock_out")
+  corrected    Boolean   @default(false) // a manager typed or changed the times
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, clockIn])
+  @@index([userId, clockOut])
+  @@map("attendance")
+}
+
+/// Who voided, discounted or refunded what, and who approved it (Day 27). Rows are only ever
+/// added, in the same transaction as the change itself.
+model AuditLog {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  action       String // AUDIT_ACTIONS in packages/shared
+  byId         String   @map("by_id")
+  approvedById String?  @map("approved_by_id") // someone else's PIN; null: their own say-so
+  orderId      String?  @map("order_id")
+  orderNo      Int?     @map("order_no")
+  invoiceNo    String?  @map("invoice_no")
+  summary      String // "2 x Seekh Kebab", "10%", "Ali Raza: Waiter to Cashier"
+  amountPaisa  Int?     @map("amount_paisa")
+  reason       String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  by         User       @relation("AuditBy", fields: [byId], references: [id])
+  approvedBy User?      @relation("AuditApprovedBy", fields: [approvedById], references: [id])
+  order      Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, createdAt])
+  @@map("audit_logs")
+}
+
+/// One finished day of sales, added up once (Day 29) so a quarter loads as ninety small rows.
+/// Filled nightly, and by any report that finds a day missing. Today is always worked out live.
+model DailySummary {
+  id           String   @id @default(uuid())
+  restaurantId String   @map("restaurant_id")
+  date         String // 2026-12-05, restaurant time
+  sales        Int // bills paid that day, as on the day closing report
+  bills        Int
+  guests       Int
+  data         Json // DayFigures in server/src/lib/daily.ts
+  version      Int // SUMMARY_VERSION when it was written; older rows are worked out again
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, date])
+  @@map("daily_summaries")
 }
 
 model RefreshToken {
@@ -511,6 +600,7 @@ model Order {
   rider              User?        @relation("OrderRider", fields: [riderId], references: [id])
   items              OrderItem[]
   kots               Kot[]
+  auditLogs          AuditLog[]
 
   @@unique([restaurantId, orderNo])
   @@index([guestId])
@@ -765,6 +855,7 @@ model Payment {
   kind          PaymentKind   @default(PAYMENT)
   method        PaymentMethod
   amount        Int // applied to the bill (cash: what was given minus the change)
+  tip           Int           @default(0) // on top of the bill, for the staff who served it
   tendered      Int? // cash handed over
   change        Int? // cash given back
   reference     String? // card slip / JazzCash / EasyPaisa / bank transaction id

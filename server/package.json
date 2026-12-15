@@ -29,6 +29,7 @@
     "jsonwebtoken": "^9.0.2",
     "pdf-lib": "^1.17.1",
     "socket.io": "^4.8.4",
+    "write-excel-file": "^4.1.17",
     "zod": "^4.1.0"
   },
   "devDependencies": {

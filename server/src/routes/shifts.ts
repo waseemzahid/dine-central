@@ -1,18 +1,22 @@
-import { PAY_ROLES, cashMovementSchema, closeShiftSchema, openShiftSchema } from '@dine/shared';
+import { cashMovementSchema, closeShiftSchema, openShiftSchema } from '@dine/shared';
 import { Router, type Request } from 'express';
 import { dayRange, today } from '../lib/dates.js';
 import { conflict, notFound } from '../lib/errors.js';
+import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { billSummary, salesByMode, shiftReport } from '../lib/shift-report.js';
-import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
+import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
  * The cash drawer (Day 15): open a shift with a float, pay in / pay out during the day, then
  * count the cash and close. One drawer is open per restaurant at a time.
  */
 export const shiftRouter = Router();
-shiftRouter.use(requireAuth, requireRole(...PAY_ROLES));
+shiftRouter.use(requireAuth);
+/** Whoever takes money sees whether the drawer is open; running it is a permission of its own. */
+const seeDrawer = requirePermission('drawer.manage', 'payment.take');
+const runDrawer = requirePermission('drawer.manage');
 const param = (req: Request, name: string) => String(req.params[name]);
 
 async function ownShift(restaurantId: string, id: string) {
@@ -22,7 +26,7 @@ async function ownShift(restaurantId: string, id: string) {
 }
 
 /** The open drawer with its running totals, or null. */
-shiftRouter.get('/current', async (req, res) => {
+shiftRouter.get('/current', seeDrawer, async (req, res) => {
   const { restaurantId } = tenant(req);
   const open = await prisma.shift.findFirst({
     where: { restaurantId, status: 'OPEN' },
@@ -31,7 +35,7 @@ shiftRouter.get('/current', async (req, res) => {
   res.json(open ? await shiftReport(open.id) : null);
 });
 
-shiftRouter.post('/', async (req, res) => {
+shiftRouter.post('/', runDrawer, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const { openingFloat } = openShiftSchema.parse(req.body);
   const id = await prisma.$transaction(async (tx) => {
@@ -49,7 +53,7 @@ shiftRouter.post('/', async (req, res) => {
 });
 
 /** Cash put in (change top-up) or taken out (paying a supplier) with a reason. */
-shiftRouter.post('/:id/movements', async (req, res) => {
+shiftRouter.post('/:id/movements', runDrawer, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const shift = await ownShift(restaurantId, param(req, 'id'));
   if (shift.status !== 'OPEN') throw conflict('This shift is closed', 'SHIFT_CLOSED');
@@ -62,7 +66,7 @@ shiftRouter.post('/:id/movements', async (req, res) => {
 });
 
 /** Day closing: the counted cash against what should be there. */
-shiftRouter.post('/:id/close', async (req, res) => {
+shiftRouter.post('/:id/close', runDrawer, async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const id = param(req, 'id');
   const input = closeShiftSchema.parse(req.body);
@@ -91,7 +95,7 @@ shiftRouter.post('/:id/close', async (req, res) => {
   res.json(await shiftReport(id));
 });
 
-shiftRouter.get('/:id', async (req, res) => {
+shiftRouter.get('/:id', runDrawer, async (req, res) => {
   const { restaurantId } = tenant(req);
   const shift = await ownShift(restaurantId, param(req, 'id'));
   res.json(await shiftReport(shift.id));
@@ -101,7 +105,7 @@ shiftRouter.get('/:id', async (req, res) => {
  * Day closing report for the back office: every shift opened that day, money by mode, the
  * bills settled and their tax breakdown. ?date=2026-12-05 (restaurant time; default today)
  */
-shiftRouter.get('/', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+shiftRouter.get('/', requirePermission('reports.view'), async (req, res) => {
   const { restaurantId } = tenant(req);
   const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId } });
   const tz = settings?.timezone ?? 'Asia/Karachi';

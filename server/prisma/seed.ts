@@ -1,10 +1,13 @@
 /**
- * Demo data: 1 restaurant, 5 users, 20 dishes with recipes, 2 floor areas with 12 tables,
- * a few guests and bookings, opening stock, two suppliers and a purchase order.
+ * Demo data: 1 restaurant, 7 users, 20 dishes with recipes, 2 floor areas with 12 tables,
+ * a few guests and bookings, opening stock, two suppliers, a purchase order, and 60 days of
+ * past sales with a roster and clocked hours (demo-history.ts).
  * Safe to run again: it deletes and recreates the demo restaurant.
  *
  *   Owner login : owner@demo.dinecentral.pk / demo1234
- *   Staff PINs  : cashier 1111, waiter 2222, chef 3333, rider 4444   (restaurant slug: demo)
+ *   Manager     : manager@demo.dinecentral.pk / demo1234
+ *   Staff PINs  : cashier 1111, waiters 2222 and 5555, chef 3333, rider 4444   (slug: demo)
+ *   Approval    : owner 9999, manager 8888
  */
 import bcrypt from 'bcryptjs';
 import { UNIT_INFO, toBase, type Unit } from '@dine/shared';
@@ -12,6 +15,7 @@ import { ensurePlans, TRIAL_DAYS } from '../src/lib/plans.js';
 import { prisma, type Tag } from '../src/lib/prisma.js';
 import { moveStock } from '../src/lib/stock.js';
 import { hashPin } from '../src/lib/tokens.js';
+import { addHistory } from './demo-history.js';
 
 const rs = (rupees: number) => Math.round(rupees * 100); // seed prices are whole rupees
 
@@ -253,7 +257,9 @@ async function main() {
   const basic = await prisma.plan.findUniqueOrThrow({ where: { code: 'BASIC' } });
 
   await prisma.restaurant.deleteMany({ where: { slug: 'demo' } });
-  await prisma.user.deleteMany({ where: { email: 'owner@demo.dinecentral.pk' } });
+  await prisma.user.deleteMany({
+    where: { email: { in: ['owner@demo.dinecentral.pk', 'manager@demo.dinecentral.pk'] } },
+  });
 
   const restaurant = await prisma.restaurant.create({
     data: {
@@ -292,8 +298,23 @@ async function main() {
         // Approves discounts, reopened bills and refunds on the till (it does not sign in).
         pinHash: hashPin(restaurantId, '9999'),
       },
+      {
+        restaurantId,
+        name: 'Nadia Iqbal',
+        role: 'MANAGER',
+        phone: '03001119988',
+        email: 'manager@demo.dinecentral.pk',
+        passwordHash: await bcrypt.hash('demo1234', 12),
+        pinHash: hashPin(restaurantId, '8888'),
+      },
       { restaurantId, name: 'Sana Malik', role: 'CASHIER', pinHash: hashPin(restaurantId, '1111') },
       { restaurantId, name: 'Ali Raza', role: 'WAITER', pinHash: hashPin(restaurantId, '2222') },
+      {
+        restaurantId,
+        name: 'Hassan Javed',
+        role: 'WAITER',
+        pinHash: hashPin(restaurantId, '5555'),
+      },
       {
         restaurantId,
         name: 'Imran Siddiqui',
@@ -610,9 +631,10 @@ async function main() {
     });
   });
 
+  const history = await addHistory(restaurantId);
   const users = await prisma.user.count({ where: { restaurantId } });
   console.log(
-    `Seeded "${restaurant.name}" (slug: demo): ${users} users, ${dishCount} dishes, ${capacities.length} tables`,
+    `Seeded "${restaurant.name}" (slug: demo): ${users} users, ${dishCount} dishes, ${capacities.length} tables, ${history.orders} orders over ${history.days} days`,
   );
 }
 

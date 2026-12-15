@@ -1,5 +1,6 @@
 export * from './money.js';
 export * from './roles.js';
+export * from './permissions.js';
 export * from './schemas/auth.js';
 export * from './schemas/settings.js';
 export * from './schemas/menu.js';
@@ -11,3 +12,5 @@ export * from './schemas/guests.js';
 export * from './schemas/delivery.js';
 export * from './schemas/inventory.js';
 export * from './schemas/stock.js';
+export * from './schemas/staff.js';
+export * from './schemas/reports.js';
