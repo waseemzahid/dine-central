@@ -1,8 +1,41 @@
-import { RESERVED_BEFORE_MIN, RESERVED_GRACE_MIN, type TableState } from '@dine/shared';
+import {
+  layOut,
+  RESERVED_BEFORE_MIN,
+  RESERVED_GRACE_MIN,
+  type PlanTable,
+  type TableState,
+} from '@dine/shared';
 import { prisma } from './prisma.js';
 import { ON_TABLE } from './tables.js';
 
 const MIN = 60 * 1000;
+
+/** A floor's drawing: its size (tall enough for every table) and its portions. */
+export function planOf(a: {
+  id: string;
+  name: string;
+  sortOrder: number;
+  planW: number;
+  planH: number;
+  zones: { id: string; name: string; posX: number; posY: number; width: number; height: number }[];
+  tables: readonly PlanTable[];
+}) {
+  return {
+    id: a.id,
+    name: a.name,
+    sortOrder: a.sortOrder,
+    planW: a.planW,
+    planH: layOut(a.tables, { w: a.planW, h: a.planH }).h,
+    zones: a.zones.map((z) => ({
+      id: z.id,
+      name: z.name,
+      x: z.posX,
+      y: z.posY,
+      w: z.width,
+      h: z.height,
+    })),
+  };
+}
 
 /** The live map: each table's state, its order and its next booking. See routes/floor.ts. */
 export async function floorMap(restaurantId: string) {
@@ -12,10 +45,19 @@ export async function floorMap(restaurantId: string) {
       where: { restaurantId },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       include: {
+        zones: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] },
         tables: {
           where: { isActive: true },
           orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
-          select: { id: true, label: true, capacity: true },
+          select: {
+            id: true,
+            label: true,
+            capacity: true,
+            shape: true,
+            rotated: true,
+            posX: true,
+            posY: true,
+          },
         },
       },
     }),
@@ -62,9 +104,9 @@ export async function floorMap(restaurantId: string) {
   const bookingFor = new Map<string | null, (typeof bookings)[number]>();
   for (const b of bookings) if (!bookingFor.has(b.tableId)) bookingFor.set(b.tableId, b);
 
-  return areas.map(({ restaurantId: _r, ...a }) => ({
-    ...a,
-    tables: a.tables.map((t) => {
+  return areas.map((a) => ({
+    ...planOf(a),
+    tables: layOut(a.tables, { w: a.planW, h: a.planH }).placed.map(({ posX, posY, ...t }) => {
       const o = orderOn.get(t.id);
       const r = bookingFor.get(t.id);
       const state: TableState = o

@@ -54,6 +54,7 @@ export interface ComboItem {
   variantId: string | null;
   quantity: number;
   name: string;
+  imageUrl: string | null;
   variantName: string | null;
   ready: boolean;
 }

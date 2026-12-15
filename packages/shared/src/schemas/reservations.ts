@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PLAN_MAX, PLAN_MIN, TABLE_SHAPES, ZONE_MIN } from '../floor-plan.js';
 import type { Role } from '../roles.js';
 import { approvalPinSchema, PAYMENT_METHODS } from './billing.js';
 
@@ -16,8 +17,47 @@ export const RESERVED_BEFORE_MIN = 60;
 /** ...until this long after, if the guests have not arrived. */
 export const RESERVED_GRACE_MIN = 30;
 
+const cell = z.number().int().min(0).max(200);
+
+/** A floor (Ground floor, Rooftop): one drawn plan with its tables. */
 export const areaSchema = z
-  .object({ name: z.string().trim().min(1, 'Name the area').max(40) })
+  .object({ name: z.string().trim().min(1, 'Name the floor').max(40) })
+  .strict();
+export const updateAreaSchema = areaSchema
+  .extend({
+    planW: z.number().int().min(PLAN_MIN.w).max(PLAN_MAX.w),
+    planH: z.number().int().min(PLAN_MIN.h).max(PLAN_MAX.h),
+  })
+  .partial()
+  .strict();
+
+/** A portion: a named part of a floor, such as Family hall or Smoking. */
+export const zoneSchema = z
+  .object({ name: z.string().trim().min(1, 'Name the portion').max(40) })
+  .strict();
+
+/** What was dragged on one floor: where tables and portions now are. */
+export const layoutSchema = z
+  .object({
+    tables: z
+      .array(z.object({ id: z.uuid(), x: cell, y: cell }).strict())
+      .max(300)
+      .default([]),
+    zones: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            x: cell,
+            y: cell,
+            w: cell.min(ZONE_MIN.w),
+            h: cell.min(ZONE_MIN.h),
+          })
+          .strict(),
+      )
+      .max(50)
+      .default([]),
+  })
   .strict();
 
 export const tableSchema = z
@@ -25,11 +65,12 @@ export const tableSchema = z
     areaId: z.uuid(),
     label: z.string().trim().min(1, 'Give the table a name').max(12),
     capacity: z.number().int().min(1).max(50),
+    shape: z.enum(TABLE_SHAPES).optional(),
   })
   .strict();
 export const updateTableSchema = tableSchema
   .partial()
-  .extend({ isActive: z.boolean().optional() })
+  .extend({ isActive: z.boolean().optional(), rotated: z.boolean().optional() })
   .strict();
 
 // Reordering areas or tables uses reorderSchema from ./menu.ts (ids, first to last).

@@ -1,6 +1,7 @@
 import { SOURCE_LABEL, type ReservationStatus } from '@dine/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { BookingForm } from '../components/bookings/BookingForm';
 import {
   ACTION,
@@ -10,56 +11,35 @@ import {
   localDay,
   refreshBookings,
   time,
-  useFloorSetup,
   type BookingCore,
-  type SetupArea,
-  type SetupTable,
 } from '../components/bookings/data';
-import { api, del, patch, post } from '../lib/api';
+import { PageHead } from '../components/page';
+import { api, patch, post } from '../lib/api';
 import { useMoney } from '../lib/menuData';
 import { useSession } from '../lib/session';
 import { Icon } from '../components/icons';
-import { btn, inputCls } from '../components/ui';
+import { btn } from '../components/ui';
 
 interface Booking extends BookingCore {
   deposit: { paid: number; held: number; refunded: number; onBill: boolean };
 }
 
 /**
- * Reservations in the back office (Days 16–17): the floor plan (areas, tables, seats) and
- * the bookings of any day. Seating happens on the till, where the order opens.
+ * Reservations in the back office (Day 17): the bookings of any day. Seating happens on the
+ * till, where the order opens. The tables are drawn on the Floor plan page.
  */
 export function ReservationsPage() {
-  const [tab, setTab] = useState<'bookings' | 'floor'>('bookings');
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-brand-600">Reservations</p>
-          <h1 className="text-3xl font-extrabold tracking-tight">
-            {tab === 'bookings' ? 'Bookings' : 'Floor plan'}
-          </h1>
-        </div>
-        <div role="tablist" className="flex rounded-full bg-sand p-1">
-          {(
-            [
-              ['bookings', 'Bookings'],
-              ['floor', 'Floor plan'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={`rounded-full px-4 py-2 text-sm font-bold ${tab === id ? 'bg-ink text-white' : 'text-muted'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <PageHead kicker="Reservations" title="Bookings">
+        <Link to="/floor" className={btn.secondary}>
+          <Icon name="table" size={16} /> Floor plan
+        </Link>
+      </PageHead>
+      <div className="mt-6 space-y-5">
+        <Bookings />
+        <TurnTime />
       </div>
-      <div className="mt-6">{tab === 'bookings' ? <Bookings /> : <FloorPlan />}</div>
     </div>
   );
 }
@@ -267,87 +247,6 @@ function Bookings() {
   );
 }
 
-// ───────────────────────── Floor plan (Day 16) ─────────────────────────
-
-function FloorPlan() {
-  const qc = useQueryClient();
-  const setup = useFloorSetup();
-  const [error, setError] = useState<string | null>(null);
-  const [newArea, setNewArea] = useState('');
-  const refresh = () => void qc.invalidateQueries({ queryKey: ['floor-setup'] });
-  const run = async (fn: () => Promise<unknown>) => {
-    setError(null);
-    try {
-      await fn();
-      refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-  const areas = setup.data ?? [];
-  const seats = areas
-    .flatMap((a) => a.tables)
-    .filter((t) => t.isActive)
-    .reduce((s, t) => s + t.capacity, 0);
-  const tableCount = areas.flatMap((a) => a.tables).filter((t) => t.isActive).length;
-
-  function moveArea(i: number, by: number) {
-    const ids = areas.map((a) => a.id);
-    const [id] = ids.splice(i, 1);
-    ids.splice(i + by, 0, id!);
-    void run(() => api('/floor/areas/order', { method: 'PUT', body: JSON.stringify({ ids }) }));
-  }
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-muted">
-          {areas.length} areas · {tableCount} tables · {seats} seats. Changes show on every till at
-          once.
-        </p>
-        <form
-          className="ml-auto flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!newArea.trim()) return;
-            void run(() => post('/floor/areas', { name: newArea.trim() })).then(() =>
-              setNewArea(''),
-            );
-          }}
-        >
-          <input
-            value={newArea}
-            onChange={(e) => setNewArea(e.target.value)}
-            placeholder="New area, e.g. Rooftop"
-            aria-label="New area"
-            className={`${inputCls} w-56`}
-          />
-          <button
-            className={`${btn.primary} shrink-0 whitespace-nowrap`}
-            disabled={!newArea.trim()}
-          >
-            <Icon name="plus" size={16} /> Add area
-          </button>
-        </form>
-      </div>
-      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <TurnTime />
-      {setup.isLoading && <div className="h-40 animate-pulse rounded-3xl bg-white" />}
-      {areas.map((a, i) => (
-        <AreaCard
-          key={a.id}
-          area={a}
-          areas={areas}
-          first={i === 0}
-          last={i === areas.length - 1}
-          onMove={(by) => moveArea(i, by)}
-          run={run}
-        />
-      ))}
-    </div>
-  );
-}
-
 /** How long a party keeps a table: the default length of a booking (Day 19). */
 function TurnTime() {
   const qc = useQueryClient();
@@ -391,210 +290,6 @@ function TurnTime() {
       </span>
       {error && <span className="text-red-600">{error}</span>}
     </label>
-  );
-}
-
-function AreaCard(props: {
-  area: SetupArea;
-  areas: SetupArea[];
-  first: boolean;
-  last: boolean;
-  onMove: (by: number) => void;
-  run: (fn: () => Promise<unknown>) => Promise<void>;
-}) {
-  const a = props.area;
-  const [label, setLabel] = useState('');
-  const [capacity, setCapacity] = useState('4');
-  const active = a.tables.filter((t) => t.isActive);
-  const hidden = a.tables.filter((t) => !t.isActive);
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          defaultValue={a.name}
-          onBlur={(e) =>
-            e.target.value.trim() &&
-            e.target.value !== a.name &&
-            void props.run(() => patch(`/floor/areas/${a.id}`, { name: e.target.value.trim() }))
-          }
-          aria-label="Area name"
-          className="rounded-xl border border-transparent px-2 py-1 text-xl font-extrabold tracking-tight hover:border-line focus:border-brand-400 focus:outline-none"
-        />
-        <span className="text-sm text-muted">
-          {active.length} tables · {active.reduce((s, t) => s + t.capacity, 0)} seats
-        </span>
-        <span className="ml-auto flex gap-1">
-          <IconBtn
-            label="Move up"
-            disabled={props.first}
-            onClick={() => props.onMove(-1)}
-            icon="chevronDown"
-            flip
-          />
-          <IconBtn
-            label="Move down"
-            disabled={props.last}
-            onClick={() => props.onMove(1)}
-            icon="chevronDown"
-          />
-          <IconBtn
-            label="Delete area"
-            disabled={a.tables.length > 0}
-            onClick={() =>
-              confirm(`Delete ${a.name}?`) && void props.run(() => del(`/floor/areas/${a.id}`))
-            }
-            icon="trash"
-          />
-        </span>
-      </div>
-
-      <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3">
-        {active.map((t) => (
-          <TableTile key={t.id} table={t} areas={props.areas} run={props.run} />
-        ))}
-        <form
-          className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-line p-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!label.trim()) return;
-            void props
-              .run(() =>
-                post('/floor/tables', {
-                  areaId: a.id,
-                  label: label.trim(),
-                  capacity: Number(capacity) || 2,
-                }),
-              )
-              .then(() => setLabel(''));
-          }}
-        >
-          <input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="Table name, e.g. T13"
-            aria-label={`New table in ${a.name}`}
-            className={`${inputCls} py-1.5`}
-          />
-          <div className="flex gap-2">
-            <input
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              type="number"
-              min={1}
-              max={50}
-              aria-label="Seats"
-              className={`${inputCls} py-1.5`}
-            />
-            <button className={`${btn.secondary} px-3 py-1.5`} disabled={!label.trim()}>
-              <Icon name="plus" size={14} /> Add
-            </button>
-          </div>
-        </form>
-      </div>
-      {hidden.length > 0 && (
-        <p className="mt-3 text-sm text-muted">
-          Hidden (kept for old bills):{' '}
-          {hidden.map((t) => (
-            <button
-              key={t.id}
-              onClick={() =>
-                void props.run(() => patch(`/floor/tables/${t.id}`, { isActive: true }))
-              }
-              className="mr-2 font-semibold text-brand-600 underline-offset-2 hover:underline"
-            >
-              {t.label} (show)
-            </button>
-          ))}
-        </p>
-      )}
-    </Card>
-  );
-}
-
-function TableTile(props: {
-  table: SetupTable;
-  areas: SetupArea[];
-  run: (fn: () => Promise<unknown>) => Promise<void>;
-}) {
-  const t = props.table;
-  const save = (data: object) => void props.run(() => patch(`/floor/tables/${t.id}`, data));
-  return (
-    <div className="rounded-2xl border border-line bg-cream p-3">
-      <div className="flex items-center gap-2">
-        <input
-          defaultValue={t.label}
-          onBlur={(e) =>
-            e.target.value.trim() &&
-            e.target.value !== t.label &&
-            save({ label: e.target.value.trim() })
-          }
-          aria-label="Table name"
-          className="w-20 rounded-lg border border-transparent bg-transparent px-1 text-lg font-extrabold hover:border-line focus:border-brand-400 focus:bg-white focus:outline-none"
-        />
-        <button
-          onClick={() =>
-            confirm(`Remove table ${t.label}?`) &&
-            void props.run(() => del(`/floor/tables/${t.id}`))
-          }
-          aria-label={`Remove ${t.label}`}
-          className="ml-auto rounded-full p-1.5 text-muted hover:bg-white hover:text-red-600"
-        >
-          <Icon name="trash" size={15} />
-        </button>
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-sm">
-        <label className="flex items-center gap-1.5 text-muted">
-          <Icon name="guests" size={14} />
-          <input
-            defaultValue={t.capacity}
-            type="number"
-            min={1}
-            max={50}
-            onBlur={(e) =>
-              Number(e.target.value) !== t.capacity &&
-              Number(e.target.value) > 0 &&
-              save({ capacity: Number(e.target.value) })
-            }
-            aria-label={`Seats at ${t.label}`}
-            className="w-14 rounded-lg border border-line bg-white px-2 py-1 text-ink"
-          />
-        </label>
-        {props.areas.length > 1 && (
-          <select
-            value={t.areaId}
-            onChange={(e) => save({ areaId: e.target.value })}
-            aria-label={`Area of ${t.label}`}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-white px-1.5 py-1 text-xs"
-          >
-            {props.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function IconBtn(props: {
-  label: string;
-  icon: 'chevronDown' | 'trash';
-  onClick: () => void;
-  disabled?: boolean;
-  flip?: boolean;
-}) {
-  return (
-    <button
-      aria-label={props.label}
-      title={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="rounded-full p-2 text-muted hover:bg-sand hover:text-ink disabled:opacity-30"
-    >
-      <Icon name={props.icon} size={16} className={props.flip ? 'rotate-180' : ''} />
-    </button>
   );
 }
 

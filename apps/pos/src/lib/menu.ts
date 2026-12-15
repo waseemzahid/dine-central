@@ -1,4 +1,4 @@
-import { formatPaisa, type TableState, type Tag } from '@dine/shared';
+import { formatPaisa, type Rect, type TableShape, type TableState, type Tag } from '@dine/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
@@ -39,7 +39,7 @@ export interface PosCombo {
   description: string | null;
   pricePaisa: number;
   imageUrl: string | null;
-  items: { name: string; variantName: string | null; quantity: number }[];
+  items: { name: string; imageUrl: string | null; variantName: string | null; quantity: number }[];
 }
 export interface PosSettings {
   currencySymbol: string;
@@ -67,10 +67,12 @@ export const useMenu = () =>
   });
 
 /** GET /api/floor: the live table map (Day 16). */
-export interface FloorTable {
+export interface FloorTable extends Rect {
   id: string;
   label: string;
   capacity: number;
+  shape: TableShape;
+  rotated: boolean;
   /** Worked out by the server from the table's orders and bookings. */
   state: TableState;
   status: TableState;
@@ -100,6 +102,10 @@ export interface FloorTable {
 export interface FloorArea {
   id: string;
   name: string;
+  /** The size of its plan in grid cells, and the portions drawn on it. */
+  planW: number;
+  planH: number;
+  zones: (Rect & { id: string; name: string })[];
   tables: FloorTable[];
 }
 /** Live: order, booking and floor events refetch it; the interval is a safety net. */

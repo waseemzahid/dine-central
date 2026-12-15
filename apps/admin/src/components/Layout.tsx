@@ -27,10 +27,11 @@ interface Module {
   needs?: Permission[];
 }
 
-/** The thirteen modules from the overview deck. */
+/** The thirteen modules from the overview deck, and the floor plan. */
 const MODULES: Module[] = [
   { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
   { label: 'Reservations', icon: 'reservations', to: '/reservations' },
+  { label: 'Floor plan', icon: 'table', to: '/floor' },
   { label: 'Calendar', icon: 'calendar', to: '/calendar' },
   { label: 'Guests & Orders', icon: 'guests', to: '/guests' },
   { label: 'Point of Sale', icon: 'pos', href: POS_URL },

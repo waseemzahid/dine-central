@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isDishPhoto } from '../dish-photos.js';
 
 /** A price in paisa. Capped at Rs 1,000,000 so a typo cannot create an absurd price. */
 export const paisaSchema = z.number().int().min(0).max(100_000_000);
@@ -14,8 +15,8 @@ const imageUrl = z
   .string()
   .max(500)
   .refine(
-    (u) => u.startsWith(UPLOADS_PREFIX) || u.startsWith('https://'),
-    'Image must be an uploaded file or an https:// link',
+    (u) => u.startsWith(UPLOADS_PREFIX) || u.startsWith('https://') || isDishPhoto(u),
+    'Image must be an uploaded file, a photo from the library or an https:// link',
   );
 
 // ───────────── Categories ─────────────

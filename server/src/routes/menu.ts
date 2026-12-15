@@ -6,6 +6,7 @@ import {
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
   reorderSchema,
+  suggestDishPhoto,
   updateCategorySchema,
   updateMenuItemSchema,
   type Tag,
@@ -397,6 +398,32 @@ menuRouter.delete('/items/:id', canEdit, async (req, res) => {
 });
 
 // ───────────────────────── Photos ─────────────────────────
+
+/**
+ * Gives every dish without a photo the one from the app's library that fits its name. Dishes that
+ * have a photo, or whose name fits none, are left alone.
+ */
+menuRouter.post('/images/library', canEdit, async (req, res) => {
+  const { restaurantId } = tenant(req);
+  const bare = await prisma.menuItem.findMany({
+    where: { restaurantId, isActive: true, imageUrl: null },
+    select: { id: true, name: true },
+  });
+  const fits = bare.flatMap((d) => {
+    const imageUrl = suggestDishPhoto(d.name);
+    return imageUrl ? [{ id: d.id, imageUrl }] : [];
+  });
+  await prisma.$transaction(
+    fits.map((f) =>
+      prisma.menuItem.updateMany({
+        where: { id: f.id, restaurantId, imageUrl: null },
+        data: { imageUrl: f.imageUrl },
+      }),
+    ),
+  );
+  if (fits.length) await broadcast(restaurantId, 'menu:changed', {});
+  res.json({ added: fits.length, without: bare.length - fits.length });
+});
 
 /**
  * Upload a dish photo as the raw request body (Content-Type image/jpeg, png or webp, max 2 MB).

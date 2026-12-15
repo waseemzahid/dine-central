@@ -1,4 +1,4 @@
-import type { ReservationSource, ReservationStatus } from '@dine/shared';
+import type { Rect, ReservationSource, ReservationStatus, TableShape } from '@dine/shared';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 
@@ -27,14 +27,24 @@ export interface BookingCore {
 }
 
 /** The floor plan with every area and table (GET /floor/setup). */
-export interface SetupTable extends TableRef {
+export interface SetupTable extends TableRef, Rect {
   isActive: boolean;
   areaId: string;
+  shape: TableShape;
+  rotated: boolean;
+}
+/** A portion of a floor: a named box on its plan. */
+export interface SetupZone extends Rect {
+  id: string;
+  name: string;
 }
 export interface SetupArea {
   id: string;
   name: string;
   sortOrder: number;
+  planW: number;
+  planH: number;
+  zones: SetupZone[];
   tables: SetupTable[];
 }
 export const useFloorSetup = () =>

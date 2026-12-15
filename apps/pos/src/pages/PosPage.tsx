@@ -302,6 +302,7 @@ export function PosPage() {
                         art={
                           <ComboArt
                             names={c.items.map((i) => i.name)}
+                            photos={c.items.map((i) => i.imageUrl)}
                             imageUrl={c.imageUrl}
                             className="aspect-[4/3] rounded-2xl"
                           />

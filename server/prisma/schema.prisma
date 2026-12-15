@@ -59,6 +59,7 @@ model Restaurant {
   combos          Combo[]
   comboItems      ComboItem[]
   floorAreas      FloorArea[]
+  floorZones      FloorZone[]
   tables          DiningTable[]
   counters        Counter[]
   orders          Order[]
@@ -491,14 +492,44 @@ model ComboItem {
 model FloorArea {
   id           String @id @default(uuid())
   restaurantId String @map("restaurant_id")
-  name         String // Hall, Rooftop
+  name         String // a floor: Hall, Rooftop
   sortOrder    Int    @default(0) @map("sort_order")
+  /// Size of the drawn plan, in grid cells (packages/shared/src/floor-plan.ts).
+  planW        Int    @default(24) @map("plan_w")
+  planH        Int    @default(14) @map("plan_h")
 
   restaurant Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   tables     DiningTable[]
+  zones      FloorZone[]
 
   @@index([restaurantId])
   @@map("floor_areas")
+}
+
+/// A portion of a floor (Family hall, Smoking): a named box on its plan. A table belongs to the
+/// portion it stands in, so moving the table is enough.
+model FloorZone {
+  id           String @id @default(uuid())
+  restaurantId String @map("restaurant_id")
+  areaId       String @map("area_id")
+  name         String
+  posX         Int    @map("pos_x")
+  posY         Int    @map("pos_y")
+  width        Int
+  height       Int
+  sortOrder    Int    @default(0) @map("sort_order")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  area       FloorArea  @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+  @@index([areaId])
+  @@map("floor_zones")
+}
+
+enum TableShape {
+  SQUARE
+  ROUND
 }
 
 enum TableStatus {
@@ -514,6 +545,11 @@ model DiningTable {
   areaId       String      @map("area_id")
   label        String // T01
   capacity     Int         @default(4)
+  shape        TableShape  @default(SQUARE)
+  rotated      Boolean     @default(false)
+  /// Top left cell on the floor's plan; null until it is placed.
+  posX         Int?        @map("pos_x")
+  posY         Int?        @map("pos_y")
   status       TableStatus @default(FREE)
   isActive     Boolean     @default(true) @map("is_active")
   sortOrder    Int         @default(0) @map("sort_order")

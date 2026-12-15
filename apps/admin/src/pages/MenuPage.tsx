@@ -1,3 +1,4 @@
+import { suggestDishPhoto } from '@dine/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Icon } from '../components/icons';
@@ -7,7 +8,7 @@ import { ComboForm } from '../components/menu/ComboForm';
 import { DishForm } from '../components/menu/DishForm';
 import { ModifierGroupForm } from '../components/menu/ModifierGroupForm';
 import { btn, ComboArt, DishArt, TagPill, Toggle } from '../components/ui';
-import { patch } from '../lib/api';
+import { patch, post } from '../lib/api';
 import {
   keys,
   matches,
@@ -66,13 +67,16 @@ export function MenuPage() {
             every till
           </p>
         </div>
-        <button
-          onClick={add}
-          disabled={tab === 'dishes' && !categories.data?.length}
-          className={`${btn.primary} ml-auto`}
-        >
-          <Icon name="plus" size={18} /> {addLabel}
-        </button>
+        <span className="ml-auto flex flex-wrap gap-2">
+          <ReadyPhotos items={items.data ?? []} onError={setError} />
+          <button
+            onClick={add}
+            disabled={tab === 'dishes' && !categories.data?.length}
+            className={btn.primary}
+          >
+            <Icon name="plus" size={18} /> {addLabel}
+          </button>
+        </span>
       </div>
 
       <div className="mt-6 inline-flex rounded-full border border-line bg-white p-1 shadow-card">
@@ -279,6 +283,27 @@ function DishGrid(props: {
   );
 }
 
+/** One tap gives dishes without a photo the one from the app's library that fits their name. */
+function ReadyPhotos(props: { items: MenuItem[]; onError: (msg: string) => void }) {
+  const qc = useQueryClient();
+  const ready = props.items.filter((i) => !i.imageUrl && suggestDishPhoto(i.name)).length;
+  const fill = useMutation({
+    mutationFn: () => post('/menu/images/library', {}),
+    onSuccess: () =>
+      Promise.all([keys.items, keys.combos].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+    onError: (e) => props.onError(e.message),
+  });
+  if (!ready) return null;
+  return (
+    <button onClick={() => fill.mutate()} disabled={fill.isPending} className={btn.secondary}>
+      <Icon name="image" size={18} />
+      {fill.isPending
+        ? 'Adding photos…'
+        : `Add photos to ${ready} ${ready === 1 ? 'dish' : 'dishes'}`}
+    </button>
+  );
+}
+
 function MenuHealth({ items }: { items: MenuItem[] }) {
   const soldOut = items.filter((i) => !i.isAvailable);
   const withPhoto = items.filter((i) => i.imageUrl).length;
@@ -457,6 +482,7 @@ function ComboGrid(props: {
               <div className="relative">
                 <ComboArt
                   names={c.items.map((i) => i.name)}
+                  photos={c.items.map((i) => i.imageUrl)}
                   imageUrl={c.imageUrl}
                   className="aspect-[16/9] rounded-2xl"
                 />

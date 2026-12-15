@@ -12,6 +12,7 @@ import { BillingPage } from './pages/BillingPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DeliveryPage } from './pages/DeliveryPage';
+import { FloorPage } from './pages/FloorPage';
 import { GuestsPage } from './pages/GuestsPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { MenuPage } from './pages/MenuPage';
@@ -59,6 +60,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/menu" element={<MenuPage />} />
             <Route path="/billing" element={<BillingPage />} />
             <Route path="/reservations" element={<ReservationsPage />} />
+            <Route path="/floor" element={<FloorPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/guests" element={<GuestsPage />} />
             <Route path="/delivery" element={<DeliveryPage />} />

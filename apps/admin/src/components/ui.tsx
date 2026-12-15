@@ -68,18 +68,37 @@ function Plate({ name, className = '' }: { name: string; className?: string }) {
   );
 }
 
-/** A combo: its dishes' plates fanned out together on one tile. */
+/** A combo: its own photo, or its dishes' photos side by side, or their plates fanned out. */
 export function ComboArt({
   names,
+  photos = [],
   imageUrl,
   className = '',
 }: {
   names: string[];
+  /** The photos of its dishes, where they have one. */
+  photos?: (string | null)[];
   imageUrl?: string | null;
   className?: string;
 }) {
   if (imageUrl || !names.length) {
     return <DishArt name={names.join('+')} imageUrl={imageUrl} className={className} />;
+  }
+  const pictures = [...new Set(photos.filter((p) => p !== null))].slice(0, 3);
+  if (pictures.length) {
+    return (
+      <div className={`flex gap-0.5 overflow-hidden ${className}`}>
+        {pictures.map((p) => (
+          <img
+            key={p}
+            src={p}
+            alt=""
+            className="h-full min-w-0 flex-1 object-cover"
+            loading="lazy"
+          />
+        ))}
+      </div>
+    );
   }
   const shown = names.slice(0, 3);
   return (

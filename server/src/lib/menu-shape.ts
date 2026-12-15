@@ -42,7 +42,9 @@ export const comboInclude = {
   items: {
     orderBy: { id: 'asc' },
     include: {
-      menuItem: { select: { id: true, name: true, isActive: true, isAvailable: true } },
+      menuItem: {
+        select: { id: true, name: true, imageUrl: true, isActive: true, isAvailable: true },
+      },
       variant: { select: { id: true, name: true } },
     },
   },
@@ -58,6 +60,7 @@ export function serializeCombo(row: ComboRow) {
       variantId: i.variantId,
       quantity: i.quantity,
       name: i.menuItem.name,
+      imageUrl: i.menuItem.imageUrl,
       variantName: i.variant?.name ?? null,
       /** False when the dish is sold out or removed: the combo cannot be made right now. */
       ready: i.menuItem.isActive && i.menuItem.isAvailable,

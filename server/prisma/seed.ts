@@ -10,7 +10,7 @@
  *   Approval    : owner 9999, manager 8888
  */
 import bcrypt from 'bcryptjs';
-import { UNIT_INFO, toBase, type Unit } from '@dine/shared';
+import { UNIT_INFO, suggestDishPhoto, toBase, type Unit } from '@dine/shared';
 import { ensurePlans, TRIAL_DAYS } from '../src/lib/plans.js';
 import { prisma, type Tag } from '../src/lib/prisma.js';
 import { moveStock } from '../src/lib/stock.js';
@@ -375,6 +375,7 @@ async function main() {
           categoryId: category.id,
           name: dish.name,
           pricePaisa: rs(dish.price),
+          imageUrl: suggestDishPhoto(dish.name),
           sortOrder: di,
           variants: {
             create: (dish.variants ?? []).map((v, vi) => ({
@@ -431,7 +432,7 @@ async function main() {
     },
   });
 
-  // ── Floor: Hall T01–T08, Rooftop T09–T12 ──
+  // ── Floors: Hall T01–T08 (family hall and window side), Rooftop T09–T12 ──
   const hall = await prisma.floorArea.create({
     data: { restaurantId, name: 'Hall', sortOrder: 0 },
   });
@@ -439,14 +440,56 @@ async function main() {
     data: { restaurantId, name: 'Rooftop', sortOrder: 1 },
   });
   const capacities = [2, 2, 4, 4, 4, 6, 6, 8, 4, 4, 6, 12];
+  // [column, row, shape, turned] on the plan, one per table.
+  const places: [number, number, 'ROUND' | 'SQUARE', boolean?][] = [
+    [1, 2, 'ROUND'],
+    [1, 6, 'ROUND'],
+    [5, 2, 'SQUARE'],
+    [5, 7, 'SQUARE'],
+    [1, 10, 'ROUND'],
+    [12, 2, 'SQUARE'],
+    [19, 2, 'SQUARE', true],
+    [13, 8, 'SQUARE'],
+    [2, 2, 'ROUND'],
+    [8, 2, 'ROUND'],
+    [14, 2, 'ROUND'],
+    [3, 8, 'SQUARE'],
+  ];
   await prisma.diningTable.createMany({
     data: capacities.map((capacity, i) => ({
       restaurantId,
       areaId: i < 8 ? hall.id : roof.id,
       label: `T${String(i + 1).padStart(2, '0')}`,
       capacity,
+      posX: places[i][0],
+      posY: places[i][1],
+      shape: places[i][2],
+      rotated: places[i][3] ?? false,
       sortOrder: i,
     })),
+  });
+  await prisma.floorZone.createMany({
+    data: [
+      {
+        restaurantId,
+        areaId: hall.id,
+        name: 'Window side',
+        posX: 0,
+        posY: 0,
+        width: 10,
+        height: 14,
+      },
+      {
+        restaurantId,
+        areaId: hall.id,
+        name: 'Family hall',
+        posX: 11,
+        posY: 0,
+        width: 13,
+        height: 14,
+      },
+      { restaurantId, areaId: roof.id, name: 'Open air', posX: 0, posY: 0, width: 24, height: 6 },
+    ].map((z, sortOrder) => ({ ...z, sortOrder })),
   });
 
   // ── A few bookings around now, so the table map and the bookings list have something ──
