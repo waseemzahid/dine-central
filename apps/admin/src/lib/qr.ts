@@ -32,19 +32,29 @@ export interface PrintCard {
   url: string;
 }
 
+const FRAME_ID = 'qr-print-frame';
+
 /**
- * Prints QR cards from a page of their own: one poster, or a sheet of table cards. Opening a
- * window keeps the back office's menus and colours off the paper.
+ * Prints QR cards: one poster, or a sheet of table cards. The cards are laid out in a hidden
+ * frame inside this page, which then opens the print dialog, so the back office's menus stay
+ * off the paper. A pop-up window is not used: it would open only after the codes are drawn,
+ * no longer counts as the click, and pop-up blockers stop it without a word.
  */
 export async function printCards(restaurant: string, cards: PrintCard[], big = false) {
   const svgs = await Promise.all(cards.map((c) => qrSvg(c.url)));
-  const w = window.open('', '_blank', 'width=900,height=1000');
-  if (!w) return false;
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(restaurant)} QR codes</title>
+  document.getElementById(FRAME_ID)?.remove();
+  const frame = document.createElement('iframe');
+  frame.id = FRAME_ID;
+  frame.title = 'QR codes to print';
+  frame.setAttribute('aria-hidden', 'true');
+  // Off screen but full size: some browsers print a zero-size or hidden frame as a blank page.
+  frame.style.cssText =
+    'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none';
+  frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(restaurant)} QR codes</title>
 <style>
   @page { size: A4; margin: 12mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'DM Sans', system-ui, sans-serif; color: #1c1714; }
+  body { margin: 0; background: #fff; font-family: 'DM Sans', system-ui, sans-serif; color: #1c1714; }
   .grid { display: grid; grid-template-columns: ${big ? '1fr' : '1fr 1fr'}; gap: 10mm; }
   .card { border: 1.5px solid #efe4d8; border-radius: 18px; padding: ${big ? '18mm 14mm' : '8mm'}; text-align: center; break-inside: avoid; }
   .brand { font-weight: 800; font-size: ${big ? '20pt' : '12pt'}; letter-spacing: -0.02em; }
@@ -61,7 +71,18 @@ ${cards
 <div class="qr">${svgs[i]}</div>${c.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<div class="url">${esc(c.url)}</div></div>`,
   )
   .join('')}
-</div><script>window.onload = () => setTimeout(() => window.print(), 200);</script></body></html>`);
-  w.document.close();
+</div></body></html>`;
+  frame.onload = () => {
+    const w = frame.contentWindow;
+    if (!w) return;
+    // Let the fonts settle so the first page is not printed in a fallback font.
+    void w.document.fonts.ready.then(() =>
+      setTimeout(() => {
+        w.focus();
+        w.print();
+      }, 100),
+    );
+  };
+  document.body.appendChild(frame);
   return true;
 }
