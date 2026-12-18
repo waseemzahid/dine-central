@@ -88,6 +88,14 @@ model Restaurant {
   attendance      Attendance[]
   auditLogs       AuditLog[]
   dailySummaries  DailySummary[]
+  loyaltyEntries  LoyaltyEntry[]
+  whatsapp        WhatsAppAccount?
+  templates       MessageTemplate[]
+  messageLogs     MessageLog[]
+  messageJobs     MessageJob[]
+  campaigns       Campaign[]
+  feedback        Feedback[]
+  qrOrders        QrOrder[]
 
   @@map("restaurants")
 }
@@ -118,23 +126,45 @@ model Subscription {
 }
 
 model RestaurantSettings {
-  id                  String   @id @default(uuid())
-  restaurantId        String   @unique @map("restaurant_id")
-  currency            String   @default("PKR")
-  currencySymbol      String   @default("Rs") @map("currency_symbol")
-  taxLabel            String   @default("GST") @map("tax_label")
-  taxRateBp           Int      @default(1600) @map("tax_rate_bp") // 16% GST
-  cardTaxRateBp       Int?     @map("card_tax_rate_bp") // some provinces charge less on card
-  serviceChargeBp     Int      @default(0) @map("service_charge_bp")
-  pricesIncludeTax    Boolean  @default(false) @map("prices_include_tax")
-  timezone            String   @default("Asia/Karachi")
-  receiptHeader       String?  @map("receipt_header")
-  receiptFooter       String?  @map("receipt_footer")
-  invoicePrefix       String   @default("INV-") @map("invoice_prefix")
-  taxNumber           String?  @map("tax_number") // NTN / STRN printed on receipts
-  turnTimeMin         Int      @default(90) @map("turn_time_min") // how long a party keeps a table
-  deliveryChargePaisa Int      @default(0) @map("delivery_charge_paisa") // usual charge, changeable per order
-  updatedAt           DateTime @updatedAt @map("updated_at")
+  id                  String    @id @default(uuid())
+  restaurantId        String    @unique @map("restaurant_id")
+  currency            String    @default("PKR")
+  currencySymbol      String    @default("Rs") @map("currency_symbol")
+  taxLabel            String    @default("GST") @map("tax_label")
+  taxRateBp           Int       @default(1600) @map("tax_rate_bp") // 16% GST
+  cardTaxRateBp       Int?      @map("card_tax_rate_bp") // some provinces charge less on card
+  serviceChargeBp     Int       @default(0) @map("service_charge_bp")
+  pricesIncludeTax    Boolean   @default(false) @map("prices_include_tax")
+  timezone            String    @default("Asia/Karachi")
+  receiptHeader       String?   @map("receipt_header")
+  receiptFooter       String?   @map("receipt_footer")
+  invoicePrefix       String    @default("INV-") @map("invoice_prefix")
+  taxNumber           String?   @map("tax_number") // NTN / STRN printed on receipts
+  turnTimeMin         Int       @default(90) @map("turn_time_min") // how long a party keeps a table
+  deliveryChargePaisa Int       @default(0) @map("delivery_charge_paisa") // usual charge, changeable per order
+  // Loyalty (Days 31-32)
+  loyaltyEnabled      Boolean   @default(true) @map("loyalty_enabled")
+  earnPaisaPerPoint   Int       @default(10000) @map("earn_paisa_per_point") // 1 point per Rs 100
+  pointValuePaisa     Int       @default(100) @map("point_value_paisa") // 1 point = Rs 1 off
+  minRedeemPoints     Int       @default(0) @map("min_redeem_points")
+  silverAt            Int       @default(500) @map("silver_at") // lifetime points
+  goldAt              Int       @default(2000) @map("gold_at")
+  platinumAt          Int       @default(5000) @map("platinum_at")
+  // Automatic WhatsApp messages (Day 34)
+  remind24h           Boolean   @default(true) @map("remind_24h")
+  remind2h            Boolean   @default(true) @map("remind_2h")
+  feedbackEnabled     Boolean   @default(true) @map("feedback_enabled")
+  feedbackDelayMin    Int       @default(90) @map("feedback_delay_min")
+  birthdayEnabled     Boolean   @default(true) @map("birthday_enabled")
+  winBackEnabled      Boolean   @default(true) @map("win_back_enabled")
+  /// When due messages were last looked for, so busy tills run the queue once a minute at most.
+  jobsCheckedAt       DateTime? @map("jobs_checked_at")
+  /// The restaurant's day the birthday and win-back sweep last ran.
+  sweptOn             String?   @map("swept_on")
+  // Digital QR menu (Day 35)
+  qrMenuEnabled       Boolean   @default(true) @map("qr_menu_enabled")
+  qrOrderingEnabled   Boolean   @default(false) @map("qr_ordering_enabled")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
@@ -200,6 +230,9 @@ model User {
   attendance        Attendance[]
   auditBy           AuditLog[]      @relation("AuditBy")
   auditApproved     AuditLog[]      @relation("AuditApprovedBy")
+  loyaltyEntries    LoyaltyEntry[]  @relation("LoyaltyBy")
+  campaigns         Campaign[]      @relation("CampaignCreatedBy")
+  qrOrdersDecided   QrOrder[]       @relation("QrOrderDecidedBy")
 
   @@unique([restaurantId, pinHash])
   @@index([restaurantId])
@@ -553,11 +586,14 @@ model DiningTable {
   status       TableStatus @default(FREE)
   isActive     Boolean     @default(true) @map("is_active")
   sortOrder    Int         @default(0) @map("sort_order")
+  /// Secret in the table's QR code (Day 35); made the first time it is printed.
+  qrToken      String?     @unique @map("qr_token")
 
   restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   area         FloorArea     @relation(fields: [areaId], references: [id])
   orders       Order[]
   reservations Reservation[]
+  qrOrders     QrOrder[]
 
   @@unique([restaurantId, label])
   @@map("tables")
@@ -617,6 +653,7 @@ model Order {
   discountKind         DiscountKind? @map("discount_kind")
   discountValue        Int?          @map("discount_value") // paisa for FLAT, basis points for PERCENT
   discountApprovedById String?       @map("discount_approved_by_id")
+  pointsRedeemed       Int           @default(0) @map("points_redeemed") // asked for; taken when billed
   createdById          String        @map("created_by_id")
   heldAt               DateTime?     @map("held_at")
   voidReason           String?       @map("void_reason")
@@ -637,6 +674,8 @@ model Order {
   items              OrderItem[]
   kots               Kot[]
   auditLogs          AuditLog[]
+  qrOrders           QrOrder[]
+  feedback           Feedback?
 
   @@unique([restaurantId, orderNo])
   @@index([guestId])
@@ -827,6 +866,9 @@ model Invoice {
   subtotal             Int
   discount             Int
   discountLabel        String?       @map("discount_label")
+  pointsRedeemed       Int           @default(0) @map("points_redeemed")
+  pointsValue          Int           @default(0) @map("points_value") // part of discount
+  pointsEarned         Int           @default(0) @map("points_earned")
   netBeforeTax         Int           @map("net_before_tax")
   serviceCharge        Int           @map("service_charge")
   serviceChargeBp      Int           @map("service_charge_bp")
@@ -847,12 +889,13 @@ model Invoice {
   cancelledById        String?       @map("cancelled_by_id")
   cancelReason         String?       @map("cancel_reason")
 
-  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  order       Order       @relation(fields: [orderId], references: [id])
-  billedBy    User        @relation("InvoiceBilledBy", fields: [billedById], references: [id])
-  cancelledBy User?       @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id])
+  restaurant  Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order       Order          @relation(fields: [orderId], references: [id])
+  billedBy    User           @relation("InvoiceBilledBy", fields: [billedById], references: [id])
+  cancelledBy User?          @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id])
   splits      BillSplit[]
   payments    Payment[]
+  loyalty     LoyaltyEntry[]
 
   @@unique([restaurantId, invoiceNo])
   @@index([restaurantId, createdAt])
@@ -1007,12 +1050,14 @@ model Reservation {
   closedAt     DateTime?         @map("closed_at") // completed, no-show or cancelled
   cancelReason String?           @map("cancel_reason")
 
-  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  table      DiningTable? @relation(fields: [tableId], references: [id])
-  order      Order?       @relation(fields: [orderId], references: [id])
-  guest      Guest?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
-  createdBy  User         @relation(fields: [createdById], references: [id])
-  payments   Payment[]
+  restaurant  Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table       DiningTable? @relation(fields: [tableId], references: [id])
+  order       Order?       @relation(fields: [orderId], references: [id])
+  guest       Guest?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  createdBy   User         @relation(fields: [createdById], references: [id])
+  payments    Payment[]
+  messageJobs MessageJob[]
+  messageLogs MessageLog[]
 
   @@unique([restaurantId, code])
   @@index([restaurantId, startsAt])
@@ -1045,6 +1090,14 @@ model Guest {
   seatingPreference String?     @map("seating_preference")
   notes             String?
   isVip             Boolean     @default(false) @map("is_vip")
+  // Loyalty (Day 31): a member has joinedAt. points is the balance; lifetime sets the tier.
+  loyaltyJoinedAt   DateTime?   @map("loyalty_joined_at")
+  points            Int         @default(0)
+  lifetimePoints    Int         @default(0) @map("lifetime_points")
+  /// Secret in the guest's card link /c/<token>.
+  cardToken         String?     @unique @map("card_token")
+  /// Replied STOP or said no to offers: no marketing messages (Day 34).
+  marketingOptOut   Boolean     @default(false) @map("marketing_opt_out")
   createdAt         DateTime    @default(now()) @map("created_at")
   updatedAt         DateTime    @default(now()) @updatedAt @map("updated_at")
 
@@ -1052,6 +1105,10 @@ model Guest {
   addresses    GuestAddress[]
   orders       Order[]
   reservations Reservation[]
+  loyalty      LoyaltyEntry[]
+  messageLogs  MessageLog[]
+  messageJobs  MessageJob[]
+  feedback     Feedback[]
 
   @@unique([restaurantId, phone])
   @@map("guests")
@@ -1309,4 +1366,260 @@ model GoodsLine {
   @@index([ingredientId])
   @@index([restaurantId, expiresOn])
   @@map("goods_lines")
+}
+
+// ───────────────────────── Loyalty (Days 31-32) ─────────────────────────
+
+enum LoyaltyKind {
+  EARN
+  REDEEM
+  RESTORE
+  REVERSE
+  ADJUST
+}
+
+/// Every change to a guest's points, with the balance after it. Never edited, only added to.
+model LoyaltyEntry {
+  id           String      @id @default(uuid())
+  restaurantId String      @map("restaurant_id")
+  guestId      String      @map("guest_id")
+  kind         LoyaltyKind
+  points       Int // + earned or given back, - spent or taken back
+  balance      Int // the guest's balance after this entry
+  invoiceId    String?     @map("invoice_id")
+  note         String?
+  byId         String?     @map("by_id")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  guest      Guest      @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  invoice    Invoice?   @relation(fields: [invoiceId], references: [id])
+  by         User?      @relation("LoyaltyBy", fields: [byId], references: [id])
+
+  @@index([guestId, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([invoiceId])
+  @@map("loyalty_entries")
+}
+
+// ───────────────────────── WhatsApp and automations (Days 33-34) ─────────────────────────
+
+/// The restaurant's own WhatsApp Business number on the Cloud API.
+model WhatsAppAccount {
+  id             String   @id @default(uuid())
+  restaurantId   String   @unique @map("restaurant_id")
+  phoneNumberId  String   @map("phone_number_id")
+  wabaId         String   @map("waba_id")
+  displayPhone   String?  @map("display_phone")
+  /// AES-GCM encrypted; never sent to a screen.
+  accessTokenEnc String   @map("access_token_enc")
+  appSecretEnc   String?  @map("app_secret_enc")
+  /// Typed into Meta when the webhook is set up.
+  verifyToken    String   @map("verify_token")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@map("whatsapp_accounts")
+}
+
+enum TemplateStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
+}
+
+model MessageTemplate {
+  id             String         @id @default(uuid())
+  restaurantId   String         @map("restaurant_id")
+  kind           String // TEMPLATE_KINDS in the shared package
+  name           String // the template's name at Meta
+  language       String         @default("en")
+  category       String         @default("MARKETING") // UTILITY or MARKETING
+  body           String // with {name}-style words
+  status         TemplateStatus @default(DRAFT)
+  providerId     String?        @map("provider_id")
+  rejectedReason String?        @map("rejected_reason")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  restaurant Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  logs       MessageLog[]
+  campaigns  Campaign[]
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId, kind])
+  @@map("message_templates")
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+}
+
+/// One message to one guest, sent or not, with why.
+model MessageLog {
+  id            String        @id @default(uuid())
+  restaurantId  String        @map("restaurant_id")
+  kind          String
+  templateId    String?       @map("template_id")
+  guestId       String?       @map("guest_id")
+  reservationId String?       @map("reservation_id")
+  campaignId    String?       @map("campaign_id")
+  phone         String
+  body          String // as the guest reads it
+  status        MessageStatus @default(QUEUED)
+  providerId    String?       @map("provider_id") // WhatsApp's message id (wamid)
+  error         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  sentAt        DateTime?     @map("sent_at")
+  deliveredAt   DateTime?     @map("delivered_at")
+  readAt        DateTime?     @map("read_at")
+
+  restaurant  Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  template    MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  guest       Guest?           @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  reservation Reservation?     @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  campaign    Campaign?        @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, createdAt])
+  @@index([providerId])
+  @@index([reservationId])
+  @@map("message_logs")
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  SKIPPED
+  FAILED
+}
+
+/// A message waiting for its time: reminders, feedback, birthdays, win-back and campaigns.
+/// A table instead of a Redis queue, because the API runs as a Vercel function.
+model MessageJob {
+  id            String    @id @default(uuid())
+  restaurantId  String    @map("restaurant_id")
+  kind          String // TEMPLATE_KINDS
+  runAt         DateTime  @map("run_at")
+  status        JobStatus @default(PENDING)
+  attempts      Int       @default(0)
+  /// Unique per restaurant: the same reminder is never queued twice.
+  dedupeKey     String    @map("dedupe_key")
+  reservationId String?   @map("reservation_id")
+  guestId       String?   @map("guest_id")
+  orderId       String?   @map("order_id")
+  campaignId    String?   @map("campaign_id")
+  lastError     String?   @map("last_error")
+  lockedAt      DateTime? @map("locked_at")
+  doneAt        DateTime? @map("done_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  restaurant  Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  reservation Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  guest       Guest?       @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, dedupeKey])
+  @@index([status, runAt])
+  @@map("message_jobs")
+}
+
+enum CampaignStatus {
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+}
+
+model Campaign {
+  id           String         @id @default(uuid())
+  restaurantId String         @map("restaurant_id")
+  name         String
+  segment      String // SEGMENTS
+  tier         String?
+  templateId   String         @map("template_id")
+  scheduledAt  DateTime       @map("scheduled_at")
+  status       CampaignStatus @default(SCHEDULED)
+  audience     Int            @default(0)
+  sent         Int            @default(0)
+  failed       Int            @default(0)
+  skipped      Int            @default(0)
+  createdById  String         @map("created_by_id")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  finishedAt   DateTime?      @map("finished_at")
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  template   MessageTemplate @relation(fields: [templateId], references: [id])
+  createdBy  User            @relation("CampaignCreatedBy", fields: [createdById], references: [id])
+  jobs       MessageJob[]
+  logs       MessageLog[]
+
+  @@index([restaurantId, createdAt])
+  @@map("campaigns")
+}
+
+/// The guest's answer to the after-meal message: stars and a comment.
+model Feedback {
+  id           String    @id @default(uuid())
+  restaurantId String    @map("restaurant_id")
+  orderId      String    @unique @map("order_id")
+  guestId      String?   @map("guest_id")
+  token        String    @unique
+  rating       Int?
+  comment      String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  answeredAt   DateTime? @map("answered_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  guest      Guest?     @relation(fields: [guestId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, answeredAt])
+  @@map("feedback")
+}
+
+// ───────────────────────── Digital QR menu (Day 35) ─────────────────────────
+
+enum QrOrderStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+/// An order a guest sent from the table's QR code. Nothing reaches the kitchen until staff
+/// accept it; accepting creates a normal order (or adds to the table's open one).
+model QrOrder {
+  id           String        @id @default(uuid())
+  restaurantId String        @map("restaurant_id")
+  tableId      String        @map("table_id")
+  items        Json // the lines as sent, checked against the menu
+  summary      Json // [{ name, quantity, amountPaisa }] for the inbox
+  totalPaisa   Int           @map("total_paisa") // menu prices, before tax
+  name         String?
+  note         String?
+  status       QrOrderStatus @default(PENDING)
+  /// Lets the guest's phone follow its order without signing in.
+  token        String        @unique
+  orderId      String?       @map("order_id")
+  decidedById  String?       @map("decided_by_id")
+  decidedAt    DateTime?     @map("decided_at")
+  rejectReason String?       @map("reject_reason")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table      DiningTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  order      Order?      @relation(fields: [orderId], references: [id])
+  decidedBy  User?       @relation("QrOrderDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([restaurantId, status, createdAt])
+  @@map("qr_orders")
 }

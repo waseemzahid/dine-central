@@ -17,6 +17,7 @@ import { dayRange, today } from '../lib/dates.js';
 import { NO_SHIFT, openShift } from '../lib/drawer.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { loadInvoice, lockInvoice, settle, type InvoiceLine } from '../lib/invoice.js';
+import { refundPoints } from '../lib/loyalty.js';
 import { foodLeft } from '../lib/kitchen.js';
 import { loadKot } from '../lib/order-shape.js';
 import { requirePermission } from '../lib/permissions.js';
@@ -317,6 +318,7 @@ invoiceRouter.post('/:id/refunds', canPay, limitApprovals, async (req, res) => {
         approvedById: approver,
       },
     });
+    await refundPoints(tx, restaurantId, id, userId);
     await audit(tx, restaurantId, {
       action: 'REFUND',
       byId: userId,

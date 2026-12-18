@@ -1,12 +1,35 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 const API = process.env.API_URL ?? 'http://localhost:4000';
 
+/**
+ * Guest pages (Days 31-35: QR menu, loyalty join and card, feedback) are a bundle of their own,
+ * guest.html. In development their addresses are served from it, as vercel.json does live.
+ */
+const GUEST_PAGE = /^\/(m|j|c|f)\/[\w-]+\/?(\?.*)?$/;
+const guestPages = (): Plugin => ({
+  name: 'guest-pages',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url && GUEST_PAGE.test(req.url)) req.url = '/guest.html';
+      next();
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [guestPages(), react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        guest: fileURLToPath(new URL('./guest.html', import.meta.url)),
+      },
+    },
+  },
   resolve: {
     // Use the shared package's TypeScript source directly: edits show up without a rebuild.
     alias: {

@@ -8,6 +8,7 @@ import { CashDrawerSheet } from '../components/pos/CashDrawerSheet';
 import { SoldOutSheet } from '../components/pos/SoldOutSheet';
 import { FloorView } from '../components/pos/FloorView';
 import { ItemSheet, ruleLabel } from '../components/pos/ItemSheet';
+import { QrInbox, useLoyalty, useQrOrders } from '../components/pos/Loyalty';
 import { OrdersDrawer } from '../components/pos/OrdersDrawer';
 import { Toasts, toast } from '../components/pos/Toasts';
 import { ComboArt, DishArt, initials, TagPill } from '../components/ui';
@@ -19,7 +20,8 @@ import { useMenu, useMoney, type PosCombo, type PosItem } from '../lib/menu';
 import { orderPlace, useOrder, useOrders } from '../lib/orders';
 import { onLive, useLive } from '../lib/realtime';
 import { useSession } from '../lib/session';
-import { chimeReady, unlockSound } from '../lib/sound';
+import { printKot } from '../lib/print';
+import { chimeNewTicket, chimeReady, unlockSound } from '../lib/sound';
 
 type View = 'menu' | 'tables' | 'board';
 
@@ -39,6 +41,7 @@ export function PosPage() {
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<{ item: PosItem; line?: CartLine } | null>(null);
   const [ordersOpen, setOrdersOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [soldOutOpen, setSoldOutOpen] = useState(false);
   // The middle column: the menu, the live tables and bookings (Days 16–17), or the takeaway
@@ -102,9 +105,19 @@ export function PosPage() {
       });
     });
     const offMenu = onLive('menu:changed', () => toast('Menu updated: sold-out dishes refreshed'));
+    // A guest ordered from a table's QR code (Day 35): someone has to accept it.
+    const offQr = onLive('qr:new', (q) => {
+      chimeNewTicket();
+      toast({
+        tone: 'ready',
+        text: `Table ${q.table.label} sent an order from the QR menu`,
+        action: { label: 'Review', onClick: () => setQrOpen(true) },
+      });
+    });
     return () => {
       offReady();
       offMenu();
+      offQr();
     };
   }, []);
 
@@ -176,13 +189,18 @@ export function PosPage() {
   }
 
   const saved = useOrder(cart.orderId).data;
+  const loyalty = useLoyalty().data;
+  const mine = saved?.id === cart.orderId ? saved : undefined;
   const totals = cartTotals(
     cart.lines,
     cart.discount,
     cart.orderType,
     data?.settings,
-    saved?.id === cart.orderId ? saved.items : [],
+    mine?.items ?? [],
     cart.deliveryCharge,
+    mine?.guest?.loyaltyJoinedAt && loyalty?.loyaltyEnabled
+      ? { asked: mine.points.asked, valuePaisa: loyalty.pointValuePaisa }
+      : undefined,
   );
 
   /** A new takeaway or phone order from the board: an empty order of that kind. */
@@ -217,6 +235,7 @@ export function PosPage() {
           searchRef={searchRef}
           onOrders={() => setOrdersOpen(true)}
           onDrawer={() => setDrawerOpen(true)}
+          onQr={() => setQrOpen(true)}
         />
 
         <div className="flex min-h-0 flex-1 gap-5 px-5 pt-5 lg:px-6">
@@ -408,6 +427,7 @@ export function PosPage() {
       )}
 
       {ordersOpen && <OrdersDrawer onClose={() => setOrdersOpen(false)} />}
+      {qrOpen && <QrInbox onClose={() => setQrOpen(false)} onPrintKot={(id) => void printKot(id)} />}
       {drawerOpen && <CashDrawerSheet onClose={() => setDrawerOpen(false)} />}
       {soldOutOpen && <SoldOutSheet onClose={() => setSoldOutOpen(false)} />}
       <ApprovalPad />
@@ -487,9 +507,11 @@ function TopBar(props: {
   searchRef: React.RefObject<HTMLInputElement | null>;
   onOrders: () => void;
   onDrawer: () => void;
+  onQr: () => void;
 }) {
   const session = useSession((s) => s.session);
   const online = useLive((s) => s.online);
+  const qrWaiting = useQrOrders().data?.length ?? 0;
   const runsDrawer = useCan('drawer.manage');
   const shift = useShift();
   const orders = useOrders().data ?? [];
@@ -512,6 +534,16 @@ function TopBar(props: {
         </kbd>
       </label>
       <div className="ml-auto flex items-center gap-3">
+        {qrWaiting > 0 && (
+          <button
+            onClick={props.onQr}
+            className="relative flex min-h-11 animate-pop items-center gap-2 rounded-full bg-brand-600 px-4 text-sm font-bold text-white shadow-ember"
+          >
+            <Icon name="bell" size={18} />
+            QR orders
+            <span className="num rounded-full bg-white px-1.5 text-xs text-brand-700">{qrWaiting}</span>
+          </button>
+        )}
         <button
           onClick={props.onOrders}
           className="relative flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-bold hover:border-stone-300"

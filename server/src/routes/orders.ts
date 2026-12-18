@@ -6,6 +6,7 @@ import {
   guestPhone,
   normalizePhone,
   percentOf,
+  redeemPointsSchema,
   reopenBillSchema,
   updateOrderSchema,
   voidOrderSchema,
@@ -22,9 +23,10 @@ import { nextNumber } from '../lib/counters.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { activeKots, linkGuest } from '../lib/guests.js';
 import { loadInvoice } from '../lib/invoice.js';
+import { loyaltySettings, restoreRedeemed } from '../lib/loyalty.js';
 import { lockOrder, refreshKotStatus, sendPendingToKitchen } from '../lib/kitchen.js';
 import { loadKot, loadOrder, type OrderView } from '../lib/order-shape.js';
-import { priceLines, type PricedLine } from '../lib/pricing.js';
+import { insertLines, priceLines } from '../lib/pricing.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { returnStock } from '../lib/stock.js';
@@ -41,26 +43,6 @@ orderRouter.use(requireAuth);
 const takeOrders = requireRole(...ORDER_ROLES);
 
 type Tx = Prisma.TransactionClient;
-
-async function insertLines(
-  tx: Tx,
-  restaurantId: string,
-  orderId: string,
-  userId: string,
-  lines: PricedLine[],
-) {
-  for (const { modifiers, ...line } of lines) {
-    await tx.orderItem.create({
-      data: {
-        ...line,
-        restaurantId,
-        orderId,
-        addedById: userId,
-        modifiers: { create: modifiers.map((m) => ({ ...m, restaurantId })) },
-      },
-    });
-  }
-}
 
 function customerData(input: {
   customerName?: string | null;
@@ -451,6 +433,8 @@ orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
         ...(input.guests !== undefined && { guests: input.guests }),
         ...who,
         guestId,
+        // Points belong to a guest: another guest on the order starts again from none.
+        ...(guestId !== order.guestId && { pointsRedeemed: 0 }),
         ...deliveryData(order.type, input),
         ...discount,
       },
@@ -463,6 +447,35 @@ orderRouter.patch('/:id', takeOrders, limitApprovals, async (req, res) => {
   // Another guest may mean another allergy: tickets already in the kitchen must show it.
   const changed = newGuest ? await activeKots([id]) : [];
   res.json(await announce(restaurantId, id, { changed }));
+});
+
+/**
+ * Loyalty points off this order's bill (Day 32); 0 takes them off. Checked against the
+ * guest's balance now, and taken from it only when the bill is printed.
+ */
+orderRouter.post('/:id/points', takeOrders, async (req, res) => {
+  const { restaurantId } = tenant(req);
+  const id = param(req, 'id');
+  const { points } = redeemPointsSchema.parse(req.body);
+  await prisma.$transaction(async (tx) => {
+    await openOrder(tx, restaurantId, id);
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id },
+      select: { guest: { select: { loyaltyJoinedAt: true, points: true } } },
+    });
+    if (points > 0) {
+      const s = await loyaltySettings(tx, restaurantId);
+      if (!s.loyaltyEnabled) throw conflict('Loyalty points are switched off', 'LOYALTY_OFF');
+      if (!order.guest?.loyaltyJoinedAt)
+        throw conflict('Add a loyalty member to this order first', 'NOT_A_MEMBER');
+      if (points > order.guest.points)
+        throw conflict(`The guest has only ${order.guest.points} points`, 'NOT_ENOUGH_POINTS');
+      if (points < s.minRedeemPoints)
+        throw badRequest(`Use at least ${s.minRedeemPoints} points at a time`, 'TOO_FEW_POINTS');
+    }
+    await tx.order.update({ where: { id }, data: { pointsRedeemed: points } });
+  });
+  res.json(await announce(restaurantId, id));
 });
 
 // ───────────────────────── Voids ─────────────────────────
@@ -670,6 +683,7 @@ orderRouter.post('/:id/reopen', takeOrders, limitApprovals, async (req, res) => 
         cancelReason: input.reason,
       },
     });
+    await restoreRedeemed(tx, restaurantId, invoice.id);
     const order = await tx.order.update({
       where: { id },
       // A delivery whose bill is reopened did not leave after all.

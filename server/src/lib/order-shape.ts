@@ -1,4 +1,4 @@
-import { calculateTotals, type Discount } from '@dine/shared';
+import { totalsWithPoints, type Discount } from '@dine/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { prisma } from './prisma.js';
 
@@ -12,7 +12,16 @@ const lineInclude = {
 export const orderInclude = {
   table: { select: { id: true, label: true } },
   createdBy: { select: { name: true } },
-  guest: { select: { id: true, allergies: true, isVip: true } },
+  guest: {
+    select: {
+      id: true,
+      allergies: true,
+      isVip: true,
+      loyaltyJoinedAt: true,
+      points: true,
+      lifetimePoints: true,
+    },
+  },
   rider: { select: { id: true, name: true } },
   items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: lineInclude },
   // The current bill, if one is printed (cancelled ones stay in the series but not here).
@@ -24,7 +33,13 @@ export const orderInclude = {
 } satisfies Prisma.OrderInclude;
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
-type Settings = { taxRateBp: number; serviceChargeBp: number; pricesIncludeTax: boolean };
+type Settings = {
+  taxRateBp: number;
+  serviceChargeBp: number;
+  pricesIncludeTax: boolean;
+  /** What a loyalty point takes off a bill (Day 32). */
+  pointValuePaisa?: number;
+};
 
 export async function loadSettings(restaurantId: string): Promise<Settings> {
   const s = await prisma.restaurantSettings.findUnique({ where: { restaurantId } });
@@ -32,6 +47,7 @@ export async function loadSettings(restaurantId: string): Promise<Settings> {
     taxRateBp: s?.taxRateBp ?? 1600,
     serviceChargeBp: s?.serviceChargeBp ?? 0,
     pricesIncludeTax: s?.pricesIncludeTax ?? false,
+    pointValuePaisa: s?.loyaltyEnabled === false ? 0 : (s?.pointValuePaisa ?? 100),
   };
 }
 
@@ -48,18 +64,23 @@ export function orderDiscount(o: {
 export function serializeOrder(o: OrderRow, settings: Settings) {
   const live = o.items.filter((i) => i.status !== 'VOIDED');
   const discount = orderDiscount(o);
-  const totals = calculateTotals({
-    lines: live.map((i) => ({
-      unitPaisa: i.unitPaisa,
-      quantity: i.quantity,
-      taxInclusive: i.taxInclusive,
-    })),
-    discount,
-    taxRateBp: settings.taxRateBp,
-    serviceChargeBp: o.type === 'DINE_IN' ? settings.serviceChargeBp : 0,
-    pricesIncludeTax: settings.pricesIncludeTax,
-    deliveryCharge: o.deliveryChargePaisa,
-  });
+  const priced = totalsWithPoints(
+    {
+      lines: live.map((i) => ({
+        unitPaisa: i.unitPaisa,
+        quantity: i.quantity,
+        taxInclusive: i.taxInclusive,
+      })),
+      discount,
+      taxRateBp: settings.taxRateBp,
+      serviceChargeBp: o.type === 'DINE_IN' ? settings.serviceChargeBp : 0,
+      pricesIncludeTax: settings.pricesIncludeTax,
+      deliveryCharge: o.deliveryChargePaisa,
+    },
+    o.guestId ? o.pointsRedeemed : 0,
+    settings.pointValuePaisa ?? 100,
+  );
+  const totals = priced.totals;
   return {
     id: o.id,
     orderNo: o.orderNo,
@@ -78,6 +99,8 @@ export function serializeOrder(o: OrderRow, settings: Settings) {
     dispatchedAt: o.dispatchedAt,
     deliveredAt: o.deliveredAt,
     discount,
+    /** Loyalty points the guest asked to use, and what they take off (Day 32). */
+    points: { asked: o.pointsRedeemed, used: priced.points, value: priced.pointsValue },
     createdBy: o.createdBy.name,
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,

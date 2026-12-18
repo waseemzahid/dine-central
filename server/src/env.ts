@@ -21,6 +21,16 @@ const envSchema = z.object({
    * How many proxies sit in front of the API, so rate limits see the guest's real IP.
    * 1 = one proxy in front (Vercel, Nginx). 0 = none, the API is reached directly.
    */
+  /**
+   * Key for secrets saved in the database, such as a restaurant's WhatsApp token (Day 33).
+   * Optional: PIN_PEPPER is used when it is not set. Changing it means pasting the tokens again.
+   */
+  SECRETS_KEY: z.string().min(32, 'SECRETS_KEY must be at least 32 characters').optional(),
+  /**
+   * The public address guests open (QR menu, loyalty card, feedback), used in WhatsApp links.
+   * On Vercel it falls back to the deployment's own address.
+   */
+  PUBLIC_URL: z.string().url().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
 });
 

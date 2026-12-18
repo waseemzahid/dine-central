@@ -87,6 +87,11 @@ export function serializeGuest(g: GuestRow, stats: GuestStats | undefined) {
     notes: g.notes,
     isVip: g.isVip,
     tags: guestTags({ isVip: g.isVip, ...s }),
+    /** Loyalty (Day 31): null until they join. The tier follows lifetime points. */
+    loyalty: g.loyaltyJoinedAt
+      ? { joinedAt: g.loyaltyJoinedAt, points: g.points, lifetimePoints: g.lifetimePoints }
+      : null,
+    marketingOptOut: g.marketingOptOut,
     ...s,
     addresses: g.addresses.map((a) => ({ id: a.id, label: a.label, address: a.address })),
     createdAt: g.createdAt,

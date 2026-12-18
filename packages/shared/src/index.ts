@@ -16,3 +16,6 @@ export * from './schemas/inventory.js';
 export * from './schemas/stock.js';
 export * from './schemas/staff.js';
 export * from './schemas/reports.js';
+export * from './loyalty.js';
+export * from './marketing.js';
+export * from './qr-menu.js';

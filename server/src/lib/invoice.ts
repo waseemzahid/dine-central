@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { calculateTotals } from '@dine/shared';
+import { totalsWithPoints } from '@dine/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { nextNumber } from './counters.js';
 import { conflict } from './errors.js';
+import { addEntry, earnPoints } from './loyalty.js';
+import { queueFeedback } from './message-jobs.js';
 import { orderDiscount } from './order-shape.js';
 import { prisma } from './prisma.js';
 import { releaseTable } from './tables.js';
@@ -51,18 +53,29 @@ export async function issueInvoice(tx: Tx, restaurantId: string, orderId: string
   });
   const discount = orderDiscount(order);
   const serviceChargeBp = order.type === 'DINE_IN' ? s.serviceChargeBp : 0;
-  const totals = calculateTotals({
-    lines: order.items.map((i) => ({
-      unitPaisa: i.unitPaisa,
-      quantity: i.quantity,
-      taxInclusive: i.taxInclusive,
-    })),
-    discount,
-    taxRateBp: s.taxRateBp,
-    serviceChargeBp,
-    pricesIncludeTax: s.pricesIncludeTax,
-    deliveryCharge: order.deliveryChargePaisa,
-  });
+  // Points the guest asked to use (Day 32) come off as money, after any staff discount.
+  const asked = order.guestId && s.loyaltyEnabled ? order.pointsRedeemed : 0;
+  const priced = totalsWithPoints(
+    {
+      lines: order.items.map((i) => ({
+        unitPaisa: i.unitPaisa,
+        quantity: i.quantity,
+        taxInclusive: i.taxInclusive,
+      })),
+      discount,
+      taxRateBp: s.taxRateBp,
+      serviceChargeBp,
+      pricesIncludeTax: s.pricesIncludeTax,
+      deliveryCharge: order.deliveryChargePaisa,
+    },
+    asked,
+    s.pointValuePaisa,
+  );
+  const totals = priced.totals;
+  const labels = [
+    !discount ? null : discount.kind === 'percent' ? `Discount (${discount.bp / 100}%)` : 'Discount',
+    priced.points ? `${priced.points} points` : null,
+  ].filter(Boolean);
   const lines: InvoiceLine[] = order.items.map((i) => ({
     id: i.id,
     name: i.name,
@@ -75,7 +88,7 @@ export async function issueInvoice(tx: Tx, restaurantId: string, orderId: string
   }));
 
   const invoiceNo = await nextNumber(tx, restaurantId, 'invoice');
-  return tx.invoice.create({
+  const invoice = await tx.invoice.create({
     data: {
       restaurantId,
       orderId,
@@ -91,11 +104,9 @@ export async function issueInvoice(tx: Tx, restaurantId: string, orderId: string
       itemCount: totals.itemCount,
       subtotal: totals.subtotal,
       discount: totals.discount,
-      discountLabel: !discount
-        ? null
-        : discount.kind === 'percent'
-          ? `Discount (${discount.bp / 100}%)`
-          : 'Discount',
+      discountLabel: labels.length ? labels.join(' + ') : null,
+      pointsRedeemed: priced.points,
+      pointsValue: priced.pointsValue,
       netBeforeTax: totals.netBeforeTax,
       serviceCharge: totals.serviceCharge,
       serviceChargeBp,
@@ -110,6 +121,25 @@ export async function issueInvoice(tx: Tx, restaurantId: string, orderId: string
       billedById: userId,
     },
   });
+  // The points leave the balance with the bill, in the same transaction: if the guest no longer
+  // has them, nothing is billed. Reopening the bill gives them back (restoreRedeemed).
+  if (priced.points && order.guestId) {
+    const member = await tx.guest.findFirst({
+      where: { id: order.guestId, restaurantId, loyaltyJoinedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!member) throw conflict('This guest is not a loyalty member', 'NOT_A_MEMBER');
+    await addEntry(tx, {
+      restaurantId,
+      guestId: order.guestId,
+      kind: 'REDEEM',
+      points: -priced.points,
+      invoiceId: invoice.id,
+      note: invoice.number,
+      byId: userId,
+    });
+  }
+  return invoice;
 }
 
 /** Locks an invoice row for a payment, split or refund. */
@@ -189,6 +219,9 @@ export function serializeInvoice(inv: InvoiceRow) {
     taxRateBp: inv.taxRateBp,
     taxLabel: inv.taxLabel,
     pricesIncludeTax: inv.pricesIncludeTax,
+    pointsRedeemed: inv.pointsRedeemed,
+    pointsValue: inv.pointsValue,
+    pointsEarned: inv.pointsEarned,
     total: inv.total,
     paid,
     refunded,
@@ -282,6 +315,8 @@ export async function settle(tx: Tx, restaurantId: string, invoiceId: string) {
     where: { orderId: order.id, status: 'SEATED' },
     data: { status: 'COMPLETED', closedAt: now },
   });
+  await earnPoints(tx, restaurantId, invoiceId);
+  await queueFeedback(tx, restaurantId, order, now);
 }
 
 /**

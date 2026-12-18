@@ -18,6 +18,7 @@ import { Icon } from '../icons';
 import { Modal, inputCls } from '../ui';
 import { BillSheet } from './BillSheet';
 import { GuestAllergy, GuestButton, GuestFields } from './GuestPanel';
+import { PointsRow, useLoyalty } from './Loyalty';
 import { toast } from './Toasts';
 
 /** Orders this till settled itself, so it does not announce them as done elsewhere. */
@@ -48,6 +49,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   const orderQ = useOrder(cart.orderId);
   const order = orderQ.data?.id === cart.orderId ? orderQ.data : undefined;
   const saved = order?.items ?? [];
+  const loyalty = useLoyalty().data;
   const totals = cartTotals(
     cart.lines,
     cart.discount,
@@ -55,6 +57,9 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
     settings,
     saved,
     cart.deliveryCharge,
+    order?.guest?.loyaltyJoinedAt && loyalty?.loyaltyEnabled
+      ? { asked: order.points.asked, valuePaisa: loyalty.pointValuePaisa }
+      : undefined,
   );
   const drafts = cart.lines.length;
   const toSend = drafts + (order?.pendingCount ?? 0);
@@ -363,7 +368,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
                   Discount{cart.discount.kind === 'percent' && ` (${pct(cart.discount.bp)})`}
                 </button>
               }
-              value={<span className="text-emerald-700">− {money(totals.discount)}</span>}
+              value={<span className="text-emerald-700">− {money(totals.discount - totals.pointsValue)}</span>}
             />
           ) : (
             <div className="flex justify-between">
@@ -376,6 +381,13 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               </button>
             </div>
           )}
+          <PointsRow
+            order={order}
+            points={totals.points}
+            value={totals.pointsValue}
+            locked={billed}
+            onChanged={took}
+          />
           {totals.serviceCharge > 0 && (
             <Row
               label={`Service charge (${pct(settings?.serviceChargeBp ?? 0)})`}

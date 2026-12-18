@@ -27,7 +27,7 @@ interface Module {
   needs?: Permission[];
 }
 
-/** The thirteen modules from the overview deck, and the floor plan. */
+/** The thirteen modules from the overview deck, the floor plan and the QR menu. */
 const MODULES: Module[] = [
   { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
   { label: 'Reservations', icon: 'reservations', to: '/reservations' },
@@ -37,8 +37,9 @@ const MODULES: Module[] = [
   { label: 'Point of Sale', icon: 'pos', href: POS_URL },
   { label: 'Billing', icon: 'billing', to: '/billing' },
   { label: 'Delivery', icon: 'delivery', to: '/delivery' },
-  { label: 'Loyalty', icon: 'loyalty' },
-  { label: 'Marketing', icon: 'marketing' },
+  { label: 'Loyalty', icon: 'loyalty', to: '/loyalty' },
+  { label: 'Marketing', icon: 'marketing', to: '/marketing' },
+  { label: 'QR menu', icon: 'qr', to: '/qr-menu' },
   { label: 'Menu', icon: 'menu', to: '/menu', needs: ['menu.edit', 'menu.soldOut'] },
   { label: 'Inventory', icon: 'inventory', to: '/inventory', needs: ['inventory.manage'] },
   { label: 'Staff', icon: 'staff', to: '/staff', needs: ['staff.manage', 'reports.view'] },

@@ -13,7 +13,11 @@ import { comboRouter } from './routes/combos.js';
 import { deliveryRouter } from './routes/delivery.js';
 import { eventsRouter } from './routes/events.js';
 import { floorRouter } from './routes/floor.js';
+import { guestPublicRouter } from './routes/guest.js';
 import { guestRouter } from './routes/guests.js';
+import { loyaltyRouter } from './routes/loyalty.js';
+import { marketingRouter } from './routes/marketing.js';
+import { qrRouter } from './routes/qr.js';
 import { inventoryRouter } from './routes/inventory.js';
 import { invoiceRouter } from './routes/invoices.js';
 import { kotRouter } from './routes/kots.js';
@@ -34,7 +38,15 @@ export function createApp() {
   app.set('trust proxy', env.TRUST_PROXY); // see TRUST_PROXY in env.ts
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()), credentials: true }));
-  app.use(express.json({ limit: '1mb' }));
+  // The raw bytes are kept for checking the signature on WhatsApp's webhook calls (Day 33).
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as typeof req & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
 
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
@@ -60,6 +72,10 @@ export function createApp() {
   app.use('/api/stock', stockRouter);
   app.use('/api/purchasing', purchasingRouter);
   app.use('/api/public', publicRouter);
+  app.use('/api/public', guestPublicRouter);
+  app.use('/api/loyalty', loyaltyRouter);
+  app.use('/api/marketing', marketingRouter);
+  app.use('/api/qr', qrRouter);
   // Dish photos stored on local disk (development). On Vercel they live in Vercel Blob. File names are random UUIDs, so a cached copy never goes stale.
   app.use(
     '/api/uploads',

@@ -143,3 +143,24 @@ export async function priceLines(
     };
   });
 }
+
+/** Saves priced lines on an order, with their add-ons. */
+export async function insertLines(
+  tx: Prisma.TransactionClient,
+  restaurantId: string,
+  orderId: string,
+  userId: string,
+  lines: PricedLine[],
+) {
+  for (const { modifiers, ...line } of lines) {
+    await tx.orderItem.create({
+      data: {
+        ...line,
+        restaurantId,
+        orderId,
+        addedById: userId,
+        modifiers: { create: modifiers.map((m) => ({ ...m, restaurantId })) },
+      },
+    });
+  }
+}

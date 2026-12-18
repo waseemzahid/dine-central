@@ -24,11 +24,13 @@ import { dayRange, today } from '../lib/dates.js';
 import { NO_SHIFT, openShift } from '../lib/drawer.js';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { linkGuest } from '../lib/guests.js';
+import { queueReminders } from '../lib/message-jobs.js';
 import { loadOrder } from '../lib/order-shape.js';
 import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { ON_TABLE, lockTable } from '../lib/tables.js';
+import { sendBookingConfirmation } from '../lib/whatsapp.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
 /**
@@ -329,10 +331,26 @@ reservationRouter.post('/', async (req, res) => {
         createdById: userId,
       },
     });
+    await queueReminders(tx, restaurantId, r);
     return r.id;
   });
-  res.status(201).json(await announce(restaurantId, id));
+  // Day 33: the guest's WhatsApp confirmation goes out before the till hears back, so it lands
+  // within seconds. It never undoes the booking: a message that fails is in the message log.
+  const message = await sendBookingConfirmation(restaurantId, id).catch((e: unknown) => {
+    console.error('Booking confirmation failed', e);
+    return null;
+  });
+  res.status(201).json({
+    ...(await announce(restaurantId, id)),
+    confirmation: message && { status: message.status, error: message.error },
+  });
 });
+
+/** New reminders when a booking's time changes or it comes back (the old ones stand down). */
+async function remindAgain(restaurantId: string, id: string) {
+  const r = await prisma.reservation.findFirst({ where: { id, restaurantId } });
+  if (r) await queueReminders(prisma, restaurantId, r);
+}
 
 reservationRouter.patch('/:id', async (req, res) => {
   const { restaurantId } = tenant(req);
@@ -391,6 +409,7 @@ reservationRouter.patch('/:id', async (req, res) => {
       },
     });
   });
+  await remindAgain(restaurantId, id);
   res.json(await announce(restaurantId, id));
 });
 
@@ -438,6 +457,7 @@ reservationRouter.post('/:id/status', async (req, res) => {
     });
     return lost;
   });
+  await remindAgain(restaurantId, id);
   res.json({ ...(await announce(restaurantId, id)), tableLost });
 });
 

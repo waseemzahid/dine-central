@@ -1,5 +1,5 @@
 import {
-  calculateTotals,
+  totalsWithPoints,
   type Discount,
   type OrderType,
   type PricedLine,
@@ -192,8 +192,10 @@ export function cartTotals(
   settings: PosSettings | undefined,
   saved: (PricedLine & { status: string })[] = [],
   deliveryCharge: number | null = null,
-): Totals {
-  return calculateTotals({
+  /** Loyalty points on the bill and what one is worth (Day 32). */
+  points: { asked: number; valuePaisa: number } = { asked: 0, valuePaisa: 0 },
+): Totals & { points: number; pointsValue: number } {
+  const input = {
     lines: [
       ...saved.filter((l) => l.status !== 'VOIDED'),
       ...lines.map((l) => ({
@@ -208,5 +210,8 @@ export function cartTotals(
     pricesIncludeTax: settings?.pricesIncludeTax ?? false,
     deliveryCharge:
       orderType === 'DELIVERY' ? (deliveryCharge ?? settings?.deliveryChargePaisa ?? 0) : 0,
-  });
+  };
+  // The same sum the server does when it prints the bill: points after the staff discount.
+  const r = totalsWithPoints(input, points.asked, points.valuePaisa);
+  return { ...r.totals, points: r.points, pointsValue: r.pointsValue };
 }

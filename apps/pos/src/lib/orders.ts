@@ -44,7 +44,17 @@ export interface Order {
   customerName: string | null;
   customerPhone: string | null;
   customerAddress: string | null;
-  guest: { id: string; allergies: string | null; isVip: boolean } | null;
+  guest: {
+    id: string;
+    allergies: string | null;
+    isVip: boolean;
+    /** Loyalty (Day 31): set once they joined. */
+    loyaltyJoinedAt: string | null;
+    points: number;
+    lifetimePoints: number;
+  } | null;
+  /** Loyalty points asked for on this bill and what they take off (Day 32). */
+  points: { asked: number; used: number; value: number };
   /** Pickup time, or when the delivery was promised. */
   dueAt: string | null;
   deliveryChargePaisa: number;

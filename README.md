@@ -72,15 +72,19 @@ Vercel Functions cannot keep a WebSocket open, so in production tills and kitche
 
 Environment variables (Vercel → Settings → Environment Variables):
 
-| Name                | Value                                                                                                |
-| ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`      | Neon **pooled** URL (host has `-pooler`), ending `?sslmode=require`                                  |
-| `DIRECT_URL`        | the same URL **without** `-pooler` in the host                                                       |
-| `JWT_ACCESS_SECRET` | a long random string                                                                                 |
-| `PIN_PEPPER`        | a long random string. **Never change it** once staff have PINs: every PIN stops working              |
-| `CRON_SECRET`       | a long random string (16+ characters). Lets Vercel run the nightly job that stores the day's figures |
+| Name                | Value                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`      | Neon **pooled** URL (host has `-pooler`), ending `?sslmode=require`                                                                                          |
+| `DIRECT_URL`        | the same URL **without** `-pooler` in the host                                                                                                               |
+| `JWT_ACCESS_SECRET` | a long random string                                                                                                                                         |
+| `PIN_PEPPER`        | a long random string. **Never change it** once staff have PINs: every PIN stops working                                                                      |
+| `CRON_SECRET`       | a long random string (16+ characters). Lets Vercel run the nightly job that stores the day's figures                                                         |
+| `PUBLIC_URL`        | optional: the address guests use, e.g. `https://dinecentral.pk`. Used in QR codes and WhatsApp links; without it the request's own address is used           |
+| `SECRETS_KEY`       | optional: a long random string that encrypts saved WhatsApp tokens. Without it `PIN_PEPPER` is used. **Never change it** once a WhatsApp number is connected |
 
 Do not set `NODE_ENV` there: the build needs the dev tools (TypeScript, Prisma CLI). Then Storage → **Blob** → create a store and connect it to the project, which adds `BLOB_READ_WRITE_TOKEN`.
+
+Messages (reminders, feedback, birthdays, campaigns) wait in the `message_jobs` table. On Vercel they are sent while any till or screen is open (the `/api/events` poll checks once a minute per restaurant), and by a daily Vercel cron. To send them on time when no screen is open, point a free pinger (for example cron-job.org) at `GET /api/cron/messages` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`.
 
 Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct url>" npm run db:seed` (this creates the demo owner `owner@demo.dinecentral.pk` / `demo1234`: change it before real use).
 
@@ -132,6 +136,11 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 - **Reports (Day 30).** Food-cost % is what the ingredients cost when they were used ÷ the sales without tax of the dishes that have a recipe. Excel and PDF exports use the same data as the screen.
 - **Floor plan.** Back office → Floor plan draws each floor on a grid: drag tables, add or remove them, turn them, and draw portions (Family hall, Smoking) as named boxes. A table belongs to the portion it stands in. Sizes, places and overlaps are worked out in one file, `packages/shared/src/floor-plan.ts`, used by the till, the back office and the API. A table with an open order or an upcoming booking cannot be removed; one with past orders is hidden, and adding its name again brings it back.
 - **Dish photos that come with the app** are in `apps/pos/public/dishes`, listed with photographer and licence in `packages/shared/src/dish-photos.ts`. Most are CC BY or CC BY-SA: the credit shown in the photo library must stay. `suggestDishPhoto` matches a dish by its name and gives none rather than a wrong one.
+- **Loyalty (Day 31).** One join code per restaurant (`/j/<slug>`): the guest types their name and number and gets their card (`/c/<secret>`). Points are earned once per bill when it is fully paid: 1 point per Rs 100 of the total without the delivery charge (owner can change it). Points only ever move through `addEntry()` in `server/src/lib/loyalty.ts`, with a `loyalty_entries` row, so the balance always equals the ledger. A number that is already a member never shows its card on screen: the link goes to that number on WhatsApp.
+- **Tiers and points on the bill (Day 32).** The tier follows points ever earned, so spending points never drops a guest a tier. On the till, **Use points** asks for an amount; `totalsWithPoints()` in `packages/shared/src/loyalty.ts` takes the staff discount off first, then the points, then works out tax, so the screen and the bill agree. Points are taken when the bill prints, given back if the bill is reopened, and given back in proportion on a refund.
+- **WhatsApp (Day 33).** Each restaurant connects its own number (WhatsApp Cloud API); the token is stored encrypted (AES-256-GCM, `server/src/lib/secrets.ts`). A business can only start a chat with a template Meta has approved; templates use `{name}`-style words, turned into `{{1}}` when submitted. Every send is written to `message_logs` (Sent, Delivered, Read, Failed, Skipped); without a connection messages are logged as Skipped. A new booking with a phone number gets its confirmation straight away. `WHATSAPP_GRAPH_URL` can point the API at a fake server for tests.
+- **Automatic messages (Day 34).** Reminders 24 h and 2 h before a booking, the feedback request after paying, birthday offers and win-back (45 to 180 days away) are rows in `message_jobs`, picked with `FOR UPDATE SKIP LOCKED` so two servers never send one twice. Each is checked again just before sending: a cancelled or moved booking gets no reminder. Offers and campaigns never go to guests who replied STOP or said no on their card; booking messages still do.
+- **QR menu (Day 35).** `/m/<slug>` reads the live menu, so sold-out dishes and new prices show on the next load and within seconds on an open page. Each table has its own secret code (`/m/<slug>?table=<code>`); with table ordering switched on, guests can send an order, which waits in the till's **QR orders** inbox. Nothing reaches the kitchen until staff accept it; accepting adds it to the table's open order and sends a KOT. Prices are always taken from the server.
 - **Migrations must be plain ASCII**: the no-Docker database on Windows does not use UTF-8, so it also cannot store Urdu text. Neon and Docker can.
 - **Refresh tokens** are opaque and stored hashed. They rotate on every use; reusing an old one revokes all of that user's sessions.
 
@@ -169,4 +178,9 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 | 28  | Dashboard: today's sales, live table map, kitchen and delivery status; phones      | Dashboard numbers equal the day closing report                               | ✅     |
 | 29  | Revenue: daily trend, channels, best and slow dishes, date filter; daily summaries | 90 days of data loads in under 2 seconds                                     | ✅     |
 | 30  | Food-cost %, peak hours, payment modes, staff sales; Excel and PDF export          | Food-cost % matches the recipe costs from Day 23                             | ✅     |
-| 31  | Loyalty: one QR per restaurant, join with phone number, points on every paid bill  | Paying a Rs 2,500 bill adds 25 points to the right guest                     | next   |
+| 31  | Loyalty: one QR per restaurant, join with phone number, points on every paid bill  | Paying a Rs 2,500 bill adds 25 points to the right guest                     | ✅     |
+| 32  | Tiers (Bronze to Platinum), redeem points at billing, leaderboard                  | Redeeming 200 points reduces the bill and the balance together               | ✅     |
+| 33  | WhatsApp Cloud API: number setup, templates, send service, log, booking confirm    | A new booking sends a confirmation within 10 seconds                         | ✅     |
+| 34  | Reminders 24 h and 2 h before, feedback, birthday, win-back, campaigns, opt-out    | A test booking 25 hours ahead gets both reminders on time                    | ✅     |
+| 35  | Digital QR menu following sold-out and prices; table-QR ordering with approval     | Marking a dish sold out removes it from the QR menu within seconds           | ✅     |
+| 36  | SaaS layer: plans, 14-day trial, subscription status, super-admin panel            | An expired trial blocks new orders but keeps data readable                   | next   |

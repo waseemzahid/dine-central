@@ -19,6 +19,9 @@ type Events = {
   'kot:changed': Kot;
   'menu:changed': Record<string, never>;
   'staff:changed': Record<string, never>;
+  /** A guest sent an order from a table's QR code (Day 35). */
+  'qr:new': { id: string; table: { id: string; label: string }; totalPaisa: number };
+  'qr:decided': { id: string; status: string };
 };
 type Handler<E extends keyof Events> = (payload: Events[E]) => void;
 const handlers = new Map<keyof Events, Set<Handler<never>>>();
@@ -104,8 +107,16 @@ function apply(qc: QueryClient, event: string, payload: unknown) {
       void qc.invalidateQueries({ queryKey: ['invoices'] });
       void qc.invalidateQueries({ queryKey: ['board'] });
       break;
+    case 'qr:new':
+      void qc.invalidateQueries({ queryKey: ['qr-orders'] });
+      emit('qr:new', payload as Events['qr:new']);
+      break;
+    case 'qr:decided':
+      void qc.invalidateQueries({ queryKey: ['qr-orders'] });
+      break;
     case 'guest:changed':
       void qc.invalidateQueries({ queryKey: ['guests'] });
+      void qc.invalidateQueries({ queryKey: ['order'] });
       void qc.invalidateQueries({ queryKey: ['reservations'] });
       break;
   }

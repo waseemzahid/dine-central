@@ -10,6 +10,7 @@ import type { Order } from '../../lib/orders';
 import { Icon } from '../icons';
 import { Modal, inputCls } from '../ui';
 import { paisaText, typedPaisa } from './MoneyPad';
+import { MemberChip } from './Loyalty';
 import { toast } from './Toasts';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
@@ -140,6 +141,19 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
           className={field}
         />
       </div>
+
+      <MemberChip
+        phone={customer.phone}
+        name={customer.name}
+        member={
+          guest?.loyalty ??
+          (props.order?.guest?.loyaltyJoinedAt && guest?.id === props.order.guest.id
+            ? props.order.guest
+            : null)
+        }
+        known={!!guest}
+        disabled={locked}
+      />
 
       {delivery && (
         <div className="relative">

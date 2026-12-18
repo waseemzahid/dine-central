@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { maybeRun } from '../lib/message-jobs.js';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
 
@@ -21,6 +22,9 @@ eventsRouter.get('/', async (req, res) => {
   const { restaurantId } = tenant(req);
   const { after } = querySchema.parse(req.query);
   res.set('Cache-Control', 'no-store');
+  // On Vercel nothing runs between requests: the tills' polls send due WhatsApp reminders
+  // (Day 34), once a minute per restaurant at most. A failure never breaks live updates.
+  if (process.env.VERCEL) await maybeRun(restaurantId).catch((e: unknown) => console.error(e));
 
   if (after === undefined) {
     const last = await prisma.realtimeEvent.findFirst({

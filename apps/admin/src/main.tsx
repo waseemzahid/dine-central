@@ -15,6 +15,9 @@ import { DeliveryPage } from './pages/DeliveryPage';
 import { FloorPage } from './pages/FloorPage';
 import { GuestsPage } from './pages/GuestsPage';
 import { InventoryPage } from './pages/InventoryPage';
+import { LoyaltyPage } from './pages/LoyaltyPage';
+import { MarketingPage } from './pages/MarketingPage';
+import { QrMenuPage } from './pages/QrMenuPage';
 import { MenuPage } from './pages/MenuPage';
 import { ReservationsPage } from './pages/ReservationsPage';
 import { RevenuePage } from './pages/RevenuePage';
@@ -67,6 +70,9 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/inventory" element={<InventoryPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/revenue" element={<RevenuePage />} />
+            <Route path="/loyalty" element={<LoyaltyPage />} />
+            <Route path="/marketing" element={<MarketingPage />} />
+            <Route path="/qr-menu" element={<QrMenuPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

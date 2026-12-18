@@ -20,6 +20,8 @@ export interface Guest {
   lastVisitAt: string | null;
   spentPaisa: number;
   addresses: { id: string; label: string | null; address: string }[];
+  /** Loyalty (Day 31): null until they join. */
+  loyalty: { joinedAt: string; points: number; lifetimePoints: number } | null;
 }
 
 /** The value once it has stopped changing, so typing a number asks once, not eleven times. */
