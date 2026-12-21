@@ -14,6 +14,7 @@ import type { MessageStatus, TemplateStatus } from '../generated/prisma/client.j
 import { clockText } from './dates.js';
 import { prisma } from './prisma.js';
 import { decrypt } from './secrets.js';
+import { accessFor } from './subscription.js';
 
 /**
  * WhatsApp Cloud API (Day 33). Each restaurant connects its own business number; messages go
@@ -61,7 +62,9 @@ async function graph(
       ok: res.ok,
       status: res.status,
       body: json,
-      error: res.ok ? null : (err?.error_user_msg ?? err?.message ?? `WhatsApp answered ${res.status}`),
+      error: res.ok
+        ? null
+        : (err?.error_user_msg ?? err?.message ?? `WhatsApp answered ${res.status}`),
     };
   } catch (e) {
     const timeout = e instanceof Error && e.name === 'TimeoutError';
@@ -162,7 +165,9 @@ export async function syncTemplates(restaurantId: string) {
         status,
         providerId: row.id,
         rejectedReason:
-          status === 'REJECTED' && row.rejected_reason !== 'NONE' ? (row.rejected_reason ?? null) : null,
+          status === 'REJECTED' && row.rejected_reason !== 'NONE'
+            ? (row.rejected_reason ?? null)
+            : null,
       },
     });
     updated += count;
@@ -207,17 +212,22 @@ export async function sendMessage(input: SendInput) {
 
   const to = whatsappNumber(input.phone);
   const conn = await connection(restaurantId);
-  const skip: string | null = !template
-    ? 'There is no template for this message'
-    : !to
-      ? 'The phone number cannot get WhatsApp messages'
-      : guest?.marketingOptOut && MARKETING_KINDS.includes(input.kind)
-        ? 'The guest asked not to get offers'
-        : !conn
-          ? 'WhatsApp is not connected'
-          : template.status !== 'APPROVED'
-            ? `The template "${template.name}" is not approved by WhatsApp yet`
-            : null;
+  const access = await accessFor(restaurantId);
+  const skip: string | null = !access.canOrder
+    ? 'The Dine Central plan has ended'
+    : !access.features.includes('whatsapp')
+      ? 'WhatsApp messages are not in the plan'
+      : !template
+        ? 'There is no template for this message'
+        : !to
+          ? 'The phone number cannot get WhatsApp messages'
+          : guest?.marketingOptOut && MARKETING_KINDS.includes(input.kind)
+            ? 'The guest asked not to get offers'
+            : !conn
+              ? 'WhatsApp is not connected'
+              : template.status !== 'APPROVED'
+                ? `The template "${template.name}" is not approved by WhatsApp yet`
+                : null;
 
   const log = await prisma.messageLog.create({
     data: {

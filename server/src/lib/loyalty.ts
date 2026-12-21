@@ -1,13 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import {
-  pointsFor,
-  tierFor,
-  nextTier,
-  type LoyaltyKind,
-  type TierThresholds,
-} from '@dine/shared';
+import { pointsFor, tierFor, nextTier, type LoyaltyKind, type TierThresholds } from '@dine/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { conflict } from './errors.js';
+import { accessFor } from './subscription.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -31,7 +26,9 @@ export async function loyaltySettings(tx: Tx, restaurantId: string): Promise<Loy
     update: {},
   });
   return {
-    loyaltyEnabled: s.loyaltyEnabled,
+    // Off as well when the plan has no loyalty (Day 36); the points themselves are kept.
+    loyaltyEnabled:
+      s.loyaltyEnabled && (await accessFor(restaurantId, tx)).features.includes('loyalty'),
     earnPaisaPerPoint: s.earnPaisaPerPoint,
     pointValuePaisa: s.pointValuePaisa,
     minRedeemPoints: s.minRedeemPoints,
@@ -174,7 +171,9 @@ export async function refundPoints(tx: Tx, restaurantId: string, invoiceId: stri
   });
   const guestId = inv.order.guestId;
   if (!guestId || inv.total <= 0) return;
-  const refunded = inv.payments.filter((p) => p.kind === 'REFUND').reduce((a, p) => a + p.amount, 0);
+  const refunded = inv.payments
+    .filter((p) => p.kind === 'REFUND')
+    .reduce((a, p) => a + p.amount, 0);
   const share = Math.min(1, refunded / inv.total);
   const done = (kind: LoyaltyKind) =>
     Math.abs(inv.loyalty.filter((l) => l.kind === kind).reduce((a, l) => a + l.points, 0));

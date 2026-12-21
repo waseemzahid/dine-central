@@ -31,6 +31,13 @@ const envSchema = z.object({
    * On Vercel it falls back to the deployment's own address.
    */
   PUBLIC_URL: z.string().url().optional(),
+  /**
+   * Dine Central's own panel at /admin/platform (Day 36). Both are needed, or it does not exist.
+   * The password must be 12 characters or more; that is checked when signing in, so a short one
+   * never stops the restaurants' tills from starting.
+   */
+  PLATFORM_ADMIN_EMAIL: z.string().optional(),
+  PLATFORM_ADMIN_PASSWORD: z.string().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
 });
 

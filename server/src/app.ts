@@ -17,6 +17,9 @@ import { guestPublicRouter } from './routes/guest.js';
 import { guestRouter } from './routes/guests.js';
 import { loyaltyRouter } from './routes/loyalty.js';
 import { marketingRouter } from './routes/marketing.js';
+import { onboardingRouter } from './routes/onboarding.js';
+import { platformRouter } from './routes/platform.js';
+import { subscriptionRouter } from './routes/subscription.js';
 import { qrRouter } from './routes/qr.js';
 import { inventoryRouter } from './routes/inventory.js';
 import { invoiceRouter } from './routes/invoices.js';
@@ -76,6 +79,9 @@ export function createApp() {
   app.use('/api/loyalty', loyaltyRouter);
   app.use('/api/marketing', marketingRouter);
   app.use('/api/qr', qrRouter);
+  app.use('/api/subscription', subscriptionRouter);
+  app.use('/api/onboarding', onboardingRouter);
+  app.use('/api/platform', platformRouter);
   // Dish photos stored on local disk (development). On Vercel they live in Vercel Blob. File names are random UUIDs, so a cached copy never goes stale.
   app.use(
     '/api/uploads',

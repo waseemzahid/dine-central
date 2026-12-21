@@ -11,7 +11,7 @@
  */
 import bcrypt from 'bcryptjs';
 import { UNIT_INFO, suggestDishPhoto, toBase, type Unit } from '@dine/shared';
-import { ensurePlans, TRIAL_DAYS } from '../src/lib/plans.js';
+import { ensurePlans } from '../src/lib/plans.js';
 import { prisma, type Tag } from '../src/lib/prisma.js';
 import { moveStock } from '../src/lib/stock.js';
 import { hashPin } from '../src/lib/tokens.js';
@@ -254,7 +254,7 @@ const MODIFIER_GROUPS = [
 
 async function main() {
   await ensurePlans();
-  const basic = await prisma.plan.findUniqueOrThrow({ where: { code: 'BASIC' } });
+  const pro = await prisma.plan.findUniqueOrThrow({ where: { code: 'PRO' } });
 
   await prisma.restaurant.deleteMany({ where: { slug: 'demo' } });
   await prisma.user.deleteMany({
@@ -268,6 +268,7 @@ async function main() {
       phone: '+92 300 0000000',
       address: 'Main Boulevard, Gulberg',
       city: 'Lahore',
+      onboardedAt: new Date(),
       settings: {
         create: {
           currencySymbol: 'PKR',
@@ -277,9 +278,9 @@ async function main() {
       },
       subscriptions: {
         create: {
-          planId: basic.id,
-          status: 'TRIAL',
-          trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+          // The demo never runs out (Day 36). Sign up at /signup to see a trial.
+          planId: pro.id,
+          status: 'ACTIVE',
         },
       },
     },

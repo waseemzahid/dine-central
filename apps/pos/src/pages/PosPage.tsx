@@ -13,7 +13,7 @@ import { OrdersDrawer } from '../components/pos/OrdersDrawer';
 import { Toasts, toast } from '../components/pos/Toasts';
 import { ComboArt, DishArt, initials, TagPill } from '../components/ui';
 import { post } from '../lib/api';
-import { useCan, useShift } from '../lib/billing';
+import { useCan, useMe, useShift } from '../lib/billing';
 import { useBoard } from '../lib/board';
 import { cartTotals, useCart, type CartLine } from '../lib/cart';
 import { useMenu, useMoney, type PosCombo, type PosItem } from '../lib/menu';
@@ -237,6 +237,7 @@ export function PosPage() {
           onDrawer={() => setDrawerOpen(true)}
           onQr={() => setQrOpen(true)}
         />
+        <Paused />
 
         <div className="flex min-h-0 flex-1 gap-5 px-5 pt-5 lg:px-6">
           {view === 'board' ? (
@@ -427,7 +428,9 @@ export function PosPage() {
       )}
 
       {ordersOpen && <OrdersDrawer onClose={() => setOrdersOpen(false)} />}
-      {qrOpen && <QrInbox onClose={() => setQrOpen(false)} onPrintKot={(id) => void printKot(id)} />}
+      {qrOpen && (
+        <QrInbox onClose={() => setQrOpen(false)} onPrintKot={(id) => void printKot(id)} />
+      )}
       {drawerOpen && <CashDrawerSheet onClose={() => setDrawerOpen(false)} />}
       {soldOutOpen && <SoldOutSheet onClose={() => setSoldOutOpen(false)} />}
       <ApprovalPad />
@@ -501,6 +504,26 @@ function Subtitle() {
   );
 }
 
+/** The plan ended (Day 36): new orders are refused, everything already open can be finished. */
+function Paused() {
+  const access = useMe().data?.access;
+  const role = useSession((s) => s.session?.user.role);
+  if (!access || access.canOrder) return null;
+  return (
+    <p role="alert" className="bg-red-600 px-5 py-2.5 text-sm font-semibold text-white lg:px-6">
+      New orders are paused because the Dine Central plan has ended. Open orders can still be
+      billed.{' '}
+      {role === 'OWNER' || role === 'MANAGER' ? (
+        <a href="/admin/plan" className="underline underline-offset-4">
+          See plans
+        </a>
+      ) : (
+        'Please tell the owner.'
+      )}
+    </p>
+  );
+}
+
 function TopBar(props: {
   q: string;
   setQ: (q: string) => void;
@@ -541,7 +564,9 @@ function TopBar(props: {
           >
             <Icon name="bell" size={18} />
             QR orders
-            <span className="num rounded-full bg-white px-1.5 text-xs text-brand-700">{qrWaiting}</span>
+            <span className="num rounded-full bg-white px-1.5 text-xs text-brand-700">
+              {qrWaiting}
+            </span>
           </button>
         )}
         <button

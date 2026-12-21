@@ -16,6 +16,7 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { expiringLots, moveStock } from '../lib/stock.js';
+import { requireFeature } from '../lib/subscription.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
@@ -31,7 +32,7 @@ import { requireAuth, tenant } from '../middleware/auth.js';
  *   POST /api/stock/lots/:id/clear  a dated delivery is used up: no more reminders
  */
 export const stockRouter = Router();
-stockRouter.use(requireAuth, requirePermission('inventory.manage'));
+stockRouter.use(requireAuth, requirePermission('inventory.manage'), requireFeature('inventory'));
 
 async function stockList(restaurantId: string) {
   const rows = await prisma.ingredient.findMany({

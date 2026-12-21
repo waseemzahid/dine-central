@@ -14,7 +14,9 @@ import { PosPage } from './pages/PosPage';
 import { PrintBillPage } from './pages/PrintBillPage';
 import { PrintKotPage } from './pages/PrintKotPage';
 import { PrintShiftPage } from './pages/PrintShiftPage';
+import { PrintTestPage } from './pages/PrintTestPage';
 import { RiderPage } from './pages/RiderPage';
+import { SignupPage } from './pages/SignupPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -48,6 +50,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
           <Route
             path="/"
             element={
@@ -93,6 +96,14 @@ createRoot(document.getElementById('root')!).render(
             element={
               <Signed>
                 <PrintShiftPage />
+              </Signed>
+            }
+          />
+          <Route
+            path="/print/test"
+            element={
+              <Signed>
+                <PrintTestPage />
               </Signed>
             }
           />

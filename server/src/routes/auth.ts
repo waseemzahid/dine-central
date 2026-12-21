@@ -15,6 +15,7 @@ import { prisma, type User } from '../lib/prisma.js';
 import { permissionsOf } from '../lib/permissions.js';
 import { randomSuffix, slugify } from '../lib/slug.js';
 import { hashPin, issueTokens, sha256 } from '../lib/tokens.js';
+import { accessFor } from '../lib/subscription.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
 
 export const authRouter = Router();
@@ -182,9 +183,15 @@ authRouter.get('/me', requireAuth, async (req, res) => {
       name: true,
       role: true,
       email: true,
-      restaurant: { select: { id: true, name: true, slug: true } },
+      restaurant: { select: { id: true, name: true, slug: true, onboardedAt: true } },
     },
   });
   // What this role may do right now (Day 26): the screens hide what it may not.
-  res.json({ ...user, permissions: await permissionsOf(restaurantId, user.role) });
+  // And what the plan opens (Day 36), with whether the setup wizard was finished (Day 37).
+  const { onboardedAt, ...restaurant } = user.restaurant;
+  const [permissions, access] = await Promise.all([
+    permissionsOf(restaurantId, user.role),
+    accessFor(restaurantId),
+  ]);
+  res.json({ ...user, restaurant, permissions, access, onboarded: onboardedAt !== null });
 });

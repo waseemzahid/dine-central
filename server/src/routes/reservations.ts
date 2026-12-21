@@ -31,6 +31,7 @@ import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { ON_TABLE, lockTable } from '../lib/tables.js';
 import { sendBookingConfirmation } from '../lib/whatsapp.js';
+import { assertCanOrder } from '../lib/subscription.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
 /**
@@ -506,6 +507,7 @@ reservationRouter.post('/:id/seat', async (req, res) => {
       });
     }
 
+    await assertCanOrder(tx, restaurantId);
     const orderNo = await nextNumber(tx, restaurantId, 'order');
     const order = await tx.order.create({
       data: {

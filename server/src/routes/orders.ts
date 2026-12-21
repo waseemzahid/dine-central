@@ -31,6 +31,7 @@ import { prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
 import { returnStock } from '../lib/stock.js';
 import { ACTIVE, ON_TABLE, lockTable, releaseTable } from '../lib/tables.js';
+import { assertCanOrder } from '../lib/subscription.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
 /**
@@ -279,6 +280,7 @@ orderRouter.post('/', takeOrders, limitApprovals, async (req, res) => {
     const joined = orderId !== null;
 
     if (!orderId) {
+      await assertCanOrder(tx, restaurantId);
       const guestId = await linkGuest(tx, restaurantId, guest);
       const usual =
         input.type === 'DELIVERY' && input.deliveryChargePaisa === undefined

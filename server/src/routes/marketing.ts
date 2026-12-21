@@ -25,6 +25,7 @@ import {
   submitTemplate,
   syncTemplates,
 } from '../lib/whatsapp.js';
+import { requireFeature } from '../lib/subscription.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
 /**
@@ -32,7 +33,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  * automatic messages, campaigns, the message log and guests' feedback.
  */
 export const marketingRouter = Router();
-marketingRouter.use(requireAuth, requireRole('OWNER', 'MANAGER'));
+marketingRouter.use(requireAuth, requireRole('OWNER', 'MANAGER'), requireFeature('whatsapp'));
 const owner = requireRole('OWNER');
 const param = (req: Request, name: string) => String(req.params[name]);
 
@@ -81,12 +82,20 @@ marketingRouter.put('/whatsapp', owner, async (req, res) => {
   if (now) await prisma.whatsAppAccount.update({ where: { restaurantId }, data });
   else
     await prisma.whatsAppAccount.create({
-      data: { restaurantId, ...data, accessTokenEnc: data.accessTokenEnc!, verifyToken: newVerifyToken() },
+      data: {
+        restaurantId,
+        ...data,
+        accessTokenEnc: data.accessTokenEnc!,
+        verifyToken: newVerifyToken(),
+      },
     });
   await ensureTemplates(restaurantId);
   // Reading the templates back proves the token and the account ID work.
   const check = await syncTemplates(restaurantId);
-  res.json({ ...(await connectionView(restaurantId)), check: { ok: check.ok, error: check.error } });
+  res.json({
+    ...(await connectionView(restaurantId)),
+    check: { ok: check.ok, error: check.error },
+  });
 });
 
 marketingRouter.delete('/whatsapp', owner, async (req, res) => {
@@ -137,10 +146,13 @@ marketingRouter.post('/templates', async (req, res) => {
 marketingRouter.patch('/templates/:id', async (req, res) => {
   const { restaurantId } = tenant(req);
   const input = updateTemplateSchema.parse(req.body);
-  const t = await prisma.messageTemplate.findFirst({ where: { id: param(req, 'id'), restaurantId } });
+  const t = await prisma.messageTemplate.findFirst({
+    where: { id: param(req, 'id'), restaurantId },
+  });
   if (!t) throw notFound('Template not found');
   if (input.body) templateSchema.shape.body.parse(input.body);
-  const changed = (input.body && input.body !== t.body) || (input.language && input.language !== t.language);
+  const changed =
+    (input.body && input.body !== t.body) || (input.language && input.language !== t.language);
   if (changed && t.status !== 'DRAFT' && t.status !== 'REJECTED')
     throw conflict(
       'WhatsApp does not allow changing a submitted template. Make a new one with another name.',
@@ -165,7 +177,9 @@ marketingRouter.delete('/templates/:id', async (req, res) => {
 
 marketingRouter.post('/templates/:id/submit', async (req, res) => {
   const { restaurantId } = tenant(req);
-  const t = await prisma.messageTemplate.findFirst({ where: { id: param(req, 'id'), restaurantId } });
+  const t = await prisma.messageTemplate.findFirst({
+    where: { id: param(req, 'id'), restaurantId },
+  });
   if (!t) throw notFound('Template not found');
   const r = await submitTemplate(restaurantId, t.id);
   if (!r.ok) throw badRequest(r.error ?? 'WhatsApp refused the template', 'WHATSAPP_ERROR');
@@ -182,8 +196,13 @@ marketingRouter.post('/templates/sync', async (req, res) => {
 /** Sends a template with sample words to a phone, to see it on a real handset. */
 marketingRouter.post('/templates/:id/test', async (req, res) => {
   const { restaurantId } = tenant(req);
-  const { phone } = z.object({ phone: z.string().trim().min(7).max(25) }).strict().parse(req.body);
-  const t = await prisma.messageTemplate.findFirst({ where: { id: param(req, 'id'), restaurantId } });
+  const { phone } = z
+    .object({ phone: z.string().trim().min(7).max(25) })
+    .strict()
+    .parse(req.body);
+  const t = await prisma.messageTemplate.findFirst({
+    where: { id: param(req, 'id'), restaurantId },
+  });
   if (!t) throw notFound('Template not found');
   const r = await prisma.restaurant.findUniqueOrThrow({ where: { id: restaurantId } });
   const log = await sendMessage({
@@ -276,7 +295,9 @@ marketingRouter.get('/campaigns', async (req, res) => {
 marketingRouter.post('/campaigns', async (req, res) => {
   const { restaurantId, userId } = tenant(req);
   const input = campaignSchema.parse(req.body);
-  const t = await prisma.messageTemplate.findFirst({ where: { id: input.templateId, restaurantId } });
+  const t = await prisma.messageTemplate.findFirst({
+    where: { id: input.templateId, restaurantId },
+  });
   if (!t) throw notFound('Template not found');
   if (t.category !== 'MARKETING')
     throw badRequest('Campaigns use a marketing template', 'NOT_MARKETING');
@@ -294,7 +315,9 @@ marketingRouter.post('/campaigns', async (req, res) => {
       audience: (await audience(restaurantId, input.segment, input.tier ?? null)).length,
     },
   });
-  res.status(201).json({ id: c.id, status: c.status, audience: c.audience, scheduledAt: c.scheduledAt });
+  res
+    .status(201)
+    .json({ id: c.id, status: c.status, audience: c.audience, scheduledAt: c.scheduledAt });
 });
 
 /** Stops a campaign: messages not sent yet are dropped. */
@@ -325,7 +348,11 @@ marketingRouter.get('/messages', async (req, res) => {
     .parse(req.query);
   const [rows, pending] = await Promise.all([
     prisma.messageLog.findMany({
-      where: { restaurantId, ...(q.status && { status: q.status }), ...(q.kind && { kind: q.kind }) },
+      where: {
+        restaurantId,
+        ...(q.status && { status: q.status }),
+        ...(q.kind && { kind: q.kind }),
+      },
       orderBy: { createdAt: 'desc' },
       take: q.take,
       include: { guest: { select: { name: true } } },

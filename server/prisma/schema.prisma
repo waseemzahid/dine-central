@@ -1,7 +1,7 @@
 // Dine Central — database schema v1 (Day 2: tenancy, users, roles, menu, tables)
 //
 // Rules that keep the books honest:
-//   * Every table except `restaurants` and `plans` carries restaurant_id.
+//   * Every table except `restaurants`, `plans` and `platform_settings` carries restaurant_id.
 //   * Money is an integer number of paisa (Rs 450.00 = 45000), never a float.
 //   * Percentages are integer basis points (16.00% = 1600).
 
@@ -19,32 +19,37 @@ datasource db {
 // ───────────────────────────── Tenancy & SaaS ─────────────────────────────
 
 model Plan {
-  id            String         @id @default(uuid())
-  code          String         @unique // BASIC, PRO
+  id            String                @id @default(uuid())
+  code          String                @unique // BASIC, PRO
   name          String
-  pricePaisa    Int            @map("price_paisa") // monthly price
-  features      Json           @default("{}")
-  isActive      Boolean        @default(true) @map("is_active")
-  createdAt     DateTime       @default(now()) @map("created_at")
+  pricePaisa    Int                   @map("price_paisa") // monthly price
+  features      Json                  @default("{}")
+  isActive      Boolean               @default(true) @map("is_active")
+  createdAt     DateTime              @default(now()) @map("created_at")
   subscriptions Subscription[]
+  payments      SubscriptionPayment[]
 
   @@map("plans")
 }
 
 model Restaurant {
-  id        String   @id @default(uuid())
-  name      String
-  slug      String   @unique // used by tills, PIN login and the QR menu URL
-  phone     String?
-  email     String?
-  address   String?
-  city      String?
-  country   String   @default("PK")
-  logoUrl   String?  @map("logo_url")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique // used by tills, PIN login and the QR menu URL
+  phone       String?
+  email       String?
+  address     String?
+  city        String?
+  country     String    @default("PK")
+  logoUrl     String?   @map("logo_url")
+  /// How far the setup wizard got (Day 37), and when it was finished or closed.
+  setupStep   Int       @default(0) @map("setup_step")
+  onboardedAt DateTime? @map("onboarded_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   settings        RestaurantSettings?
+  subPayments     SubscriptionPayment[]
   subscriptions   Subscription[]
   users           User[]
   rolePermissions RolePermission[]
@@ -125,6 +130,56 @@ model Subscription {
   @@map("subscriptions")
 }
 
+enum SubPaymentMethod {
+  BANK
+  JAZZCASH
+  EASYPAISA
+  CASH
+}
+
+enum SubPaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Money a restaurant paid Dine Central for its plan (Day 36), checked by hand.
+model SubscriptionPayment {
+  id            String           @id @default(uuid())
+  restaurantId  String           @map("restaurant_id")
+  planId        String           @map("plan_id")
+  months        Int
+  amountPaisa   Int              @map("amount_paisa")
+  method        SubPaymentMethod
+  reference     String?
+  status        SubPaymentStatus @default(PENDING)
+  note          String? // why it was turned down
+  submittedById String?          @map("submitted_by_id") // null: typed in by Dine Central
+  decidedBy     String?          @map("decided_by") // the super admin's email
+  decidedAt     DateTime?        @map("decided_at")
+  periodStart   DateTime?        @map("period_start")
+  periodEnd     DateTime?        @map("period_end")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  restaurant  Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  plan        Plan       @relation(fields: [planId], references: [id])
+  submittedBy User?      @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, createdAt])
+  @@index([status])
+  @@map("subscription_payments")
+}
+
+/// One row: what every restaurant's plan page says about paying.
+model PlatformSettings {
+  id           Int      @id @default(1)
+  paymentInfo  String   @default("") @map("payment_info")
+  supportPhone String   @default("") @map("support_phone")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
 model RestaurantSettings {
   id                  String    @id @default(uuid())
   restaurantId        String    @unique @map("restaurant_id")
@@ -203,36 +258,37 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  restaurant        Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant        Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   refreshTokens     RefreshToken[]
-  ordersCreated     Order[]         @relation("OrderCreatedBy")
-  ordersVoided      Order[]         @relation("OrderVoidedBy")
-  itemsAdded        OrderItem[]     @relation("OrderItemAddedBy")
-  itemsVoided       OrderItem[]     @relation("OrderItemVoidedBy")
-  kotsSent          Kot[]           @relation("KotCreatedBy")
-  discountsOk       Order[]         @relation("OrderDiscountApprovedBy")
-  invoicesBilled    Invoice[]       @relation("InvoiceBilledBy")
-  invoicesCancelled Invoice[]       @relation("InvoiceCancelledBy")
-  paymentsTaken     Payment[]       @relation("PaymentTakenBy")
-  paymentsApproved  Payment[]       @relation("PaymentApprovedBy")
-  shiftsOpened      Shift[]         @relation("ShiftOpenedBy")
-  shiftsClosed      Shift[]         @relation("ShiftClosedBy")
+  ordersCreated     Order[]               @relation("OrderCreatedBy")
+  ordersVoided      Order[]               @relation("OrderVoidedBy")
+  itemsAdded        OrderItem[]           @relation("OrderItemAddedBy")
+  itemsVoided       OrderItem[]           @relation("OrderItemVoidedBy")
+  kotsSent          Kot[]                 @relation("KotCreatedBy")
+  discountsOk       Order[]               @relation("OrderDiscountApprovedBy")
+  invoicesBilled    Invoice[]             @relation("InvoiceBilledBy")
+  invoicesCancelled Invoice[]             @relation("InvoiceCancelledBy")
+  paymentsTaken     Payment[]             @relation("PaymentTakenBy")
+  paymentsApproved  Payment[]             @relation("PaymentApprovedBy")
+  shiftsOpened      Shift[]               @relation("ShiftOpenedBy")
+  shiftsClosed      Shift[]               @relation("ShiftClosedBy")
   cashMovements     CashMovement[]
   reservationsMade  Reservation[]
-  deliveries        Order[]         @relation("OrderRider")
-  riderCash         Payment[]       @relation("PaymentRider")
-  riderCashSettled  Payment[]       @relation("PaymentSettledBy")
+  deliveries        Order[]               @relation("OrderRider")
+  riderCash         Payment[]             @relation("PaymentRider")
+  riderCashSettled  Payment[]             @relation("PaymentSettledBy")
   stockMovements    StockMovement[]
   stockCounts       StockCount[]
   purchaseOrders    PurchaseOrder[]
   goodsReceipts     GoodsReceipt[]
   rosterShifts      RosterShift[]
   attendance        Attendance[]
-  auditBy           AuditLog[]      @relation("AuditBy")
-  auditApproved     AuditLog[]      @relation("AuditApprovedBy")
-  loyaltyEntries    LoyaltyEntry[]  @relation("LoyaltyBy")
-  campaigns         Campaign[]      @relation("CampaignCreatedBy")
-  qrOrdersDecided   QrOrder[]       @relation("QrOrderDecidedBy")
+  auditBy           AuditLog[]            @relation("AuditBy")
+  auditApproved     AuditLog[]            @relation("AuditApprovedBy")
+  loyaltyEntries    LoyaltyEntry[]        @relation("LoyaltyBy")
+  campaigns         Campaign[]            @relation("CampaignCreatedBy")
+  qrOrdersDecided   QrOrder[]             @relation("QrOrderDecidedBy")
+  subPayments       SubscriptionPayment[]
 
   @@unique([restaurantId, pinHash])
   @@index([restaurantId])

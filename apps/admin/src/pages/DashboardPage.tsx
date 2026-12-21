@@ -12,7 +12,7 @@ import { Expiring, StatePill } from '../components/inventory/Stock';
 import { useAlerts } from '../components/inventory/data';
 import { Card, Change, Failed, ROLE_LABEL, Tile, dayText, timeText } from '../components/page';
 import { api } from '../lib/api';
-import { useCan } from '../lib/me';
+import { useCan, useMe } from '../lib/me';
 import { useMoney } from '../lib/menuData';
 import { useSession } from '../lib/session';
 
@@ -96,6 +96,7 @@ export function DashboardPage() {
   const money = useMoney();
   const name = useSession((s) => s.session?.user.name.split(' ')[0]);
   const can = useCan();
+  const stock = useMe().data?.access.features.includes('inventory');
   const q = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api<Dashboard>('/dashboard'),
@@ -266,7 +267,7 @@ export function DashboardPage() {
               </ul>
             </Card>
           </div>
-          {can('inventory.manage') && <StockCards />}
+          {can('inventory.manage') && stock && <StockCards />}
         </div>
       )}
     </div>

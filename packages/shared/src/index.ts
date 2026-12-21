@@ -19,3 +19,6 @@ export * from './schemas/reports.js';
 export * from './loyalty.js';
 export * from './marketing.js';
 export * from './qr-menu.js';
+export * from './subscription.js';
+export * from './menu-import.js';
+export * from './onboarding.js';

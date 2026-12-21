@@ -17,6 +17,7 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { loadSettings } from '../lib/order-shape.js';
 import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
+import { requireFeature } from '../lib/subscription.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
@@ -29,7 +30,11 @@ import { requireAuth, tenant } from '../middleware/auth.js';
  *   PUT  /api/inventory/recipes/:dishId    replaces the recipe of the dish or of one size
  */
 export const inventoryRouter = Router();
-inventoryRouter.use(requireAuth, requirePermission('inventory.manage'));
+inventoryRouter.use(
+  requireAuth,
+  requirePermission('inventory.manage'),
+  requireFeature('inventory'),
+);
 const param = (req: Request, name: string) => String(req.params[name]);
 
 // ───────────────────────── Ingredients ─────────────────────────

@@ -1,6 +1,7 @@
 import {
   FLOOR_ROLES,
   areaSchema,
+  bulkTablesSchema,
   findSpot,
   inside,
   layOut,
@@ -294,6 +295,55 @@ async function assertRemovable(tx: Prisma.TransactionClient, id: string, label: 
       'TABLE_BOOKED',
     );
 }
+
+/**
+ * Whole floors of numbered tables at once (Day 37): "Hall, 10 tables of 4". A floor with that
+ * name gets the tables added to it; numbers go on from the highest one ever used.
+ */
+floorRouter.post('/tables/bulk', canEdit, async (req, res) => {
+  const { restaurantId } = tenant(req);
+  const { floors } = bulkTablesSchema.parse(req.body);
+  await prisma
+    .$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM restaurants WHERE id = ${restaurantId} FOR UPDATE`;
+        const areas = await tx.floorArea.findMany({ where: { restaurantId } });
+        const labels = await tx.diningTable.findMany({
+          where: { restaurantId },
+          select: { label: true },
+        });
+        let n = Math.max(0, ...labels.map((l) => Number(/^T(\d{1,4})$/i.exec(l.label)?.[1] ?? 0)));
+        let sort = Math.max(-1, ...areas.map((a) => a.sortOrder));
+        for (const f of floors) {
+          const area =
+            areas.find((a) => a.name.toLowerCase() === f.name.toLowerCase()) ??
+            (await tx.floorArea.create({
+              data: { restaurantId, name: f.name, sortOrder: ++sort },
+            }));
+          const last = await tx.diningTable.aggregate({
+            where: { restaurantId, areaId: area.id },
+            _max: { sortOrder: true },
+          });
+          const from = (last._max.sortOrder ?? -1) + 1;
+          await tx.diningTable.createMany({
+            data: Array.from({ length: f.count }, (_, i) => ({
+              restaurantId,
+              areaId: area.id,
+              label: `T${String(++n).padStart(2, '0')}`,
+              capacity: f.capacity,
+              shape: 'SQUARE' as const,
+              sortOrder: from + i,
+            })),
+          });
+          await settle(tx, restaurantId, area.id);
+        }
+      },
+      { timeout: 20_000 },
+    )
+    .catch(labelTaken);
+  await changed(restaurantId);
+  res.status(201).json({ added: floors.reduce((a, f) => a + f.count, 0) });
+});
 
 /** Adds a table in the first free place. The name of a removed table brings that table back. */
 floorRouter.post('/tables', canEdit, async (req, res) => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ClockPanel } from '../components/ClockPanel';
 import { Icon } from '../components/icons';
 import { post } from '../lib/api';
@@ -192,6 +192,12 @@ export function LoginPage() {
               {error}
             </p>
           )}
+          <p className="mt-7 text-center text-sm text-muted">
+            New to Dine Central?{' '}
+            <Link to="/signup" className="font-bold text-brand-600">
+              Start free
+            </Link>
+          </p>
         </div>
       </div>
     </div>

@@ -13,7 +13,7 @@ packages/shared   Zod schemas + money helpers shared by API and apps
 scripts           Dev helpers (local Postgres without Docker)
 ```
 
-`apps/menu` (the QR menu) is added on Day 35.
+The guest pages (QR menu, loyalty card, feedback) are a small bundle of their own in `apps/pos/src/guest`.
 
 ## First run
 
@@ -72,15 +72,17 @@ Vercel Functions cannot keep a WebSocket open, so in production tills and kitche
 
 Environment variables (Vercel → Settings → Environment Variables):
 
-| Name                | Value                                                                                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`      | Neon **pooled** URL (host has `-pooler`), ending `?sslmode=require`                                                                                          |
-| `DIRECT_URL`        | the same URL **without** `-pooler` in the host                                                                                                               |
-| `JWT_ACCESS_SECRET` | a long random string                                                                                                                                         |
-| `PIN_PEPPER`        | a long random string. **Never change it** once staff have PINs: every PIN stops working                                                                      |
-| `CRON_SECRET`       | a long random string (16+ characters). Lets Vercel run the nightly job that stores the day's figures                                                         |
-| `PUBLIC_URL`        | optional: the address guests use, e.g. `https://dinecentral.pk`. Used in QR codes and WhatsApp links; without it the request's own address is used           |
-| `SECRETS_KEY`       | optional: a long random string that encrypts saved WhatsApp tokens. Without it `PIN_PEPPER` is used. **Never change it** once a WhatsApp number is connected |
+| Name                      | Value                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`            | Neon **pooled** URL (host has `-pooler`), ending `?sslmode=require`                                                                                          |
+| `DIRECT_URL`              | the same URL **without** `-pooler` in the host                                                                                                               |
+| `JWT_ACCESS_SECRET`       | a long random string                                                                                                                                         |
+| `PIN_PEPPER`              | a long random string. **Never change it** once staff have PINs: every PIN stops working                                                                      |
+| `CRON_SECRET`             | a long random string (16+ characters). Lets Vercel run the nightly job that stores the day's figures                                                         |
+| `PUBLIC_URL`              | optional: the address guests use, e.g. `https://dinecentral.pk`. Used in QR codes and WhatsApp links; without it the request's own address is used           |
+| `SECRETS_KEY`             | optional: a long random string that encrypts saved WhatsApp tokens. Without it `PIN_PEPPER` is used. **Never change it** once a WhatsApp number is connected |
+| `PLATFORM_ADMIN_EMAIL`    | the sign-in of Dine Central's own panel at `/admin/platform`. Without this and the password the panel does not exist                                         |
+| `PLATFORM_ADMIN_PASSWORD` | its password, 12 or more characters. Changing it signs out everyone who is on the panel                                                                      |
 
 Do not set `NODE_ENV` there: the build needs the dev tools (TypeScript, Prisma CLI). Then Storage → **Blob** → create a store and connect it to the project, which adds `BLOB_READ_WRITE_TOKEN`.
 
@@ -141,6 +143,9 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 - **WhatsApp (Day 33).** Each restaurant connects its own number (WhatsApp Cloud API); the token is stored encrypted (AES-256-GCM, `server/src/lib/secrets.ts`). A business can only start a chat with a template Meta has approved; templates use `{name}`-style words, turned into `{{1}}` when submitted. Every send is written to `message_logs` (Sent, Delivered, Read, Failed, Skipped); without a connection messages are logged as Skipped. A new booking with a phone number gets its confirmation straight away. `WHATSAPP_GRAPH_URL` can point the API at a fake server for tests.
 - **Automatic messages (Day 34).** Reminders 24 h and 2 h before a booking, the feedback request after paying, birthday offers and win-back (45 to 180 days away) are rows in `message_jobs`, picked with `FOR UPDATE SKIP LOCKED` so two servers never send one twice. Each is checked again just before sending: a cancelled or moved booking gets no reminder. Offers and campaigns never go to guests who replied STOP or said no on their card; booking messages still do.
 - **QR menu (Day 35).** `/m/<slug>` reads the live menu, so sold-out dishes and new prices show on the next load and within seconds on an open page. Each table has its own secret code (`/m/<slug>?table=<code>`); with table ordering switched on, guests can send an order, which waits in the till's **QR orders** inbox. Nothing reaches the kitchen until staff accept it; accepting adds it to the table's open order and sends a KOT. Prices are always taken from the server.
+- **Plans (Day 36).** `accessOf()` in `packages/shared/src/subscription.ts` works out from the dates, on every request, what a restaurant may do; nothing has to run at midnight. The 14-day trial opens everything; a paid plan opens its own features and has 3 days' grace after its last day. When it ends, only _starting_ an order is refused (402 `SUBSCRIPTION_ENDED`): open orders can be billed and all data stays readable. Modules outside the plan answer 402 `FEATURE_LOCKED` and keep their data. A new module that belongs to a plan needs `requireFeature()` on its routes and `<Gate>` around its page.
+- **Platform panel (Day 36).** `/admin/platform` lists every restaurant, the payments owners report (bank, JazzCash, EasyPaisa), plan prices and the payment details shown to owners. It is one login from the environment, separate from restaurant accounts: an owner's token does not open it, and its token opens no restaurant. Approving a payment starts the plan; days left are added to it.
+- **Setup wizard (Day 37).** `/signup` opens an account and goes to `/admin/setup`: details, tax, menu, tables, staff, test receipt. Each step saves through the normal routes, so it can be left and resumed. The menu import (`packages/shared/src/menu-import.ts`) reads .xlsx, .csv or pasted rows; a sheet with any unreadable row adds nothing and names the rows, and dishes already on the menu are never changed.
 - **Migrations must be plain ASCII**: the no-Docker database on Windows does not use UTF-8, so it also cannot store Urdu text. Neon and Docker can.
 - **Refresh tokens** are opaque and stored hashed. They rotate on every use; reusing an old one revokes all of that user's sessions.
 
@@ -183,4 +188,6 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 | 33  | WhatsApp Cloud API: number setup, templates, send service, log, booking confirm    | A new booking sends a confirmation within 10 seconds                         | ✅     |
 | 34  | Reminders 24 h and 2 h before, feedback, birthday, win-back, campaigns, opt-out    | A test booking 25 hours ahead gets both reminders on time                    | ✅     |
 | 35  | Digital QR menu following sold-out and prices; table-QR ordering with approval     | Marking a dish sold out removes it from the QR menu within seconds           | ✅     |
-| 36  | SaaS layer: plans, 14-day trial, subscription status, super-admin panel            | An expired trial blocks new orders but keeps data readable                   | next   |
+| 36  | SaaS layer: plans, 14-day trial, subscription status, super-admin panel            | An expired trial blocks new orders but keeps data readable                   | ✅     |
+| 37  | Setup wizard: details, tax, menu from Excel / CSV, tables, staff, test receipt     | A new restaurant goes from signup to first bill in under 15 minutes          | ✅     |
+| 38  | Tests in CI on every push; browser test of order, KOT, bill, day close; isolation  | A failing test stops the change from going live                              | next   |

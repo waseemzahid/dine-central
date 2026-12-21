@@ -13,11 +13,19 @@ import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.js';
 import { linkGuest } from '../lib/guests.js';
 import { enrol, loyaltySettings, memberView } from '../lib/loyalty.js';
-import { groupInclude, itemInclude, serializeGroup, serializeItem, comboInclude, serializeCombo } from '../lib/menu-shape.js';
+import {
+  groupInclude,
+  itemInclude,
+  serializeGroup,
+  serializeItem,
+  comboInclude,
+  serializeCombo,
+} from '../lib/menu-shape.js';
 import { prisma } from '../lib/prisma.js';
 import { createQrOrder, qrOrderInclude, serializeQrOrder } from '../lib/qr-orders.js';
 import { broadcast } from '../lib/realtime.js';
 import { decrypt } from '../lib/secrets.js';
+import { accessFor } from '../lib/subscription.js';
 import { publicUrl, sendMessage } from '../lib/whatsapp.js';
 
 /**
@@ -73,6 +81,7 @@ async function restaurantBySlug(slug: string) {
 guestPublicRouter.get('/r/:slug', async (req, res) => {
   const r = await restaurantBySlug(param(req, 'slug'));
   const s = r.settings;
+  const access = await accessFor(r.id);
   res.set('Cache-Control', 'public, max-age=60').json({
     name: r.name,
     slug: r.slug,
@@ -81,13 +90,17 @@ guestPublicRouter.get('/r/:slug', async (req, res) => {
     address: [r.address, r.city].filter(Boolean).join(', ') || null,
     currencySymbol: s?.currencySymbol ?? 'Rs',
     loyalty: {
-      enabled: s?.loyaltyEnabled ?? true,
+      enabled: (s?.loyaltyEnabled ?? true) && access.features.includes('loyalty'),
       earnPaisaPerPoint: s?.earnPaisaPerPoint ?? 10000,
       pointValuePaisa: s?.pointValuePaisa ?? 100,
-      tiers: { silverAt: s?.silverAt ?? 500, goldAt: s?.goldAt ?? 2000, platinumAt: s?.platinumAt ?? 5000 },
+      tiers: {
+        silverAt: s?.silverAt ?? 500,
+        goldAt: s?.goldAt ?? 2000,
+        platinumAt: s?.platinumAt ?? 5000,
+      },
     },
     qrMenuEnabled: s?.qrMenuEnabled ?? true,
-    qrOrderingEnabled: s?.qrOrderingEnabled ?? false,
+    qrOrderingEnabled: (s?.qrOrderingEnabled ?? false) && access.canOrder,
   });
 });
 
@@ -128,7 +141,10 @@ guestPublicRouter.get('/r/:slug/menu', async (req, res) => {
     prisma.modifierGroup.findMany({
       where: { restaurantId: r.id },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include: { ...groupInclude, modifiers: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' } } },
+      include: {
+        ...groupInclude,
+        modifiers: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' } },
+      },
     }),
     prisma.combo.findMany({
       where: { restaurantId: r.id, isActive: true, isAvailable: true },
@@ -189,13 +205,21 @@ guestPublicRouter.get('/r/:slug/menu', async (req, res) => {
         description: c.description,
         pricePaisa: c.pricePaisa,
         imageUrl: c.imageUrl,
-        contents: c.items.map((i) => `${i.quantity}× ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`),
+        contents: c.items.map(
+          (i) => `${i.quantity}× ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`,
+        ),
       })),
     /** Openly licensed photos from the app's library need their credit shown. */
     credits: [...photos]
       .map((u) => PHOTO_BY_URL.get(u))
       .filter((p) => !!p)
-      .map((p) => ({ label: p.label, by: p.by, source: p.source, licence: p.licence, licenceUrl: p.licenceUrl })),
+      .map((p) => ({
+        label: p.label,
+        by: p.by,
+        source: p.source,
+        licence: p.licence,
+        licenceUrl: p.licenceUrl,
+      })),
   };
 
   const json = JSON.stringify(body);
@@ -210,10 +234,17 @@ guestPublicRouter.get('/r/:slug/menu', async (req, res) => {
 
 guestPublicRouter.post('/r/:slug/qr-orders', writeLimit, async (req, res) => {
   const r = await restaurantBySlug(param(req, 'slug'));
-  if (!r.settings?.qrOrderingEnabled)
-    throw badRequest('Ordering from the table is switched off. Please ask a member of staff.', 'QR_ORDERING_OFF');
+  if (!r.settings?.qrOrderingEnabled || !(await accessFor(r.id)).canOrder)
+    throw badRequest(
+      'Ordering from the table is switched off. Please ask a member of staff.',
+      'QR_ORDERING_OFF',
+    );
   const qr = await createQrOrder(r.id, req.body);
-  const view = serializeQrOrder({ ...qr, decidedBy: null, table: { id: qr.tableId, label: qr.table.label } });
+  const view = serializeQrOrder({
+    ...qr,
+    decidedBy: null,
+    table: { id: qr.tableId, label: qr.table.label },
+  });
   await broadcast(r.id, 'qr:new', view);
   res.status(201).json({ token: qr.token, status: qr.status, table: qr.table.label });
 });
@@ -247,7 +278,8 @@ guestPublicRouter.post('/r/:slug/join', writeLimit, async (req, res) => {
   const phone = guestPhone(input.phone);
   if (!phone) throw badRequest('Enter your full phone number', 'BAD_PHONE');
   const s = await loyaltySettings(prisma, r.id);
-  if (!s.loyaltyEnabled) throw badRequest('This restaurant has no loyalty programme right now', 'LOYALTY_OFF');
+  if (!s.loyaltyEnabled)
+    throw badRequest('This restaurant has no loyalty programme right now', 'LOYALTY_OFF');
 
   const result = await prisma.$transaction(async (tx) => {
     const guestId = (await linkGuest(tx, r.id, { phone, name: input.name, source: 'ONLINE' }))!;
@@ -321,7 +353,12 @@ guestPublicRouter.get('/cards/:token', async (req, res) => {
     phoneEnd: g.phone.slice(-3),
     member: memberView(g, thresholds),
     offers: !g.marketingOptOut,
-    history: g.loyalty.map((e) => ({ kind: e.kind, points: e.points, note: e.note, at: e.createdAt })),
+    history: g.loyalty.map((e) => ({
+      kind: e.kind,
+      points: e.points,
+      note: e.note,
+      at: e.createdAt,
+    })),
   });
 });
 
@@ -389,7 +426,11 @@ interface WebhookBody {
   entry?: {
     changes?: {
       value?: {
-        statuses?: { id: string; status: string; errors?: { title?: string; message?: string }[] }[];
+        statuses?: {
+          id: string;
+          status: string;
+          errors?: { title?: string; message?: string }[];
+        }[];
         messages?: { from: string; type: string; text?: { body?: string } }[];
       };
     }[];
@@ -421,7 +462,9 @@ guestPublicRouter.post('/whatsapp/:slug/webhook', async (req, res) => {
     for (const st of change.value?.statuses ?? []) {
       const status = st.status.toUpperCase() as keyof typeof ORDER;
       if (!(status in ORDER)) continue;
-      const log = await prisma.messageLog.findFirst({ where: { restaurantId: r.id, providerId: st.id } });
+      const log = await prisma.messageLog.findFirst({
+        where: { restaurantId: r.id, providerId: st.id },
+      });
       if (!log) continue;
       const failed = status === 'FAILED';
       if (!failed && ORDER[status] <= ORDER[log.status as keyof typeof ORDER]) continue;
@@ -432,7 +475,10 @@ guestPublicRouter.post('/whatsapp/:slug/webhook', async (req, res) => {
           status,
           ...(status === 'DELIVERED' && { deliveredAt: now }),
           ...(status === 'READ' && { readAt: now, deliveredAt: log.deliveredAt ?? now }),
-          ...(failed && { error: st.errors?.[0]?.message ?? st.errors?.[0]?.title ?? 'WhatsApp could not deliver it' }),
+          ...(failed && {
+            error:
+              st.errors?.[0]?.message ?? st.errors?.[0]?.title ?? 'WhatsApp could not deliver it',
+          }),
         },
       });
     }

@@ -26,14 +26,15 @@ export function usePrintWhenReady(title: string | null, failed: boolean) {
   }, [embedded, failed]);
 }
 
-export function Slip({ children }: { children: ReactNode }) {
+/** `bare`: a picture of the slip, without its buttons. */
+export function Slip({ children, bare }: { children: ReactNode; bare?: boolean }) {
   return (
     <div className="min-h-dvh bg-stone-200 py-6 print:bg-white print:py-0">
       <style>{`
         @page { size: 80mm auto; margin: 0; }
         @media print { body { background: none !important; } .no-print { display: none !important; } }
       `}</style>
-      <div className="no-print mx-auto mb-4 flex w-[80mm] gap-2">
+      <div className={`no-print mx-auto mb-4 w-[80mm] gap-2 ${bare ? 'hidden' : 'flex'}`}>
         <button
           onClick={() => window.print()}
           className="flex-1 rounded-xl bg-ink py-2.5 text-sm font-bold text-white"

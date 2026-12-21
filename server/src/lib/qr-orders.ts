@@ -6,6 +6,7 @@ import { conflict, notFound } from './errors.js';
 import { lockOrder, sendPendingToKitchen } from './kitchen.js';
 import { insertLines, priceLines } from './pricing.js';
 import { prisma } from './prisma.js';
+import { assertCanOrder } from './subscription.js';
 import { ON_TABLE, lockTable } from './tables.js';
 
 /**
@@ -26,7 +27,12 @@ const asOrderLine = (l: Line) =>
         quantity: l.quantity,
         note: l.note ?? undefined,
       }
-    : { kind: 'COMBO' as const, comboId: l.comboId, quantity: l.quantity, note: l.note ?? undefined };
+    : {
+        kind: 'COMBO' as const,
+        comboId: l.comboId,
+        quantity: l.quantity,
+        note: l.note ?? undefined,
+      };
 
 /** Checks the guest's order against the live menu and saves it for the staff to decide. */
 export async function createQrOrder(restaurantId: string, raw: unknown) {
@@ -35,7 +41,8 @@ export async function createQrOrder(restaurantId: string, raw: unknown) {
     where: { qrToken: input.tableToken, restaurantId, isActive: true },
     select: { id: true, label: true },
   });
-  if (!table) throw notFound('This table code is no longer in use. Ask a member of staff.', 'BAD_TABLE');
+  if (!table)
+    throw notFound('This table code is no longer in use. Ask a member of staff.', 'BAD_TABLE');
   const lines = input.items.map(asOrderLine);
   // Prices, sold-out dishes and add-on rules are checked exactly as at the till.
   const priced = await prisma.$transaction((tx) => priceLines(tx, restaurantId, lines));
@@ -94,6 +101,7 @@ export async function acceptQrOrder(restaurantId: string, id: string, userId: st
     let orderId = open?.id;
     if (orderId) await lockOrder(tx, restaurantId, orderId);
     else {
+      await assertCanOrder(tx, restaurantId);
       const order = await tx.order.create({
         data: {
           restaurantId,
@@ -108,7 +116,9 @@ export async function acceptQrOrder(restaurantId: string, id: string, userId: st
       await tx.diningTable.update({ where: { id: qr.tableId }, data: { status: 'OCCUPIED' } });
     }
     const withNote = qr.note
-      ? lines.map((l, i) => (i === 0 ? { ...l, note: [l.note, `Guest: ${qr.note}`].filter(Boolean).join(' · ') } : l))
+      ? lines.map((l, i) =>
+          i === 0 ? { ...l, note: [l.note, `Guest: ${qr.note}`].filter(Boolean).join(' · ') } : l,
+        )
       : lines;
     await insertLines(tx, restaurantId, orderId, userId, withNote);
     const kotId = await sendPendingToKitchen(tx, restaurantId, orderId, userId);
@@ -121,12 +131,22 @@ export async function acceptQrOrder(restaurantId: string, id: string, userId: st
   });
 }
 
-export async function rejectQrOrder(restaurantId: string, id: string, userId: string, reason: string) {
+export async function rejectQrOrder(
+  restaurantId: string,
+  id: string,
+  userId: string,
+  reason: string,
+) {
   await prisma.$transaction(async (tx) => {
     await lockQr(tx, restaurantId, id);
     await tx.qrOrder.update({
       where: { id },
-      data: { status: 'REJECTED', rejectReason: reason, decidedById: userId, decidedAt: new Date() },
+      data: {
+        status: 'REJECTED',
+        rejectReason: reason,
+        decidedById: userId,
+        decidedAt: new Date(),
+      },
     });
   });
 }

@@ -4,6 +4,7 @@ import {
   createCategorySchema,
   createMenuItemSchema,
   IMAGE_TYPES,
+  IMPORT_MAX_BYTES,
   MAX_IMAGE_BYTES,
   reorderSchema,
   suggestDishPhoto,
@@ -22,6 +23,7 @@ import {
   serializeGroup,
   serializeItem,
 } from '../lib/menu-shape.js';
+import { importMenu, menuTemplate, readMenuFile } from '../lib/menu-import.js';
 import { requirePermission } from '../lib/permissions.js';
 import { prisma, type Prisma } from '../lib/prisma.js';
 import { broadcast } from '../lib/realtime.js';
@@ -395,6 +397,37 @@ menuRouter.delete('/items/:id', canEdit, async (req, res) => {
   }
   await prisma.menuItem.update({ where: { id }, data: { isActive: false } });
   res.status(204).end();
+});
+
+/**
+ * The menu from a spreadsheet (Day 37), as the raw request body: .xlsx, .csv, or cells copied
+ * out of Excel. Without ?apply=1 nothing is saved: the reply is what would happen. Rows that
+ * cannot be read are listed; with apply they stop the import, so no dish goes missing quietly.
+ */
+menuRouter.post(
+  '/import',
+  canEdit,
+  express.raw({ type: () => true, limit: IMPORT_MAX_BYTES }),
+  async (req, res) => {
+    const { restaurantId } = tenant(req);
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0)
+      throw badRequest('Send the spreadsheet as the request body', 'BAD_FILE');
+    const apply = req.query.apply === '1';
+    const { dishes, problems } = await readMenuFile(req.body);
+    if (apply && problems.length)
+      throw badRequest(`Row ${problems[0].row}: ${problems[0].message}`, 'IMPORT_PROBLEMS');
+    const result = await importMenu(restaurantId, dishes, apply);
+    if (apply && result.added.length) await broadcast(restaurantId, 'menu:changed', {});
+    res.status(apply ? 201 : 200).json({ ...result, problems: problems.slice(0, 50) });
+  },
+);
+
+/** An example to fill in. */
+menuRouter.get('/import/template', canEdit, async (_req, res) => {
+  res
+    .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    .setHeader('Content-Disposition', 'attachment; filename="dine-central-menu.xlsx"')
+    .send(await menuTemplate());
 });
 
 // ───────────────────────── Photos ─────────────────────────

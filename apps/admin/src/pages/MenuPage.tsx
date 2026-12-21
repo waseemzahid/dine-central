@@ -7,7 +7,8 @@ import { CategoryPanel } from '../components/menu/CategoryPanel';
 import { ComboForm } from '../components/menu/ComboForm';
 import { DishForm } from '../components/menu/DishForm';
 import { ModifierGroupForm } from '../components/menu/ModifierGroupForm';
-import { btn, ComboArt, DishArt, TagPill, Toggle } from '../components/ui';
+import { MenuImport } from '../components/MenuImport';
+import { btn, ComboArt, DishArt, Modal, TagPill, Toggle } from '../components/ui';
 import { patch, post } from '../lib/api';
 import {
   keys,
@@ -18,6 +19,7 @@ import {
   useItems,
   useMoney,
 } from '../lib/menuData';
+import { useCan } from '../lib/me';
 import type { Combo, MenuItem, ModifierGroup } from '../lib/types';
 
 type Tab = 'dishes' | 'addons' | 'combos';
@@ -25,6 +27,7 @@ type Editing =
   | { kind: 'dish'; item: MenuItem | null }
   | { kind: 'group'; group: ModifierGroup | null }
   | { kind: 'combo'; combo: Combo | null }
+  | { kind: 'import' }
   | null;
 
 export function MenuPage() {
@@ -32,6 +35,7 @@ export function MenuPage() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [error, setError] = useState<string | null>(null);
+  const can = useCan();
 
   const categories = useCategories();
   const items = useItems();
@@ -69,6 +73,11 @@ export function MenuPage() {
         </div>
         <span className="ml-auto flex flex-wrap gap-2">
           <ReadyPhotos items={items.data ?? []} onError={setError} />
+          {tab === 'dishes' && can('menu.edit') && (
+            <button onClick={() => setEditing({ kind: 'import' })} className={btn.secondary}>
+              <Icon name="upload" size={18} /> Import from Excel
+            </button>
+          )}
           <button
             onClick={add}
             disabled={tab === 'dishes' && !categories.data?.length}
@@ -149,6 +158,15 @@ export function MenuPage() {
         )}
       </div>
 
+      {editing?.kind === 'import' && (
+        <Modal
+          title="Import your menu"
+          subtitle="Dishes already on the menu stay as they are."
+          onClose={() => setEditing(null)}
+        >
+          <MenuImport onDone={() => setEditing(null)} />
+        </Modal>
+      )}
       {editing?.kind === 'dish' && (
         <DishForm
           item={editing.item}

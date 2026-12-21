@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/dm-sans';
 import './index.css';
 import { Layout } from './components/Layout';
+import { Gate } from './components/plan';
 import { landingFor } from './lib/landing';
 import { useSession } from './lib/session';
 import { BillingPage } from './pages/BillingPage';
@@ -19,8 +20,11 @@ import { LoyaltyPage } from './pages/LoyaltyPage';
 import { MarketingPage } from './pages/MarketingPage';
 import { QrMenuPage } from './pages/QrMenuPage';
 import { MenuPage } from './pages/MenuPage';
+import { PlanPage } from './pages/PlanPage';
+import { PlatformPage } from './pages/PlatformPage';
 import { ReservationsPage } from './pages/ReservationsPage';
 import { RevenuePage } from './pages/RevenuePage';
+import { SetupPage } from './pages/SetupPage';
 import { StaffPage } from './pages/StaffPage';
 
 const queryClient = new QueryClient({
@@ -52,6 +56,16 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter basename="/admin">
         <Routes>
           <Route path="/login" element={<Leave to="/login" />} />
+          {/* Dine Central's own panel: its own sign-in, no restaurant session. */}
+          <Route path="/platform" element={<PlatformPage />} />
+          <Route
+            path="/setup"
+            element={
+              <RequireManager>
+                <SetupPage />
+              </RequireManager>
+            }
+          />
           <Route
             element={
               <RequireManager>
@@ -67,12 +81,41 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/guests" element={<GuestsPage />} />
             <Route path="/delivery" element={<DeliveryPage />} />
-            <Route path="/inventory" element={<InventoryPage />} />
+            <Route
+              path="/inventory"
+              element={
+                <Gate feature="inventory">
+                  <InventoryPage />
+                </Gate>
+              }
+            />
             <Route path="/staff" element={<StaffPage />} />
-            <Route path="/revenue" element={<RevenuePage />} />
-            <Route path="/loyalty" element={<LoyaltyPage />} />
-            <Route path="/marketing" element={<MarketingPage />} />
+            <Route
+              path="/revenue"
+              element={
+                <Gate feature="analytics">
+                  <RevenuePage />
+                </Gate>
+              }
+            />
+            <Route
+              path="/loyalty"
+              element={
+                <Gate feature="loyalty">
+                  <LoyaltyPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="/marketing"
+              element={
+                <Gate feature="whatsapp">
+                  <MarketingPage />
+                </Gate>
+              }
+            />
             <Route path="/qr-menu" element={<QrMenuPage />} />
+            <Route path="/plan" element={<PlanPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

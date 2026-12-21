@@ -1,4 +1,4 @@
-import type { InvoiceStatus, OrderType, PaymentMethod, Permission } from '@dine/shared';
+import type { Access, InvoiceStatus, OrderType, PaymentMethod, Permission } from '@dine/shared';
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { ApiError, api } from './api';
@@ -185,15 +185,19 @@ export const usePaidToday = (enabled: boolean) =>
  * What the signed-in person may do, as the owner set it (Day 26). Asked again when the owner
  * changes something. The server decides in the end; this only hides what would be refused.
  */
-export function useCan(permission: Permission) {
+export function useMe() {
   const userId = useSession((s) => s.session?.user.id);
-  const me = useQuery({
+  return useQuery({
     queryKey: ['me', userId],
-    queryFn: () => api<{ permissions: Permission[] }>('/auth/me'),
+    queryFn: () => api<{ permissions: Permission[]; access: Access }>('/auth/me'),
     enabled: !!userId,
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
   });
+}
+
+export function useCan(permission: Permission) {
+  const me = useMe();
   return me.data?.permissions.includes(permission) ?? false;
 }
 

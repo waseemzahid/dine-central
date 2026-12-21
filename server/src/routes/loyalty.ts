@@ -14,6 +14,7 @@ import { announceGuest, linkGuest } from '../lib/guests.js';
 import { addEntry, enrol, loyaltySettings, memberView } from '../lib/loyalty.js';
 import { prisma } from '../lib/prisma.js';
 import { publicUrl, sendMessage } from '../lib/whatsapp.js';
+import { requireFeature } from '../lib/subscription.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
 /**
@@ -39,6 +40,10 @@ const PAGE = 50;
 loyaltyRouter.get('/settings', async (req, res) => {
   res.json(await loyaltySettings(prisma, tenant(req).restaurantId));
 });
+
+// Everything below needs the plan to include loyalty. The till may always read the settings:
+// they say "off" when it does not (see loyaltySettings).
+loyaltyRouter.use(requireFeature('loyalty'));
 
 loyaltyRouter.patch('/settings', requireRole('OWNER'), async (req, res) => {
   const { restaurantId } = tenant(req);
@@ -100,9 +105,7 @@ loyaltyRouter.get('/members', staff, async (req, res) => {
     restaurantId,
     loyaltyJoinedAt: { not: null },
     ...(q &&
-      (digits
-        ? { phone: { contains: digits } }
-        : { name: { contains: q, mode: 'insensitive' } })),
+      (digits ? { phone: { contains: digits } } : { name: { contains: q, mode: 'insensitive' } })),
   };
   const [rows, total, s] = await Promise.all([
     prisma.guest.findMany({
@@ -153,7 +156,16 @@ loyaltyRouter.get('/leaderboard', staff, async (req, res) => {
     rows: top.flatMap((t, i) => {
       const g = byId.get(t.guest_id);
       return g
-        ? [{ rank: i + 1, id: g.id, name: g.name, phone: g.phone, earned: t.earned, ...memberView(g, s)! }]
+        ? [
+            {
+              rank: i + 1,
+              id: g.id,
+              name: g.name,
+              phone: g.phone,
+              earned: t.earned,
+              ...memberView(g, s)!,
+            },
+          ]
         : [];
     }),
   });
@@ -176,7 +188,9 @@ loyaltyRouter.post('/members', staff, async (req, res) => {
   });
   await announceGuest(restaurantId, guestId);
   const g = await prisma.guest.findUniqueOrThrow({ where: { id: guestId }, select: memberSelect });
-  res.status(joined ? 201 : 200).json({ id: g.id, name: g.name, phone: g.phone, joined, ...memberView(g, s)! });
+  res
+    .status(joined ? 201 : 200)
+    .json({ id: g.id, name: g.name, phone: g.phone, joined, ...memberView(g, s)! });
 });
 
 loyaltyRouter.get('/members/:guestId', staff, async (req, res) => {

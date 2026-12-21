@@ -6,6 +6,7 @@ import { requirePermission } from '../lib/permissions.js';
 import { prisma } from '../lib/prisma.js';
 import { reportPdf, reportXlsx } from '../lib/report-export.js';
 import { salesReport } from '../lib/reports.js';
+import { requireFeature } from '../lib/subscription.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
 
 /**
@@ -18,15 +19,18 @@ import { requireAuth, tenant } from '../middleware/auth.js';
 export const reportRouter = Router();
 reportRouter.use(requireAuth, requirePermission('reports.view'));
 
+// The activity log is in every plan; the revenue reports are not (Day 36).
+const analytics = requireFeature('analytics');
+
 const rangeOf = (req: Request) =>
   reportRangeSchema.parse({ from: req.query.from, to: req.query.to });
 
-reportRouter.get('/sales', async (req, res) => {
+reportRouter.get('/sales', analytics, async (req, res) => {
   const { from, to } = rangeOf(req);
   res.json(await salesReport(tenant(req).restaurantId, from, to));
 });
 
-reportRouter.get('/export', async (req, res) => {
+reportRouter.get('/export', analytics, async (req, res) => {
   const { restaurantId } = tenant(req);
   const { from, to } = rangeOf(req);
   const { format } = exportSchema.parse({ format: req.query.format });

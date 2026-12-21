@@ -1,11 +1,12 @@
-import type { Permission } from '@dine/shared';
+import type { Feature, Permission } from '@dine/shared';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { create } from 'zustand';
 import { post } from '../lib/api';
-import { useCan } from '../lib/me';
+import { useCan, useHas } from '../lib/me';
 import { useSession } from '../lib/session';
 import { Icon, type IconName } from './icons';
+import { PlanBanner } from './plan';
 import { initials } from './ui';
 
 /** Search box in the top bar of the menu page, which reads it to filter what it shows. */
@@ -25,6 +26,8 @@ interface Module {
   href?: string;
   /** Any of these opens it (Day 26); none: everyone in the back office. */
   needs?: Permission[];
+  /** Part of a plan (Day 36): shown with a lock when this one does not have it. */
+  feature?: Feature;
 }
 
 /** The thirteen modules from the overview deck, the floor plan and the QR menu. */
@@ -37,13 +40,26 @@ const MODULES: Module[] = [
   { label: 'Point of Sale', icon: 'pos', href: POS_URL },
   { label: 'Billing', icon: 'billing', to: '/billing' },
   { label: 'Delivery', icon: 'delivery', to: '/delivery' },
-  { label: 'Loyalty', icon: 'loyalty', to: '/loyalty' },
-  { label: 'Marketing', icon: 'marketing', to: '/marketing' },
+  { label: 'Loyalty', icon: 'loyalty', to: '/loyalty', feature: 'loyalty' },
+  { label: 'Marketing', icon: 'marketing', to: '/marketing', feature: 'whatsapp' },
   { label: 'QR menu', icon: 'qr', to: '/qr-menu' },
   { label: 'Menu', icon: 'menu', to: '/menu', needs: ['menu.edit', 'menu.soldOut'] },
-  { label: 'Inventory', icon: 'inventory', to: '/inventory', needs: ['inventory.manage'] },
+  {
+    label: 'Inventory',
+    icon: 'inventory',
+    to: '/inventory',
+    needs: ['inventory.manage'],
+    feature: 'inventory',
+  },
   { label: 'Staff', icon: 'staff', to: '/staff', needs: ['staff.manage', 'reports.view'] },
-  { label: 'Revenue', icon: 'revenue', to: '/revenue', needs: ['reports.view'] },
+  {
+    label: 'Revenue',
+    icon: 'revenue',
+    to: '/revenue',
+    needs: ['reports.view'],
+    feature: 'analytics',
+  },
+  { label: 'Plan', icon: 'card', to: '/plan' },
 ];
 
 /** In reach of the thumb on a phone; the rest is behind More. */
@@ -89,6 +105,7 @@ export function Layout() {
             </span>
           </div>
         </header>
+        <PlanBanner />
         <main className="px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-7 lg:pb-10">
           <Outlet />
         </main>
@@ -164,6 +181,7 @@ function Search() {
 /** The espresso menu: the sidebar on a computer, behind More on a phone. */
 function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void }) {
   const session = useSession((s) => s.session);
+  const has = useHas();
   const item =
     'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-[14px] font-medium transition';
   return (
@@ -206,6 +224,12 @@ function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void
             >
               <Icon name={m.icon} size={18} />
               {m.label}
+              {!has(m.feature) && (
+                <>
+                  <Icon name="lock" size={14} className="ml-auto opacity-60" />
+                  <span className="sr-only">(not in your plan)</span>
+                </>
+              )}
             </NavLink>
           ) : m.href ? (
             <a
