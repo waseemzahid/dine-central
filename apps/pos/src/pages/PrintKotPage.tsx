@@ -116,7 +116,7 @@ export function PrintKotPage() {
         </ul>
         <div className="my-2 border-t border-dashed border-black" />
         <p className="text-center text-[11px]">
-          {lines.reduce((a, i) => a + i.quantity, 0)} item(s) · dinecentral
+          {lines.reduce((a, i) => a + i.quantity, 0)} item(s) · dinelume
         </p>
       </article>
     </div>

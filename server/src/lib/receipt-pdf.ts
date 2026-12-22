@@ -67,7 +67,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
 export async function receiptPdf(inv: InvoiceView): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${inv.restaurant.name} ${inv.number}`);
-  doc.setCreator('Dine Central');
+  doc.setCreator('DineLume');
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const r = inv.restaurant;
@@ -182,7 +182,7 @@ export async function receiptPdf(inv: InvoiceView): Promise<Uint8Array> {
 
   rows.push({ kind: 'gap', h: 6 });
   if (r.receiptFooter) rows.push({ kind: 'text', text: r.receiptFooter, size: 8, align: 'center' });
-  rows.push({ kind: 'text', text: 'Powered by Dine Central', size: 6.5, align: 'center' });
+  rows.push({ kind: 'text', text: 'Powered by DineLume', size: 6.5, align: 'center' });
 
   // Lay out once to measure, then draw on a page exactly that tall.
   const lineH = (size: number) => size * 1.35;

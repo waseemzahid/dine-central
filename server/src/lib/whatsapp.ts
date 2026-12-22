@@ -214,7 +214,7 @@ export async function sendMessage(input: SendInput) {
   const conn = await connection(restaurantId);
   const access = await accessFor(restaurantId);
   const skip: string | null = !access.canOrder
-    ? 'The Dine Central plan has ended'
+    ? 'The DineLume plan has ended'
     : !access.features.includes('whatsapp')
       ? 'WhatsApp messages are not in the plan'
       : !template

@@ -10,7 +10,7 @@ const server = createServer(createApp());
 attachRealtime(server); // Socket.IO on /api/socket.io, one room per restaurant
 
 server.listen(env.PORT, () => {
-  console.log(`Dine Central API on http://localhost:${env.PORT}  (health: /api/health)`);
+  console.log(`DineLume API on http://localhost:${env.PORT}  (health: /api/health)`);
 });
 
 // The nightly job (Day 29), for a server that stays up. On Vercel a cron calls /api/cron. Every

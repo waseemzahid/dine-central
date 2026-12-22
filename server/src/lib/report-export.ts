@@ -296,7 +296,7 @@ const MAX_PDF_ROWS: Record<string, number> = { 'Dishes and food cost': 40, 'Busy
 export async function reportPdf(r: SalesReport, info: ExportInfo): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${clean(info.restaurant)} sales report ${r.from} to ${r.to}`);
-  doc.setCreator('Dine Central');
+  doc.setCreator('DineLume');
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const text = (v: Value, kind: Kind) =>
@@ -422,7 +422,7 @@ export async function reportPdf(r: SalesReport, info: ExportInfo): Promise<Uint8
 
   const pages = doc.getPages();
   pages.forEach((p, i) =>
-    p.drawText(`Dine Central  ·  page ${i + 1} of ${pages.length}`, {
+    p.drawText(`DineLume  ·  page ${i + 1} of ${pages.length}`, {
       x: M,
       y: 20,
       size: 7.5,

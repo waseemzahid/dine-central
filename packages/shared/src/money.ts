@@ -1,5 +1,5 @@
 /**
- * All money in Dine Central is an integer number of paisa (minor units).
+ * All money in DineLume is an integer number of paisa (minor units).
  * Rs 450.00 === 45000. Never store or add money as floats.
  */
 export type Paisa = number;

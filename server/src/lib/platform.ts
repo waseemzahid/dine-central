@@ -6,7 +6,7 @@ import { notFound, unauthorized } from './errors.js';
 import { sha256 } from './tokens.js';
 
 /**
- * Dine Central's own sign-in (Day 36). There is one super admin, set by PLATFORM_ADMIN_EMAIL and
+ * DineLume's own sign-in (Day 36). There is one super admin, set by PLATFORM_ADMIN_EMAIL and
  * PLATFORM_ADMIN_PASSWORD on the server; without them the panel does not exist.
  *
  * Its token is signed with a key of its own, made from the password: it opens no restaurant, a

@@ -22,6 +22,7 @@ import { onLive, useLive } from '../lib/realtime';
 import { useSession } from '../lib/session';
 import { printKot } from '../lib/print';
 import { chimeNewTicket, chimeReady, unlockSound } from '../lib/sound';
+import { Logo } from '../components/Logo';
 
 type View = 'menu' | 'tables' | 'board';
 
@@ -511,8 +512,7 @@ function Paused() {
   if (!access || access.canOrder) return null;
   return (
     <p role="alert" className="bg-red-600 px-5 py-2.5 text-sm font-semibold text-white lg:px-6">
-      New orders are paused because the Dine Central plan has ended. Open orders can still be
-      billed.{' '}
+      New orders are paused because the DineLume plan has ended. Open orders can still be billed.{' '}
       {role === 'OWNER' || role === 'MANAGER' ? (
         <a href="/admin/plan" className="underline underline-offset-4">
           See plans
@@ -647,14 +647,8 @@ function Rail(props: {
     'flex min-h-12 items-center justify-center gap-3 rounded-2xl px-3 text-[14px] font-medium whitespace-nowrap transition xl:justify-start';
   return (
     <aside className="flex w-[84px] shrink-0 flex-col bg-espresso px-3 py-5 text-stone-300 xl:w-[232px] xl:px-4">
-      <p className="text-center text-[22px] leading-none font-extrabold tracking-tight text-white xl:px-2 xl:text-left xl:text-[24px]">
-        <span className="xl:hidden">
-          d<span className="text-brand-500">c</span>
-        </span>
-        <span className="hidden xl:inline">
-          dine<span className="text-brand-500">central</span>
-        </span>
-      </p>
+      <Logo kind="mark" tone="dark" className="mx-auto h-12 xl:hidden" />
+      <Logo tone="dark" className="hidden h-12 xl:block" />
       <p className="mt-1.5 hidden px-2 text-[10px] font-semibold tracking-[0.22em] text-stone-500 xl:block">
         RESTAURANT POS
       </p>

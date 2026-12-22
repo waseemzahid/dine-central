@@ -50,7 +50,7 @@ export function PlanBanner() {
   if (!a.canOrder)
     return line(
       'bg-red-600 text-white',
-      `${a.plan && a.state === 'EXPIRED' && a.endsAt ? 'Your time on Dine Central has ended.' : 'There is no plan.'} New orders are paused; everything you have is safe and readable.`,
+      `${a.plan && a.state === 'EXPIRED' && a.endsAt ? 'Your time on DineLume has ended.' : 'There is no plan.'} New orders are paused; everything you have is safe and readable.`,
       plan,
     );
   if (a.state === 'PAST_DUE')

@@ -4,7 +4,7 @@ import { prisma } from './prisma.js';
 export { TRIAL_DAYS };
 
 /**
- * Built-in plans. Prices are monthly, in paisa; Dine Central changes them in its own panel.
+ * Built-in plans. Prices are monthly, in paisa; DineLume changes them in its own panel.
  * `features` is what the plan opens on top of what every plan has (FEATURES in packages/shared).
  */
 export const DEFAULT_PLANS = [

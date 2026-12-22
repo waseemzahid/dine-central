@@ -15,6 +15,7 @@ import { orderPlace, useKots, type Kot } from '../lib/orders';
 import { onLive, upsertKot, useLive } from '../lib/realtime';
 import { useSession } from '../lib/session';
 import { chimeNewTicket, soundReady, unlockSound } from '../lib/sound';
+import { Logo } from '../components/Logo';
 
 /** Minutes after which a ticket counts as running late (amber at WARN, red at LATE). */
 const WARN_MIN = 10;
@@ -150,9 +151,7 @@ export function KitchenPage() {
             <Icon name="chef" size={22} />
           </span>
           <div className="leading-tight">
-            <p className="text-[19px] font-extrabold tracking-tight">
-              dine<span className="text-brand-500">central</span>
-            </p>
+            <Logo tone="dark" className="h-8" />
             <p className="text-[10px] font-semibold tracking-[0.22em] text-stone-400">
               KITCHEN DISPLAY
             </p>

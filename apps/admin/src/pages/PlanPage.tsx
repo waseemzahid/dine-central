@@ -45,7 +45,7 @@ interface Subscription {
   supportPhone: string;
 }
 
-/** Dine Central bills in rupees, whatever the restaurant's own currency. */
+/** DineLume bills in rupees, whatever the restaurant's own currency. */
 export const rupees = (paisa: number) => formatPaisa(paisa, 'Rs');
 export const dateText = (d: string) =>
   new Date(d).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -69,7 +69,7 @@ export function PlanPage() {
 
   return (
     <div>
-      <PageHead kicker="Plan" title="Your Dine Central plan" />
+      <PageHead kicker="Plan" title="Your DineLume plan" />
       <Failed error={!d && q.error} />
       {!d && !q.error && <div className="mt-6 h-96 animate-pulse rounded-[28px] bg-white" />}
       {d && (
@@ -285,7 +285,7 @@ function PaySheet(props: { plan: Plan; info: string; supportPhone: string; onClo
           <p className="mt-3 border-t border-line pt-3 text-sm whitespace-pre-line">{props.info}</p>
         ) : (
           <p className="mt-3 border-t border-line pt-3 text-sm">
-            Please contact Dine Central{props.supportPhone && ` on ${props.supportPhone}`} for the
+            Please contact DineLume{props.supportPhone && ` on ${props.supportPhone}`} for the
             account to pay into.
           </p>
         )}

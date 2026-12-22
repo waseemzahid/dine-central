@@ -1,4 +1,4 @@
-// Dine Central — database schema v1 (Day 2: tenancy, users, roles, menu, tables)
+// DineLume — database schema v1 (Day 2: tenancy, users, roles, menu, tables)
 //
 // Rules that keep the books honest:
 //   * Every table except `restaurants`, `plans` and `platform_settings` carries restaurant_id.
@@ -32,21 +32,28 @@ model Plan {
   @@map("plans")
 }
 
+enum BusinessType {
+  RESTAURANT
+  CAFE
+}
+
 model Restaurant {
-  id          String    @id @default(uuid())
-  name        String
-  slug        String    @unique // used by tills, PIN login and the QR menu URL
-  phone       String?
-  email       String?
-  address     String?
-  city        String?
-  country     String    @default("PK")
-  logoUrl     String?   @map("logo_url")
+  id           String       @id @default(uuid())
+  name         String
+  slug         String       @unique // used by tills, PIN login and the QR menu URL
+  phone        String?
+  email        String?
+  address      String?
+  city         String?
+  country      String       @default("PK")
+  logoUrl      String?      @map("logo_url")
+  /// Restaurant or cafe: how DineLume's panel lists it.
+  businessType BusinessType @default(RESTAURANT) @map("business_type")
   /// How far the setup wizard got (Day 37), and when it was finished or closed.
-  setupStep   Int       @default(0) @map("setup_step")
-  onboardedAt DateTime? @map("onboarded_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  setupStep    Int          @default(0) @map("setup_step")
+  onboardedAt  DateTime?    @map("onboarded_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
 
   settings        RestaurantSettings?
   subPayments     SubscriptionPayment[]
@@ -143,7 +150,7 @@ enum SubPaymentStatus {
   REJECTED
 }
 
-/// Money a restaurant paid Dine Central for its plan (Day 36), checked by hand.
+/// Money a restaurant paid DineLume for its plan (Day 36), checked by hand.
 model SubscriptionPayment {
   id            String           @id @default(uuid())
   restaurantId  String           @map("restaurant_id")
@@ -154,7 +161,7 @@ model SubscriptionPayment {
   reference     String?
   status        SubPaymentStatus @default(PENDING)
   note          String? // why it was turned down
-  submittedById String?          @map("submitted_by_id") // null: typed in by Dine Central
+  submittedById String?          @map("submitted_by_id") // null: typed in by DineLume
   decidedBy     String?          @map("decided_by") // the super admin's email
   decidedAt     DateTime?        @map("decided_at")
   periodStart   DateTime?        @map("period_start")
@@ -243,20 +250,23 @@ enum UserStatus {
 }
 
 model User {
-  id           String     @id @default(uuid())
-  restaurantId String     @map("restaurant_id")
-  name         String
-  role         Role
-  email        String?    @unique // password login (owners, managers)
-  passwordHash String?    @map("password_hash")
+  id                  String     @id @default(uuid())
+  restaurantId        String     @map("restaurant_id")
+  name                String
+  role                Role
+  email               String?    @unique // password login (owners, managers)
+  passwordHash        String?    @map("password_hash")
   // HMAC-SHA256(PIN_PEPPER, restaurantId:pin). Deterministic so a till can find the
   // user from the PIN alone, and unique per restaurant so no two staff share a PIN.
-  pinHash      String?    @map("pin_hash")
-  phone        String?
-  status       UserStatus @default(ACTIVE)
-  lastLoginAt  DateTime?  @map("last_login_at")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  pinHash             String?    @map("pin_hash")
+  phone               String?
+  status              UserStatus @default(ACTIVE)
+  lastLoginAt         DateTime?  @map("last_login_at")
+  /// One-time link to choose a password, made from DineLume's panel (sha256 of the token).
+  setupTokenHash      String?    @unique @map("setup_token_hash")
+  setupTokenExpiresAt DateTime?  @map("setup_token_expires_at")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
 
   restaurant        Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   refreshTokens     RefreshToken[]

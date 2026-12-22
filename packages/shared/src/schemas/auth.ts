@@ -3,7 +3,15 @@ import { ROLES } from '../roles.js';
 
 export const pinSchema = z.string().regex(/^\d{4}$/, 'PIN must be exactly 4 digits');
 
+export const BUSINESS_TYPES = ['RESTAURANT', 'CAFE'] as const;
+export type BusinessType = (typeof BUSINESS_TYPES)[number];
+export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
+  RESTAURANT: 'Restaurant',
+  CAFE: 'Café',
+};
+
 export const signupSchema = z.object({
+  businessType: z.enum(BUSINESS_TYPES).default('RESTAURANT'),
   restaurantName: z.string().trim().min(2).max(120),
   ownerName: z.string().trim().min(2).max(120),
   email: z.email().toLowerCase(),
@@ -40,3 +48,31 @@ export const createStaffSchema = z
     message: 'Staff need a 4-digit PIN, or an email and password',
   });
 export type CreateStaffInput = z.infer<typeof createStaffSchema>;
+
+/** How long a sign-in link from DineLume's panel stays usable. */
+export const SETUP_LINK_DAYS = 7;
+export const PASSWORD_MIN = 8;
+
+/** DineLume's panel opens an account for a restaurant or cafe; the owner sets the password. */
+export const onboardRestaurantSchema = z
+  .object({
+    businessType: z.enum(BUSINESS_TYPES),
+    restaurantName: z.string().trim().min(2).max(120),
+    city: z.string().trim().max(60).optional(),
+    phone: z.string().trim().max(30).optional(),
+    ownerName: z.string().trim().min(2).max(120),
+    ownerEmail: z.email().toLowerCase(),
+    trialDays: z.number().int().min(1).max(90),
+  })
+  .strict();
+export type OnboardRestaurantInput = z.infer<typeof onboardRestaurantSchema>;
+
+export const choosePasswordSchema = z
+  .object({
+    token: z.string().min(20).max(200),
+    password: z
+      .string()
+      .min(PASSWORD_MIN, `Password must be at least ${PASSWORD_MIN} characters`)
+      .max(200),
+  })
+  .strict();

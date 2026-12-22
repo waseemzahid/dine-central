@@ -4,6 +4,7 @@ import { StrictMode, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/lexend';
 import './index.css';
 import { Layout } from './components/Layout';
 import { Gate } from './components/plan';
@@ -56,7 +57,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter basename="/admin">
         <Routes>
           <Route path="/login" element={<Leave to="/login" />} />
-          {/* Dine Central's own panel: its own sign-in, no restaurant session. */}
+          {/* DineLume's own panel: its own sign-in, no restaurant session. */}
           <Route path="/platform" element={<PlatformPage />} />
           <Route
             path="/setup"

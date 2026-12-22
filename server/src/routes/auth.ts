@@ -7,13 +7,14 @@ import {
   pinLoginSchema,
   refreshSchema,
   signupSchema,
+  choosePasswordSchema,
 } from '@dine/shared';
 import { env } from '../env.js';
-import { conflict, unauthorized } from '../lib/errors.js';
-import { ensurePlans, TRIAL_DAYS } from '../lib/plans.js';
+import { gone, notFound, unauthorized } from '../lib/errors.js';
+import { TRIAL_DAYS } from '../lib/plans.js';
 import { prisma, type User } from '../lib/prisma.js';
 import { permissionsOf } from '../lib/permissions.js';
-import { randomSuffix, slugify } from '../lib/slug.js';
+import { openRestaurant } from '../lib/restaurants.js';
 import { hashPin, issueTokens, sha256 } from '../lib/tokens.js';
 import { accessFor } from '../lib/subscription.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
@@ -64,47 +65,61 @@ async function sessionFor(user: User) {
 authRouter.post('/signup', passwordLimiter, async (req, res) => {
   const input = signupSchema.parse(req.body);
 
-  if (await prisma.user.findUnique({ where: { email: input.email } })) {
-    throw conflict('An account with this email already exists', 'EMAIL_TAKEN');
-  }
-
-  await ensurePlans();
-  const basic = await prisma.plan.findUniqueOrThrow({ where: { code: 'BASIC' } });
-  const passwordHash = await bcrypt.hash(input.password, 12);
-
-  let slug = slugify(input.restaurantName);
-  if (await prisma.restaurant.findUnique({ where: { slug } })) slug = `${slug}-${randomSuffix()}`;
-
-  const owner = await prisma.$transaction(async (tx) => {
-    const restaurant = await tx.restaurant.create({
-      data: {
-        name: input.restaurantName,
-        slug,
-        phone: input.phone,
-        email: input.email,
-        settings: { create: {} },
-        subscriptions: {
-          create: {
-            planId: basic.id,
-            status: 'TRIAL',
-            trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
-          },
-        },
-      },
-    });
-    return tx.user.create({
-      data: {
-        restaurantId: restaurant.id,
-        name: input.ownerName,
-        role: 'OWNER',
-        email: input.email,
-        passwordHash,
-        phone: input.phone,
-      },
-    });
+  const { owner } = await openRestaurant({
+    businessType: input.businessType,
+    name: input.restaurantName,
+    phone: input.phone,
+    trialDays: TRIAL_DAYS,
+    owner: {
+      name: input.ownerName,
+      email: input.email,
+      phone: input.phone,
+      passwordHash: await bcrypt.hash(input.password, 12),
+    },
   });
-
   res.status(201).json(await sessionFor(owner));
+});
+
+/** Who a one-time password link from DineLume's panel belongs to, while it is usable. */
+async function linkOwner(token: string) {
+  const user = await prisma.user.findUnique({
+    where: { setupTokenHash: sha256(token) },
+    include: { restaurant: { select: { name: true, onboardedAt: true } } },
+  });
+  if (!user || user.status !== 'ACTIVE' || !user.setupTokenExpiresAt)
+    throw notFound('This link has already been used or does not exist', 'LINK_INVALID');
+  if (user.setupTokenExpiresAt < new Date())
+    throw gone('This link has expired. Ask DineLume for a new one', 'LINK_EXPIRED');
+  return user;
+}
+
+authRouter.get('/welcome/:token', passwordLimiter, async (req, res) => {
+  const user = await linkOwner(String(req.params.token));
+  res.set('Cache-Control', 'no-store').json({
+    name: user.name,
+    email: user.email,
+    restaurant: user.restaurant.name,
+    onboarded: user.restaurant.onboardedAt !== null,
+    hasPassword: user.passwordHash !== null,
+  });
+});
+
+/** The owner chooses a password through the link: it works once, and signs out old sessions. */
+authRouter.post('/welcome', passwordLimiter, async (req, res) => {
+  const input = choosePasswordSchema.parse(req.body);
+  const user = await linkOwner(input.token);
+  const passwordHash = await bcrypt.hash(input.password, 12);
+  // Claimed with the hash itself, so two tabs cannot both use one link.
+  const { count } = await prisma.user.updateMany({
+    where: { id: user.id, setupTokenHash: sha256(input.token) },
+    data: { passwordHash, setupTokenHash: null, setupTokenExpiresAt: null },
+  });
+  if (!count) throw notFound('This link has already been used or does not exist', 'LINK_INVALID');
+  await prisma.refreshToken.updateMany({
+    where: { userId: user.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  res.json(await sessionFor({ ...user, passwordHash }));
 });
 
 authRouter.post('/login', passwordLimiter, async (req, res) => {

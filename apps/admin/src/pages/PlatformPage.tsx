@@ -1,10 +1,15 @@
 import {
+  BUSINESS_TYPES,
+  BUSINESS_TYPE_LABEL,
   PLAN_MONTHS,
+  SETUP_LINK_DAYS,
+  TRIAL_DAYS,
   SUB_PAYMENT_LABEL,
   SUB_PAYMENT_METHODS,
   SUBSCRIPTION_STATES,
   SUBSCRIPTION_STATE_LABEL,
   type Access,
+  type BusinessType,
   type SubPaymentMethod,
   type SubscriptionState,
 } from '@dine/shared';
@@ -14,9 +19,10 @@ import { Card, Failed, Tabs, Tile } from '../components/page';
 import { StateBadge, daysText } from '../components/plan';
 import { Field, Modal, btn, inputCls } from '../components/ui';
 import { PAY_STATUS, dateText, rupees, type Plan, type SubPayment } from './PlanPage';
+import { Logo } from '../components/Logo';
 
 /**
- * Dine Central's own panel at /admin/platform (Day 36): every restaurant, payments to check, plan
+ * DineLume's own panel at /admin/platform (Day 36): every restaurant, payments to check, plan
  * prices. It has its own sign-in; a restaurant's owner cannot open it. The token lives in this
  * tab only and is gone when the tab closes.
  */
@@ -26,6 +32,7 @@ interface Row {
   id: string;
   name: string;
   slug: string;
+  businessType: BusinessType;
   city: string | null;
   phone: string | null;
   createdAt: string;
@@ -35,6 +42,8 @@ interface Row {
     email: string | null;
     phone: string | null;
     lastLoginAt: string | null;
+    hasPassword: boolean;
+    setupTokenExpiresAt: string | null;
   } | null;
   access: Access;
   planId: string | null;
@@ -58,6 +67,14 @@ interface Overview {
   settings: { paymentInfo: string; supportPhone: string };
 }
 type Send = (method: string, path: string, body?: object) => Promise<void>;
+/** What the server answers when it makes a one-time link for an owner. */
+interface Link {
+  owner: { name: string; email: string | null };
+  restaurant?: { id: string; name: string; slug: string };
+  token: string;
+  expiresAt: string;
+}
+type MakeLink = (path: string, body?: object) => Promise<Link>;
 
 async function call<T>(token: string | null, method: string, path: string, body?: object) {
   const res = await fetch(`/api/platform${path}`, {
@@ -114,9 +131,7 @@ function SignIn({ onIn }: { onIn: (token: string) => void }) {
           }
         }}
       >
-        <p className="text-2xl font-extrabold tracking-tight">
-          dine<span className="text-brand-600">central</span>
-        </p>
+        <Logo kind="full" className="h-auto w-full max-w-64" />
         <h1 className="mt-1 text-sm font-semibold text-muted">Platform admin</h1>
         <div className="mt-6 space-y-4">
           <Field label="Email">
@@ -172,6 +187,12 @@ function Panel({ token, onOut }: { token: string; onOut: () => void }) {
     await call(token, method, path, body);
     await qc.invalidateQueries({ queryKey: ['platform'] });
   };
+  const makeLink: MakeLink = async (path, body) => {
+    const link = await call<Link>(token, 'POST', path, body);
+    await qc.invalidateQueries({ queryKey: ['platform'] });
+    return link;
+  };
+  const [adding, setAdding] = useState(false);
   const d = q.data;
   const pending = d?.payments.filter((p) => p.status === 'PENDING').length ?? 0;
   const row = d?.restaurants.find((r) => r.id === open);
@@ -179,9 +200,11 @@ function Panel({ token, onOut }: { token: string; onOut: () => void }) {
   return (
     <div className="min-h-dvh">
       <header className="flex items-center justify-between bg-espresso px-4 py-4 text-white sm:px-8">
-        <p className="text-xl font-extrabold tracking-tight">
-          dine<span className="text-brand-500">central</span>
-          <span className="ml-3 text-sm font-semibold text-stone-400">Platform admin</span>
+        <p className="flex items-center gap-3">
+          <Logo tone="dark" className="h-9" />
+          <span className="hidden text-sm font-semibold text-stone-400 sm:inline">
+            Platform admin
+          </span>
         </p>
         <button onClick={onOut} className="text-sm font-semibold text-stone-300 hover:text-white">
           Sign out
@@ -210,13 +233,24 @@ function Panel({ token, onOut }: { token: string; onOut: () => void }) {
               value={tab}
               onChange={setTab}
             />
-            {tab === 'restaurants' && <Restaurants rows={d.restaurants} onOpen={setOpen} />}
+            {tab === 'restaurants' && (
+              <Restaurants rows={d.restaurants} onOpen={setOpen} onAdd={() => setAdding(true)} />
+            )}
             {tab === 'payments' && <Payments rows={d.payments} send={send} />}
             {tab === 'settings' && <Settings data={d} send={send} />}
           </>
         )}
       </main>
-      {row && d && <Detail row={row} plans={d.plans} send={send} onClose={() => setOpen(null)} />}
+      {row && d && (
+        <Detail
+          row={row}
+          plans={d.plans}
+          send={send}
+          makeLink={makeLink}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {adding && <AddRestaurant makeLink={makeLink} onClose={() => setAdding(false)} />}
     </div>
   );
 }
@@ -227,19 +261,30 @@ const ago = (d: string | null) => {
   return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
 };
 
-function Restaurants({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => void }) {
+function Restaurants(props: { rows: Row[]; onOpen: (id: string) => void; onAdd: () => void }) {
+  const { rows, onOpen } = props;
   const [q, setQ] = useState('');
   const [state, setState] = useState<SubscriptionState | ''>('');
+  const [kind, setKind] = useState<BusinessType | ''>('');
   const needle = q.trim().toLowerCase();
   const shown = rows.filter(
     (r) =>
       (!state || r.access.state === state) &&
+      (!kind || r.businessType === kind) &&
       [r.name, r.slug, r.city, r.owner?.name, r.owner?.email, r.phone].some((t) =>
         t?.toLowerCase().includes(needle),
       ),
   );
   return (
-    <Card title="Restaurants" count={shown.length}>
+    <Card
+      title="Restaurants and cafés"
+      count={shown.length}
+      action={
+        <button onClick={props.onAdd} className={btn.primary}>
+          + Add restaurant or café
+        </button>
+      }
+    >
       <div className="flex flex-wrap gap-3">
         <input
           value={q}
@@ -261,6 +306,19 @@ function Restaurants({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => vo
             </option>
           ))}
         </select>
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value as BusinessType | '')}
+          aria-label="Type"
+          className={`${inputCls} max-w-44`}
+        >
+          <option value="">Restaurants and cafés</option>
+          {BUSINESS_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {BUSINESS_TYPE_LABEL[t]}s only
+            </option>
+          ))}
+        </select>
       </div>
       {shown.length === 0 && <p className="mt-5 text-muted">No restaurant matches.</p>}
       <ul className="mt-3 divide-y divide-line">
@@ -273,12 +331,16 @@ function Restaurants({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => vo
               <span className="min-w-0">
                 <b className="block truncate">{r.name}</b>
                 <span className="block truncate text-sm text-muted">
-                  {[r.city, `joined ${dateText(r.createdAt)}`].filter(Boolean).join(' · ')}
+                  {[BUSINESS_TYPE_LABEL[r.businessType], r.city, `joined ${dateText(r.createdAt)}`]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               </span>
               <span className="hidden min-w-0 text-sm sm:block">
                 <span className="block truncate font-semibold">{r.owner?.name}</span>
-                <span className="block truncate text-muted">{r.owner?.email}</span>
+                <span className="block truncate text-muted">
+                  {r.owner && !r.owner.hasPassword ? 'Has not signed in yet' : r.owner?.email}
+                </span>
               </span>
               <span className="hidden text-sm sm:block">
                 <b className="num">{r.ordersThisWeek}</b> orders this week
@@ -322,7 +384,13 @@ function useRun() {
   return { busy, error, run };
 }
 
-function Detail(props: { row: Row; plans: Plan[]; send: Send; onClose: () => void }) {
+function Detail(props: {
+  row: Row;
+  plans: Plan[];
+  send: Send;
+  makeLink: MakeLink;
+  onClose: () => void;
+}) {
   const { row: r, plans } = props;
   const { busy, error, run } = useRun();
   const [planId, setPlanId] = useState(r.planId ?? plans[0].id);
@@ -335,6 +403,7 @@ function Detail(props: { row: Row; plans: Plan[]; send: Send; onClose: () => voi
   const [days, setDays] = useState(7);
   const paid = r.access.state === 'ACTIVE' || r.access.state === 'PAST_DUE';
   const path = `/restaurants/${r.id}`;
+  const [link, setLink] = useState<Link | null>(null);
 
   return (
     <Modal title={r.name} subtitle={`Code ${r.slug}`} onClose={props.onClose}>
@@ -347,9 +416,20 @@ function Detail(props: { row: Row; plans: Plan[]; send: Send; onClose: () => voi
       </div>
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         {[
+          ['Type', BUSINESS_TYPE_LABEL[r.businessType]],
           ['Owner', r.owner?.name],
           ['Email', r.owner?.email],
           ['Phone', r.owner?.phone ?? r.phone],
+          [
+            'Password',
+            !r.owner
+              ? null
+              : r.owner.hasPassword
+                ? 'chosen'
+                : r.owner.setupTokenExpiresAt && new Date(r.owner.setupTokenExpiresAt) > new Date()
+                  ? `waiting, link until ${dateText(r.owner.setupTokenExpiresAt)}`
+                  : 'waiting, link expired',
+          ],
           ['Last sign-in', ago(r.owner?.lastLoginAt ?? null)],
           ['Setup', r.onboardedAt ? 'finished' : 'not finished'],
           ['Last order', ago(r.lastOrderAt)],
@@ -360,6 +440,29 @@ function Detail(props: { row: Row; plans: Plan[]; send: Send; onClose: () => voi
           </div>
         ))}
       </dl>
+
+      {r.owner && (
+        <div className="mt-5 rounded-2xl bg-cream p-4">
+          {link ? (
+            <LinkBox link={link} phone={r.owner.phone ?? r.phone} restaurant={r.name} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-52 flex-1 text-sm text-muted">
+                {r.owner.hasPassword
+                  ? 'Forgot the password? A new link lets the owner choose another. The current one works until the link is used.'
+                  : 'The owner has not chosen a password yet. Make a new link if the first one was lost or has expired.'}
+              </p>
+              <button
+                disabled={busy}
+                onClick={() => run(async () => setLink(await props.makeLink(`${path}/owner-link`)))}
+                className={btn.secondary}
+              >
+                New sign-in link
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <h3 className="mt-6 font-extrabold">Money received</h3>
       <p className="text-sm text-muted">Switches the plan on at once. Time left is added to it.</p>
@@ -478,6 +581,184 @@ function Detail(props: { row: Row; plans: Plan[]; send: Send; onClose: () => voi
         )}
       </div>
       <Failed error={error} />
+    </Modal>
+  );
+}
+
+/** A Pakistani mobile number for a wa.me link: 0300 1234567 becomes 923001234567. */
+const waNumber = (phone: string | null | undefined) => {
+  const d = (phone ?? '').replace(/\D/g, '');
+  if (/^03\d{9}$/.test(d)) return `92${d.slice(1)}`;
+  if (/^923\d{9}$/.test(d)) return d;
+  return '';
+};
+
+/** The one-time link to send to an owner, with the text ready for WhatsApp. */
+function LinkBox(props: { link: Link; phone?: string | null; restaurant: string }) {
+  const { link } = props;
+  const url = `${window.location.origin}/welcome/${link.token}`;
+  const [copied, setCopied] = useState(false);
+  const message = [
+    `Assalam o Alaikum ${link.owner.name},`,
+    `your DineLume account for ${props.restaurant} is ready.`,
+    `Open this link to choose your password: ${url}`,
+    `The link works once, until ${dateText(link.expiresAt)}.`,
+    link.owner.email ? `You will sign in with ${link.owner.email}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return (
+    <div>
+      <p className="text-sm font-bold">Send this link to {link.owner.name}</p>
+      <p className="mt-1 text-sm text-muted">
+        It works once, for {SETUP_LINK_DAYS} days. Anyone with it can sign in as the owner, so send
+        it only to them. It is not shown again.
+      </p>
+      <input
+        readOnly
+        value={url}
+        onFocus={(e) => e.target.select()}
+        aria-label="Sign-in link"
+        className={`${inputCls} mt-3 font-mono text-sm`}
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          onClick={async () => {
+            await navigator.clipboard.writeText(message);
+            setCopied(true);
+          }}
+          className={btn.primary}
+        >
+          {copied ? 'Copied' : 'Copy message'}
+        </button>
+        <a
+          href={`https://wa.me/${waNumber(props.phone)}?text=${encodeURIComponent(message)}`}
+          target="_blank"
+          rel="noreferrer"
+          className={btn.secondary}
+        >
+          Send on WhatsApp
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function AddRestaurant(props: { makeLink: MakeLink; onClose: () => void }) {
+  const { busy, error, run } = useRun();
+  const [f, setF] = useState({
+    businessType: 'RESTAURANT' as BusinessType,
+    restaurantName: '',
+    city: '',
+    phone: '',
+    ownerName: '',
+    ownerEmail: '',
+    trialDays: TRIAL_DAYS,
+  });
+  const [done, setDone] = useState<Link | null>(null);
+  const kind = BUSINESS_TYPE_LABEL[f.businessType].toLowerCase();
+  const text = (key: 'restaurantName' | 'city' | 'phone' | 'ownerName' | 'ownerEmail') => ({
+    value: f[key],
+    onChange: (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value }),
+    className: inputCls,
+  });
+
+  if (done)
+    return (
+      <Modal
+        title={`${done.restaurant?.name} is ready`}
+        subtitle={`Code ${done.restaurant?.slug}`}
+        onClose={props.onClose}
+      >
+        <p className="text-sm text-muted">
+          It is on a free trial of {f.trialDays} days with everything included. When the owner signs
+          in, the setup wizard walks them through the menu, tables and staff.
+        </p>
+        <div className="mt-4 rounded-2xl bg-cream p-4">
+          <LinkBox link={done} phone={f.phone} restaurant={done.restaurant?.name ?? ''} />
+        </div>
+        <button onClick={props.onClose} className={`${btn.secondary} mt-5`}>
+          Done
+        </button>
+      </Modal>
+    );
+
+  return (
+    <Modal
+      title="Add a restaurant or café"
+      subtitle="The owner chooses the password"
+      onClose={props.onClose}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          await run(async () =>
+            setDone(
+              await props.makeLink('/restaurants', {
+                ...f,
+                city: f.city.trim() || undefined,
+                phone: f.phone.trim() || undefined,
+              }),
+            ),
+          );
+        }}
+      >
+        <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2">
+          {BUSINESS_TYPES.map((t) => (
+            <button
+              type="button"
+              key={t}
+              role="radio"
+              aria-checked={f.businessType === t}
+              onClick={() => setF({ ...f, businessType: t })}
+              className={`rounded-2xl border-2 px-4 py-3 font-bold transition ${
+                f.businessType === t
+                  ? 'border-brand-500 bg-brand-50 text-brand-700'
+                  : 'border-line text-muted hover:border-stone-300'
+              }`}
+            >
+              {BUSINESS_TYPE_LABEL[t]}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Field label={`Name of the ${kind}`}>
+              <input required minLength={2} maxLength={80} autoFocus {...text('restaurantName')} />
+            </Field>
+          </div>
+          <Field label="City" hint="optional">
+            <input maxLength={60} {...text('city')} />
+          </Field>
+          <Field label="Phone" hint="optional, for WhatsApp">
+            <input type="tel" maxLength={30} placeholder="0300 1234567" {...text('phone')} />
+          </Field>
+          <Field label="Owner's name">
+            <input required minLength={2} maxLength={120} {...text('ownerName')} />
+          </Field>
+          <Field label="Owner's email" hint="they sign in with it">
+            <input required type="email" {...text('ownerEmail')} />
+          </Field>
+          <Field label="Free trial" hint="days">
+            <input
+              type="number"
+              required
+              min={1}
+              max={90}
+              value={f.trialDays}
+              onChange={(e) => setF({ ...f, trialDays: Number(e.target.value) })}
+              className={inputCls}
+            />
+          </Field>
+        </div>
+        <p className="mt-4 text-sm text-muted">
+          Already paid? Open the account, then record the money on its page.
+        </p>
+        <Failed error={error} />
+        <button disabled={busy} className={`${btn.primary} mt-5 w-full`}>
+          {busy ? 'Opening…' : `Open the ${kind}'s account`}
+        </button>
+      </form>
     </Modal>
   );
 }

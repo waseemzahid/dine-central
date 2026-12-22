@@ -32,7 +32,7 @@ const envSchema = z.object({
    */
   PUBLIC_URL: z.string().url().optional(),
   /**
-   * Dine Central's own panel at /admin/platform (Day 36). Both are needed, or it does not exist.
+   * DineLume's own panel at /admin/platform (Day 36). Both are needed, or it does not exist.
    * The password must be 12 characters or more; that is checked when signing in, so a short one
    * never stops the restaurants' tills from starting.
    */

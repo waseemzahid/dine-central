@@ -39,8 +39,8 @@ export async function assertCanOrder(tx: Tx, restaurantId: string) {
   if (a.canOrder) return;
   throw paymentRequired(
     a.state === 'SUSPENDED'
-      ? 'This account is suspended, so new orders are paused. Please contact Dine Central.'
-      : 'The Dine Central plan has ended, so new orders are paused. The owner can renew it in the back office under Plan.',
+      ? 'This account is suspended, so new orders are paused. Please contact DineLume.'
+      : 'The DineLume plan has ended, so new orders are paused. The owner can renew it in the back office under Plan.',
     'SUBSCRIPTION_ENDED',
   );
 }
@@ -93,7 +93,7 @@ export const paymentShape = {
   plan: { select: { id: true, code: true, name: true } },
 } as const;
 
-/** A payment typed in by Dine Central: already checked, so it counts at once. */
+/** A payment typed in by DineLume: already checked, so it counts at once. */
 export async function recordPayment(
   restaurantId: string,
   input: {

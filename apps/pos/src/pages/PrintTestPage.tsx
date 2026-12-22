@@ -101,7 +101,7 @@ export function PrintTestPage() {
       <Rule />
       <div className="mt-3 text-center text-[11px]">
         {s.receiptFooter && <p className="whitespace-pre-line">{s.receiptFooter}</p>}
-        <p className="mt-1">Powered by Dine Central</p>
+        <p className="mt-1">Powered by DineLume</p>
       </div>
     </Slip>
   );

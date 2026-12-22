@@ -59,7 +59,7 @@ export interface SubscriptionRow {
   /** As stored. The dates decide the rest, so nothing has to run at midnight to end a trial. */
   status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'EXPIRED' | 'CANCELLED';
   trialEndsAt: Date | null;
-  /** null on an active plan: no end date (Dine Central's own demo, a friend of the house). */
+  /** null on an active plan: no end date (DineLume's own demo, a friend of the house). */
   currentPeriodEnd: Date | null;
   plan: { code: string; name: string; features: unknown };
 }
@@ -149,7 +149,7 @@ const months = z
   .int()
   .refine((m) => (PLAN_MONTHS as readonly number[]).includes(m), 'Pick 1, 3, 6 or 12 months');
 
-/** The owner says they have paid; Dine Central checks it and switches the plan on. */
+/** The owner says they have paid; DineLume checks it and switches the plan on. */
 export const submitPaymentSchema = z
   .object({
     planId: z.uuid('Pick a plan'),
@@ -159,7 +159,7 @@ export const submitPaymentSchema = z
   })
   .strict();
 
-// ───────────── Dine Central's own panel ─────────────
+// ───────────── DineLume's own panel ─────────────
 
 export const platformLoginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1),

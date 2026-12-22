@@ -1,6 +1,7 @@
 import {
   accessOf,
   extendTrialSchema,
+  onboardRestaurantSchema,
   planFeatures,
   planPriceSchema,
   platformLoginSchema,
@@ -15,14 +16,17 @@ import { conflict, notFound } from '../lib/errors.js';
 import { platformLogin, requirePlatformAdmin } from '../lib/platform.js';
 import { ensurePlans } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
+import { newSetupLink, openRestaurant } from '../lib/restaurants.js';
 import { activate, paymentShape, platformSettings, recordPayment } from '../lib/subscription.js';
 
 /**
- * Dine Central's panel (Day 36): every restaurant, its plan, and the payments to check. It shows
+ * DineLume's panel (Day 36): every restaurant, its plan, and the payments to check. It shows
  * how much a restaurant uses the app, never what it sells or who its guests are.
  *
  *   POST  /api/platform/login
  *   GET   /api/platform/overview                      restaurants, payments, plans, settings
+ *   POST  /api/platform/restaurants                   open an account for a restaurant or cafe
+ *   POST  /api/platform/restaurants/:id/owner-link    a new one-time link for the owner
  *   POST  /api/platform/restaurants/:id/payments      money received: switches the plan on
  *   POST  /api/platform/restaurants/:id/trial         more days to try
  *   POST  /api/platform/restaurants/:id/suspend | /resume
@@ -60,6 +64,7 @@ platformRouter.get('/overview', async (_req, res) => {
         id: true,
         name: true,
         slug: true,
+        businessType: true,
         city: true,
         phone: true,
         createdAt: true,
@@ -69,7 +74,14 @@ platformRouter.get('/overview', async (_req, res) => {
           where: { role: 'OWNER' },
           orderBy: { createdAt: 'asc' },
           take: 1,
-          select: { name: true, email: true, phone: true, lastLoginAt: true },
+          select: {
+            name: true,
+            email: true,
+            phone: true,
+            lastLoginAt: true,
+            passwordHash: true,
+            setupTokenExpiresAt: true,
+          },
         },
       },
     }),
@@ -97,7 +109,9 @@ platformRouter.get('/overview', async (_req, res) => {
     const sub = subscriptions[0] ?? null;
     return {
       ...r,
-      owner: users[0] ?? null,
+      owner: users[0]
+        ? (({ passwordHash, ...o }) => ({ ...o, hasPassword: passwordHash !== null }))(users[0])
+        : null,
       access: accessOf(sub),
       planId: sub?.planId ?? null,
       ordersThisWeek: week.get(r.id) ?? 0,
@@ -128,6 +142,40 @@ platformRouter.get('/overview', async (_req, res) => {
     })),
     settings,
   });
+});
+
+/**
+ * DineLume opens the account: a free trial, and a one-time link the owner uses to choose
+ * a password. Nobody but the owner ever knows it.
+ */
+platformRouter.post('/restaurants', async (req, res) => {
+  const input = onboardRestaurantSchema.parse(req.body);
+  const { restaurant, owner } = await openRestaurant({
+    businessType: input.businessType,
+    name: input.restaurantName,
+    city: input.city,
+    phone: input.phone,
+    trialDays: input.trialDays,
+    owner: { name: input.ownerName, email: input.ownerEmail, passwordHash: null },
+  });
+  const link = await newSetupLink(owner.id);
+  res.status(201).json({
+    restaurant: { id: restaurant.id, name: restaurant.name, slug: restaurant.slug },
+    owner: { name: owner.name, email: owner.email },
+    ...link,
+  });
+});
+
+/** Lost the first link, or forgot the password: the old link stops working. */
+platformRouter.post('/restaurants/:id/owner-link', async (req, res) => {
+  const owner = await prisma.user.findFirst({
+    where: { restaurantId: param(req, 'id'), role: 'OWNER', status: 'ACTIVE' },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (!owner) throw notFound('This restaurant has no active owner');
+  res
+    .status(201)
+    .json({ owner: { name: owner.name, email: owner.email }, ...(await newSetupLink(owner.id)) });
 });
 
 async function subscriptionOf(restaurantId: string) {

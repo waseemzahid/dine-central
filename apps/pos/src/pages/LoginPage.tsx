@@ -5,6 +5,7 @@ import { Icon } from '../components/icons';
 import { post } from '../lib/api';
 import { landingFor } from '../lib/landing';
 import { useSession, type Session } from '../lib/session';
+import { Logo } from '../components/Logo';
 
 type Mode = 'pin' | 'clock' | 'email';
 const MODES: { id: Mode; label: string; title: string }[] = [
@@ -80,9 +81,7 @@ export function LoginPage() {
 
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm animate-rise">
-          <p className="text-3xl font-extrabold tracking-tight lg:hidden">
-            dine<span className="text-brand-600">central</span>
-          </p>
+          <Logo className="h-11 lg:hidden" />
           <h1 className="mt-4 text-[28px] font-extrabold tracking-tight lg:mt-0">
             {MODES.find((m) => m.id === mode)!.title}
           </h1>
@@ -193,7 +192,7 @@ export function LoginPage() {
             </p>
           )}
           <p className="mt-7 text-center text-sm text-muted">
-            New to Dine Central?{' '}
+            New to DineLume?{' '}
             <Link to="/signup" className="font-bold text-brand-600">
               Start free
             </Link>
@@ -214,15 +213,8 @@ export function BrandPanel() {
       <span className="w-fit rounded-full border border-brand-500/60 px-4 py-1.5 text-xs font-bold tracking-[0.2em] text-brand-400">
         ✦ RESTAURANT POS
       </span>
-      <p className="mt-auto text-[88px] leading-[0.92] font-extrabold tracking-tight">
-        dine
-        <br />
-        <span className="text-brand-500">central</span>
-      </p>
-      <p className="mt-6 text-2xl font-bold">
-        — One platform. <span className="text-brand-500">Total control.</span>
-      </p>
-      <p className="mt-3 max-w-md text-stone-400">
+      <Logo kind="full" tone="dark" className="relative mt-auto h-auto w-full max-w-[30rem]" />
+      <p className="mt-8 max-w-md text-lg text-stone-400">
         Tap the menu, send to the kitchen, charge the bill — one screen, zero re-keying.
       </p>
       <div className="mt-10 flex gap-2 text-sm">

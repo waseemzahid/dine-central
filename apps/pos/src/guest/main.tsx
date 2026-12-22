@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/lexend';
 import '../index.css';
 import { CardPage, JoinPage } from './LoyaltyPages';
 import { FeedbackPage } from './FeedbackPage';
@@ -31,7 +32,16 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/j/:slug" element={<JoinPage />} />
           <Route path="/c/:token" element={<CardPage />} />
           <Route path="/f/:token" element={<FeedbackPage />} />
-          <Route path="*" element={<Shell><p className="py-20 text-center text-muted">This link is not right. Please scan the code again.</p></Shell>} />
+          <Route
+            path="*"
+            element={
+              <Shell>
+                <p className="py-20 text-center text-muted">
+                  This link is not right. Please scan the code again.
+                </p>
+              </Shell>
+            }
+          />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

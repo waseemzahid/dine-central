@@ -1,13 +1,16 @@
-import { TRIAL_DAYS } from '@dine/shared';
+import { BUSINESS_TYPES, BUSINESS_TYPE_LABEL, TRIAL_DAYS, type BusinessType } from '@dine/shared';
 import { useState, type InputHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 import { post } from '../lib/api';
 import { useSession, type Session } from '../lib/session';
 import { BrandPanel } from './LoginPage';
+import { Logo } from '../components/Logo';
 
 /** A new restaurant opens its own account (Day 37), then goes straight to the setup wizard. */
 export function SignupPage() {
   const setSession = useSession((s) => s.setSession);
+  const [businessType, setType] = useState<BusinessType>('RESTAURANT');
+  const kind = BUSINESS_TYPE_LABEL[businessType].toLowerCase();
   const [f, setF] = useState({
     restaurantName: '',
     ownerName: '',
@@ -40,7 +43,7 @@ export function SignupPage() {
     setBusy(true);
     setError(null);
     try {
-      setSession(await post<Session>('/auth/signup', f));
+      setSession(await post<Session>('/auth/signup', { ...f, businessType }));
       // The back office is a separate app on the same address: load it fully.
       window.location.assign('/admin/setup');
     } catch (e) {
@@ -60,15 +63,31 @@ export function SignupPage() {
             void open();
           }}
         >
-          <p className="text-3xl font-extrabold tracking-tight lg:hidden">
-            dine<span className="text-brand-600">central</span>
-          </p>
+          <Logo className="h-11 lg:hidden" />
           <h1 className="mt-4 text-[28px] leading-tight font-extrabold tracking-tight lg:mt-0">
-            Open your restaurant’s account
+            Open your account
           </h1>
           <p className="mt-1 text-muted">Free for {TRIAL_DAYS} days, everything included.</p>
-          <div className="mt-6 space-y-3.5">
-            {field('restaurantName', 'Restaurant name', { maxLength: 80, autoFocus: true })}
+          <div role="radiogroup" aria-label="Type" className="mt-6 grid grid-cols-2 gap-2">
+            {BUSINESS_TYPES.map((t) => (
+              <button
+                type="button"
+                key={t}
+                role="radio"
+                aria-checked={businessType === t}
+                onClick={() => setType(t)}
+                className={`rounded-2xl border-2 px-4 py-3 font-bold transition ${
+                  businessType === t
+                    ? 'border-brand-500 bg-brand-50 text-brand-700'
+                    : 'border-line bg-white text-muted hover:border-stone-300'
+                }`}
+              >
+                {BUSINESS_TYPE_LABEL[t]}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 space-y-3.5">
+            {field('restaurantName', `Name of your ${kind}`, { maxLength: 80, autoFocus: true })}
             {field('ownerName', 'Your name', { maxLength: 120, autoComplete: 'name' })}
             {field('phone', 'Phone', { type: 'tel', autoComplete: 'tel', maxLength: 30 })}
             {field('email', 'Email', { type: 'email', autoComplete: 'email' })}

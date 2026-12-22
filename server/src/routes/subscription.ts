@@ -10,7 +10,7 @@ import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
  * The restaurant's own plan (Day 36).
  *
  *   GET  /api/subscription            what the plan opens, the plans, how to pay, past payments
- *   POST /api/subscription/payments   "I have paid": waits until Dine Central has checked it
+ *   POST /api/subscription/payments   "I have paid": waits until DineLume has checked it
  */
 export const subscriptionRouter = Router();
 subscriptionRouter.use(requireAuth, requireRole('OWNER', 'MANAGER'));

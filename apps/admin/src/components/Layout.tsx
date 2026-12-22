@@ -8,6 +8,7 @@ import { useSession } from '../lib/session';
 import { Icon, type IconName } from './icons';
 import { PlanBanner } from './plan';
 import { initials } from './ui';
+import { Logo } from './Logo';
 
 /** Search box in the top bar of the menu page, which reads it to filter what it shows. */
 export const useSearch = create<{ q: string; setQ: (q: string) => void }>()((set) => ({
@@ -92,9 +93,7 @@ export function Layout() {
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex items-center gap-4 border-b border-line bg-white/80 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
-          <span className="text-xl font-extrabold tracking-tight lg:hidden">
-            dine<span className="text-brand-600">central</span>
-          </span>
+          <Logo className="h-9 lg:hidden" />
           {pathname === '/menu' && <Search />}
           <div className="ml-auto flex min-w-0 items-center gap-3">
             <span className="hidden truncate text-sm font-semibold text-muted sm:block">
@@ -187,9 +186,7 @@ function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void
   return (
     <>
       <div className="px-2">
-        <p className="text-[26px] leading-none font-extrabold tracking-tight text-white">
-          dine<span className="text-brand-500">central</span>
-        </p>
+        <Logo tone="dark" className="h-12" />
         <p className="mt-1.5 text-[10px] font-semibold tracking-[0.22em] text-stone-500">
           RESTAURANT ADMIN
         </p>

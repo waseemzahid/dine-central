@@ -479,3 +479,142 @@ describe('from signup to the first bill (Day 37)', () => {
     expect(await prisma.floorArea.count({ where: { restaurantId: r.rid } })).toBe(2);
   });
 });
+
+describe('the super admin opens accounts for restaurants and cafes', () => {
+  let boss = '';
+  const uid = randomBytes(4).toString('hex');
+  const email = `panel-${uid}@test.dinecentral.pk`;
+  const open = (body: object) =>
+    call(boss, 'post', '/platform/restaurants', {
+      businessType: 'CAFE',
+      restaurantName: `Chai Corner ${uid}`,
+      city: 'Lahore',
+      phone: '0300 1234567',
+      ownerName: 'Sana',
+      ownerEmail: email,
+      trialDays: 30,
+      ...body,
+    });
+  const welcome = (token: string) => request(app).get(`/api/auth/welcome/${token}`);
+  const choose = (token: string, password: string) =>
+    request(app).post('/api/auth/welcome').send({ token, password });
+  const login = (password: string) =>
+    request(app).post('/api/auth/login').send({ email, password });
+
+  beforeAll(async () => {
+    env.PLATFORM_ADMIN_EMAIL = ADMIN.email;
+    env.PLATFORM_ADMIN_PASSWORD = ADMIN.password;
+    boss = (await request(app).post('/api/platform/login').send(ADMIN)).body.token;
+  });
+
+  it('opens a cafe on a trial whose owner sets the password once, through the link', async () => {
+    // Only the panel can open accounts this way.
+    const r = await signUp('Not the boss');
+    made.push(r.rid);
+    expect((await call(r.token, 'post', '/platform/restaurants', {})).status).toBe(401);
+
+    const res = await open({});
+    expect(res.status).toBe(201);
+    made.push(res.body.restaurant.id);
+    const { token } = res.body;
+    expect(token.length).toBeGreaterThan(20);
+    expect(new Date(res.body.expiresAt).getTime()).toBeGreaterThan(Date.now() + 6 * DAY);
+
+    const shop = await prisma.restaurant.findUniqueOrThrow({
+      where: { id: res.body.restaurant.id },
+      include: { subscriptions: true, users: true },
+    });
+    expect(shop.businessType).toBe('CAFE');
+    expect(shop.city).toBe('Lahore');
+    expect(shop.onboardedAt).toBeNull();
+    expect(shop.subscriptions[0].status).toBe('TRIAL');
+    const days = (shop.subscriptions[0].trialEndsAt!.getTime() - Date.now()) / DAY;
+    expect(days).toBeGreaterThan(29.9);
+    expect(shop.users).toHaveLength(1);
+    // Nobody knows a password yet, and only a hash of the link is kept.
+    expect(shop.users[0].passwordHash).toBeNull();
+    expect(shop.users[0].setupTokenHash).not.toBe(token);
+    expect((await login('anything-at-all')).status).toBe(401);
+
+    // The panel lists it as a cafe whose owner has not signed in.
+    const row = (await call(boss, 'get', '/platform/overview')).body.restaurants.find(
+      (x: { id: string }) => x.id === shop.id,
+    );
+    expect(row.businessType).toBe('CAFE');
+    expect(row.owner.hasPassword).toBe(false);
+    expect(row.owner).not.toHaveProperty('passwordHash');
+
+    const info = await welcome(token);
+    expect(info.body).toMatchObject({ name: 'Sana', email, onboarded: false, hasPassword: false });
+    expect((await choose(token, 'short')).status).toBe(400);
+    const done = await choose(token, 'cafe-secret-1');
+    expect(done.status).toBe(200);
+    expect(done.body.user.role).toBe('OWNER');
+    expect(done.body.restaurant.id).toBe(shop.id);
+
+    // The link worked once; the password now works.
+    expect((await choose(token, 'another-secret')).body.error.code).toBe('LINK_INVALID');
+    expect((await welcome(token)).status).toBe(404);
+    expect((await login('cafe-secret-1')).status).toBe(200);
+  });
+
+  it('refuses an email that is taken and a bad form', async () => {
+    expect((await open({ restaurantName: 'Again' })).body.error.code).toBe('EMAIL_TAKEN');
+    expect((await open({ ownerEmail: `x-${uid}@test.dinecentral.pk`, trialDays: 0 })).status).toBe(
+      400,
+    );
+    expect(
+      (await open({ ownerEmail: `y-${uid}@test.dinecentral.pk`, businessType: 'BAR' })).status,
+    ).toBe(400);
+  });
+
+  it('a new link replaces a lost one and resets a forgotten password', async () => {
+    const id = (await prisma.restaurant.findFirstOrThrow({ where: { email } })).id;
+    const first = (await call(boss, 'post', `/platform/restaurants/${id}/owner-link`)).body.token;
+    const second = (await call(boss, 'post', `/platform/restaurants/${id}/owner-link`)).body.token;
+    expect((await welcome(first)).status).toBe(404);
+    expect((await welcome(second)).body.hasPassword).toBe(true);
+
+    // The old password works until the link is used, and old sessions end when it is.
+    const before = await login('cafe-secret-1');
+    expect(before.status).toBe(200);
+    expect((await choose(second, 'new-cafe-secret')).status).toBe(200);
+    expect((await login('cafe-secret-1')).status).toBe(401);
+    expect((await login('new-cafe-secret')).status).toBe(200);
+    const refresh = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken: before.body.refreshToken });
+    expect(refresh.status).toBe(401);
+
+    // An expired link says so.
+    const third = (await call(boss, 'post', `/platform/restaurants/${id}/owner-link`)).body.token;
+    await prisma.user.updateMany({
+      where: { email },
+      data: { setupTokenExpiresAt: new Date(Date.now() - 1000) },
+    });
+    expect((await welcome(third)).body.error.code).toBe('LINK_EXPIRED');
+    expect((await choose(third, 'too-late-secret')).status).toBe(410);
+  });
+
+  it('self-signup records a cafe too, and a restaurant by default', async () => {
+    const r = await signUp('Default kind');
+    made.push(r.rid);
+    expect((await prisma.restaurant.findUniqueOrThrow({ where: { id: r.rid } })).businessType).toBe(
+      'RESTAURANT',
+    );
+    const cafe = await request(app)
+      .post('/api/auth/signup')
+      .send({
+        businessType: 'CAFE',
+        restaurantName: `Brew ${uid}`,
+        ownerName: 'Ali',
+        email: `brew-${uid}@test.dinecentral.pk`,
+        password: 'secret123',
+      });
+    made.push(cafe.body.restaurant.id);
+    expect(
+      (await prisma.restaurant.findUniqueOrThrow({ where: { id: cafe.body.restaurant.id } }))
+        .businessType,
+    ).toBe('CAFE');
+  });
+});

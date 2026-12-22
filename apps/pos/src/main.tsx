@@ -3,6 +3,7 @@ import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/lexend';
 import './index.css';
 import { landingFor } from './lib/landing';
 import { useRealtime } from './lib/realtime';
@@ -17,6 +18,7 @@ import { PrintShiftPage } from './pages/PrintShiftPage';
 import { PrintTestPage } from './pages/PrintTestPage';
 import { RiderPage } from './pages/RiderPage';
 import { SignupPage } from './pages/SignupPage';
+import { WelcomePage } from './pages/WelcomePage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -51,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/welcome/:token" element={<WelcomePage />} />
           <Route
             path="/"
             element={

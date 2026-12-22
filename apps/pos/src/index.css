@@ -1,9 +1,11 @@
 @import 'tailwindcss';
 
-/* Dine Central look, taken from the product overview deck: espresso sidebar, ember orange,
-   warm cream canvas, soft food-tinted tiles. Keep apps/admin and apps/pos copies in step. */
+/* DineLume look: the logo's ember orange and its rounded letters for headings, with the deck's
+   espresso sidebar, warm cream canvas and soft food-tinted tiles. Keep apps/admin and apps/pos copies in step. */
 @theme {
   --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Headings follow the DineLume logo's rounded geometric letters. */
+  --font-display: 'Lexend Variable', 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-brand-50: #fff4ec;
   --color-brand-100: #ffe6d5;
@@ -74,6 +76,12 @@ body {
     transparent 60%
   );
   background-attachment: fixed;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
 }
 
 .num {

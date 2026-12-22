@@ -17,6 +17,7 @@ import { Field, Toggle, btn, inputBase, inputCls } from '../components/ui';
 import { api, patch, post } from '../lib/api';
 import { toRupeesText } from '../lib/menuData';
 import { useSession } from '../lib/session';
+import { Logo } from '../components/Logo';
 
 /**
  * The setup wizard (Day 37): from a new account to the first bill. Every step saves through the
@@ -103,9 +104,7 @@ export function SetupPage() {
     <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[300px_1fr]">
       <aside className="flex flex-col bg-espresso px-5 py-5 text-white lg:px-7 lg:py-9">
         <div className="flex items-center justify-between">
-          <p className="text-2xl font-extrabold tracking-tight">
-            dine<span className="text-brand-500">central</span>
-          </p>
+          <Logo tone="dark" className="h-11" />
           <Link to="/dashboard" className="py-2 text-sm font-semibold text-stone-400 lg:hidden">
             Finish later
           </Link>
