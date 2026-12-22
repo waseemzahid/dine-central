@@ -1,5 +1,5 @@
 // Vercel build: the till + back office (static files) and the API (one serverless function).
-//   1. web-dist/                    till, kitchen display, sign-in, and /admin/ back office
+//   1. web-dist/                    till, kitchen display, sign-in, /manage/ back office, /admin super admin
 //   2. server/dist/                 the Express API that api/index.mjs serves
 //   3. prisma migrate deploy        brings the Neon database up to date (skipped without a URL)
 import { execSync } from 'node:child_process';

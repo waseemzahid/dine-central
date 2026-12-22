@@ -5,7 +5,7 @@ import type { Role } from '@dine/shared';
  * Owners and managers can still open the till and kitchen from the back office sidebar.
  */
 export function landingFor(role: Role): string {
-  if (role === 'OWNER' || role === 'MANAGER') return '/admin/';
+  if (role === 'OWNER' || role === 'MANAGER') return '/manage/';
   if (role === 'CHEF') return '/kitchen';
   if (role === 'RIDER') return '/rider';
   return '/';

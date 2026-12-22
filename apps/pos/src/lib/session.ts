@@ -19,7 +19,7 @@ interface SessionState {
 }
 
 /**
- * The signed-in session, shared by the till (/) and the back office (/admin): both apps run on
+ * The signed-in session, shared by the till (/) and the back office (/manage): both apps run on
  * the same address and read the same storage key, so signing in once covers both.
  * Keep this file identical in apps/pos and apps/admin.
  */

@@ -45,7 +45,7 @@ export function SignupPage() {
     try {
       setSession(await post<Session>('/auth/signup', { ...f, businessType }));
       // The back office is a separate app on the same address: load it fully.
-      window.location.assign('/admin/setup');
+      window.location.assign('/manage/setup');
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

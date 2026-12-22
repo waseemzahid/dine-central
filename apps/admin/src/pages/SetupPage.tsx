@@ -843,7 +843,7 @@ function Ready({ progress }: { progress: Progress }) {
         busy={busy}
         label="Open the till"
         onNext={() => leave('/')}
-        onSkip={() => leave('/admin/dashboard')}
+        onSkip={() => leave('/manage/dashboard')}
         skip="Go to the dashboard"
       />
     </div>

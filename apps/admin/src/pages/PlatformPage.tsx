@@ -22,7 +22,7 @@ import { PAY_STATUS, dateText, rupees, type Plan, type SubPayment } from './Plan
 import { Logo } from '../components/Logo';
 
 /**
- * DineLume's own panel at /admin/platform (Day 36): every restaurant, payments to check, plan
+ * DineLume's own panel at /admin (Day 36): every restaurant, payments to check, plan
  * prices. It has its own sign-in; a restaurant's owner cannot open it. The token lives in this
  * tab only and is gone when the tab closes.
  */
@@ -132,7 +132,8 @@ function SignIn({ onIn }: { onIn: (token: string) => void }) {
         }}
       >
         <Logo kind="full" className="h-auto w-full max-w-64" />
-        <h1 className="mt-1 text-sm font-semibold text-muted">Platform admin</h1>
+        <h1 className="mt-4 text-lg font-extrabold">Super admin</h1>
+        <p className="text-sm text-muted">Restaurants, cafés, plans and payments</p>
         <div className="mt-6 space-y-4">
           <Field label="Email">
             <input
@@ -202,9 +203,7 @@ function Panel({ token, onOut }: { token: string; onOut: () => void }) {
       <header className="flex items-center justify-between bg-espresso px-4 py-4 text-white sm:px-8">
         <p className="flex items-center gap-3">
           <Logo tone="dark" className="h-9" />
-          <span className="hidden text-sm font-semibold text-stone-400 sm:inline">
-            Platform admin
-          </span>
+          <span className="hidden text-sm font-semibold text-stone-400 sm:inline">Super admin</span>
         </p>
         <button onClick={onOut} className="text-sm font-semibold text-stone-300 hover:text-white">
           Sign out

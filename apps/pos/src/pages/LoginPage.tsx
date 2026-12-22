@@ -41,7 +41,7 @@ export function LoginPage() {
       setSession(session);
       const to = landingFor(session.user.role);
       // The back office is a separate app on the same address: load it fully.
-      if (to.startsWith('/admin')) window.location.assign(to);
+      if (to.startsWith('/manage')) window.location.assign(to);
       else navigate(to);
     } catch (e) {
       setError((e as Error).message);

@@ -40,7 +40,7 @@ function Leave({ to }: { to: string }) {
 
 /**
  * The back office uses the shared sign-in page at /login. Owners and managers stay here;
- * anyone else who opens /admin is sent to their own screen.
+ * anyone else who opens /manage is sent to their own screen.
  */
 function RequireManager({ children }: { children: ReactNode }) {
   const session = useSession((s) => s.session);
@@ -50,77 +50,98 @@ function RequireManager({ children }: { children: ReactNode }) {
   return children;
 }
 
+/**
+ * One build, two addresses. /admin is DineLume's super-admin panel only, with its own sign-in;
+ * /manage is the restaurant owners' back office. Older links to /admin/<page> (before the
+ * owners moved to /manage) are sent to the same page there.
+ */
+function SuperAdmin() {
+  const rest = window.location.pathname.replace(/^\/admin\/?/, '').replace(/\/$/, '');
+  useEffect(() => {
+    document.title = 'DineLume Super admin';
+  }, []);
+  if (rest === 'platform') return <Leave to="/admin" />;
+  if (rest) return <Leave to={`/manage/${rest}${window.location.search}`} />;
+  return (
+    <BrowserRouter basename="/admin">
+      <PlatformPage />
+    </BrowserRouter>
+  );
+}
+const superAdmin = /^\/admin(\/|$)/.test(window.location.pathname);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      {/* Served under /admin on the same address as the till. */}
-      <BrowserRouter basename="/admin">
-        <Routes>
-          <Route path="/login" element={<Leave to="/login" />} />
-          {/* DineLume's own panel: its own sign-in, no restaurant session. */}
-          <Route path="/platform" element={<PlatformPage />} />
-          <Route
-            path="/setup"
-            element={
-              <RequireManager>
-                <SetupPage />
-              </RequireManager>
-            }
-          />
-          <Route
-            element={
-              <RequireManager>
-                <Layout />
-              </RequireManager>
-            }
-          >
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/menu" element={<MenuPage />} />
-            <Route path="/billing" element={<BillingPage />} />
-            <Route path="/reservations" element={<ReservationsPage />} />
-            <Route path="/floor" element={<FloorPage />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/guests" element={<GuestsPage />} />
-            <Route path="/delivery" element={<DeliveryPage />} />
+      {superAdmin ? (
+        <SuperAdmin />
+      ) : (
+        <BrowserRouter basename="/manage">
+          <Routes>
+            <Route path="/login" element={<Leave to="/login" />} />
             <Route
-              path="/inventory"
+              path="/setup"
               element={
-                <Gate feature="inventory">
-                  <InventoryPage />
-                </Gate>
-              }
-            />
-            <Route path="/staff" element={<StaffPage />} />
-            <Route
-              path="/revenue"
-              element={
-                <Gate feature="analytics">
-                  <RevenuePage />
-                </Gate>
+                <RequireManager>
+                  <SetupPage />
+                </RequireManager>
               }
             />
             <Route
-              path="/loyalty"
               element={
-                <Gate feature="loyalty">
-                  <LoyaltyPage />
-                </Gate>
+                <RequireManager>
+                  <Layout />
+                </RequireManager>
               }
-            />
-            <Route
-              path="/marketing"
-              element={
-                <Gate feature="whatsapp">
-                  <MarketingPage />
-                </Gate>
-              }
-            />
-            <Route path="/qr-menu" element={<QrMenuPage />} />
-            <Route path="/plan" element={<PlanPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
+            >
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/menu" element={<MenuPage />} />
+              <Route path="/billing" element={<BillingPage />} />
+              <Route path="/reservations" element={<ReservationsPage />} />
+              <Route path="/floor" element={<FloorPage />} />
+              <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/guests" element={<GuestsPage />} />
+              <Route path="/delivery" element={<DeliveryPage />} />
+              <Route
+                path="/inventory"
+                element={
+                  <Gate feature="inventory">
+                    <InventoryPage />
+                  </Gate>
+                }
+              />
+              <Route path="/staff" element={<StaffPage />} />
+              <Route
+                path="/revenue"
+                element={
+                  <Gate feature="analytics">
+                    <RevenuePage />
+                  </Gate>
+                }
+              />
+              <Route
+                path="/loyalty"
+                element={
+                  <Gate feature="loyalty">
+                    <LoyaltyPage />
+                  </Gate>
+                }
+              />
+              <Route
+                path="/marketing"
+                element={
+                  <Gate feature="whatsapp">
+                    <MarketingPage />
+                  </Gate>
+                }
+              />
+              <Route path="/qr-menu" element={<QrMenuPage />} />
+              <Route path="/plan" element={<PlanPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </BrowserRouter>
+      )}
     </QueryClientProvider>
   </StrictMode>,
 );

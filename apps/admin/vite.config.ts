@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
-/** The one address everyone uses. This server sits behind it at /admin. */
+/** The one address everyone uses. This server sits behind it at /manage (and /admin). */
 const TILL_URL = process.env.TILL_URL ?? 'http://localhost:5173';
 
 /**
@@ -18,7 +18,7 @@ const sendToSharedAddress = (port: number): Plugin => ({
       const direct = [`localhost:${port}`, `127.0.0.1:${port}`].includes(req.headers.host ?? '');
       const page = req.headers.accept?.includes('text/html');
       if (!direct || !page) return next();
-      const path = req.url?.startsWith('/admin') ? req.url : '/admin/';
+      const path = /^\/(manage|admin)/.test(req.url ?? '') ? req.url : '/manage/';
       res.statusCode = 302;
       res.setHeader('Location', `${TILL_URL}${path}`);
       res.end();
@@ -27,12 +27,13 @@ const sendToSharedAddress = (port: number): Plugin => ({
 });
 
 /**
- * The back office is served under /admin on the same address as the till, so everyone uses
- * one URL. In development the till's server (5173) forwards /admin here; in production the
- * web server serves this app's build under /admin/.
+ * Restaurant owners' back office is served under /manage on the same address as the till, so
+ * everyone uses one URL. The same build also answers /admin, where it shows only DineLume's
+ * super-admin panel. In development the till's server (5173) forwards both here; in production
+ * the web server serves this build under /manage/ and sends /admin to it too.
  */
 export default defineConfig({
-  base: '/admin/',
+  base: '/manage/',
   plugins: [react(), tailwindcss(), sendToSharedAddress(5174)],
   resolve: {
     // Use the shared package's TypeScript source directly: edits show up without a rebuild.

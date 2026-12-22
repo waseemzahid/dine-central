@@ -7,7 +7,7 @@ Built to the 40-day plan in _Dine Central POS — Day-by-Day Build Plan_.
 
 ```
 apps/pos          React POS till; the Kitchen Display is its /kitchen route, KOT printing /print/kot/:id
-apps/admin        React back office for owners and managers, served under /admin (menu: dishes, add-ons, combos)
+apps/admin        React back office for owners and managers, served under /manage (menu: dishes, add-ons, combos)
 server            Express API, Prisma schema, migrations, seed
 packages/shared   Zod schemas + money helpers shared by API and apps
 scripts           Dev helpers (local Postgres without Docker)
@@ -27,7 +27,7 @@ npm run db:local                 # No Docker: real Postgres from node_modules, d
 
 npm run db:migrate               # apply migrations
 npm run db:seed                  # demo restaurant
-npm run dev                      # open http://localhost:5173 (API :4000, admin dev server :5174 behind /admin)
+npm run dev                      # open http://localhost:5173 (API :4000, admin dev server :5174 behind /manage and /admin)
 ```
 
 With Docker, also create the test database once: `docker compose exec postgres createdb -U dine dine_central_test`.
@@ -47,7 +47,7 @@ With Docker, also create the test database once: `docker compose exec postgres c
 
 | Role            | Lands on                   |
 | --------------- | -------------------------- |
-| Owner, manager  | Back office `/admin`       |
+| Owner, manager  | Back office `/manage`      |
 | Cashier, waiter | Till `/`                   |
 | Chef            | Kitchen Display `/kitchen` |
 | Rider           | Their deliveries `/rider`  |
@@ -81,7 +81,7 @@ Environment variables (Vercel → Settings → Environment Variables):
 | `CRON_SECRET`             | a long random string (16+ characters). Lets Vercel run the nightly job that stores the day's figures                                                         |
 | `PUBLIC_URL`              | optional: the address guests use, e.g. `https://dinecentral.pk`. Used in QR codes and WhatsApp links; without it the request's own address is used           |
 | `SECRETS_KEY`             | optional: a long random string that encrypts saved WhatsApp tokens. Without it `PIN_PEPPER` is used. **Never change it** once a WhatsApp number is connected |
-| `PLATFORM_ADMIN_EMAIL`    | the sign-in of Dine Central's own panel at `/admin/platform`. Without this and the password the panel does not exist                                         |
+| `PLATFORM_ADMIN_EMAIL`    | the sign-in of Dine Central's own panel at `/admin`. Without this and the password the panel does not exist                                                  |
 | `PLATFORM_ADMIN_PASSWORD` | its password, 12 or more characters. Changing it signs out everyone who is on the panel                                                                      |
 
 Do not set `NODE_ENV` there: the build needs the dev tools (TypeScript, Prisma CLI). Then Storage → **Blob** → create a store and connect it to the project, which adds `BLOB_READ_WRITE_TOKEN`.
@@ -144,10 +144,10 @@ Load the demo data into Neon once from your machine: `DATABASE_URL="<neon direct
 - **Automatic messages (Day 34).** Reminders 24 h and 2 h before a booking, the feedback request after paying, birthday offers and win-back (45 to 180 days away) are rows in `message_jobs`, picked with `FOR UPDATE SKIP LOCKED` so two servers never send one twice. Each is checked again just before sending: a cancelled or moved booking gets no reminder. Offers and campaigns never go to guests who replied STOP or said no on their card; booking messages still do.
 - **QR menu (Day 35).** `/m/<slug>` reads the live menu, so sold-out dishes and new prices show on the next load and within seconds on an open page. Each table has its own secret code (`/m/<slug>?table=<code>`); with table ordering switched on, guests can send an order, which waits in the till's **QR orders** inbox. Nothing reaches the kitchen until staff accept it; accepting adds it to the table's open order and sends a KOT. Prices are always taken from the server.
 - **Plans (Day 36).** `accessOf()` in `packages/shared/src/subscription.ts` works out from the dates, on every request, what a restaurant may do; nothing has to run at midnight. The 14-day trial opens everything; a paid plan opens its own features and has 3 days' grace after its last day. When it ends, only _starting_ an order is refused (402 `SUBSCRIPTION_ENDED`): open orders can be billed and all data stays readable. Modules outside the plan answer 402 `FEATURE_LOCKED` and keep their data. A new module that belongs to a plan needs `requireFeature()` on its routes and `<Gate>` around its page.
-- **Platform panel (Day 36).** `/admin/platform` lists every restaurant, the payments owners report (bank, JazzCash, EasyPaisa), plan prices and the payment details shown to owners. It is one login from the environment, separate from restaurant accounts: an owner's token does not open it, and its token opens no restaurant. Approving a payment starts the plan; days left are added to it.
+- **Super-admin panel (Day 36).** `/admin` is DineLume's own panel and nothing else: its own sign-in screen, then every restaurant and café, the payments owners report (bank, JazzCash, EasyPaisa), plan prices and the payment details shown to owners. It is one login from the environment, separate from restaurant accounts: an owner's token does not open it, and its token opens no restaurant. Approving a payment starts the plan; days left are added to it. Owners' back office lives at `/manage`; an old link to `/admin/<page>` is sent to `/manage/<page>`.
 - **Opening accounts from the panel.** "Add restaurant or café" opens an account on a free trial (1 to 90 days) and gives a one-time link (`/welcome/<token>`, 7 days) to send the owner on WhatsApp. The owner chooses the password there, so nobody else ever knows it; only a hash of the link is stored. "New sign-in link" on a restaurant's page replaces a lost link and doubles as a password reset: the old password works until the link is used, then old sessions end. Every account is a restaurant or a café (self-signup asks too) and the panel filters by it.
 - **Brand.** The app shows the DineLume logo (`apps/*/public/brand/`: full logo, logo without the tagline, the D alone, each with a `-dark` copy for the espresso sidebar) through the `Logo` component. Headings use Lexend, to match the logo; body text and numbers stay in DM Sans.
-- **Setup wizard (Day 37).** `/signup` opens an account and goes to `/admin/setup`: details, tax, menu, tables, staff, test receipt. Each step saves through the normal routes, so it can be left and resumed. The menu import (`packages/shared/src/menu-import.ts`) reads .xlsx, .csv or pasted rows; a sheet with any unreadable row adds nothing and names the rows, and dishes already on the menu are never changed.
+- **Setup wizard (Day 37).** `/signup` opens an account and goes to `/manage/setup`: details, tax, menu, tables, staff, test receipt. Each step saves through the normal routes, so it can be left and resumed. The menu import (`packages/shared/src/menu-import.ts`) reads .xlsx, .csv or pasted rows; a sheet with any unreadable row adds nothing and names the rows, and dishes already on the menu are never changed.
 - **Migrations must be plain ASCII**: the no-Docker database on Windows does not use UTF-8, so it also cannot store Urdu text. Neon and Docker can.
 - **Refresh tokens** are opaque and stored hashed. They rotate on every use; reusing an old one revokes all of that user's sessions.
 

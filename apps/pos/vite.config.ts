@@ -48,8 +48,13 @@ export default defineConfig({
         target: API,
         rewrite: (path) => path.replace(/^\/r\//, '/api/public/receipts/'),
       },
-      // One address for everyone: the back office (its own Vite server) appears at /admin.
-      '/admin': { target: process.env.ADMIN_URL ?? 'http://localhost:5174', ws: true },
+      // One address for everyone: the owners' back office (its own Vite server) at /manage,
+      // and DineLume's super-admin panel at /admin, which is the same app's page.
+      '/manage': { target: process.env.ADMIN_URL ?? 'http://localhost:5174', ws: true },
+      '/admin': {
+        target: process.env.ADMIN_URL ?? 'http://localhost:5174',
+        rewrite: () => '/manage/',
+      },
     },
   },
 });

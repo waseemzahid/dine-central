@@ -46,12 +46,20 @@
       "destination": "/guest.html"
     },
     {
+      "source": "/manage",
+      "destination": "/manage/index.html"
+    },
+    {
+      "source": "/manage/:path*",
+      "destination": "/manage/index.html"
+    },
+    {
       "source": "/admin",
-      "destination": "/admin/index.html"
+      "destination": "/manage/index.html"
     },
     {
       "source": "/admin/:path*",
-      "destination": "/admin/index.html"
+      "destination": "/manage/index.html"
     },
     {
       "source": "/:path*",

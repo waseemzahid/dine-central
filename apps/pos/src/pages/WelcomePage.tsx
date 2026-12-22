@@ -41,7 +41,7 @@ export function WelcomePage() {
     try {
       setSession(await post<Session>('/auth/welcome', { token, password }));
       // The back office is a separate app on the same address: load it fully.
-      window.location.assign(i?.onboarded ? '/admin' : '/admin/setup');
+      window.location.assign(i?.onboarded ? '/manage/' : '/manage/setup');
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

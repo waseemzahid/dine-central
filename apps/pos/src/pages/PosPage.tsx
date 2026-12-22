@@ -26,8 +26,8 @@ import { Logo } from '../components/Logo';
 
 type View = 'menu' | 'tables' | 'board';
 
-/** The back office, on the same address under /admin. */
-const ADMIN_URL = '/admin/';
+/** The back office, on the same address under /manage. */
+const ADMIN_URL = '/manage/';
 const DEALS = '__deals';
 
 /**
@@ -514,7 +514,7 @@ function Paused() {
     <p role="alert" className="bg-red-600 px-5 py-2.5 text-sm font-semibold text-white lg:px-6">
       New orders are paused because the DineLume plan has ended. Open orders can still be billed.{' '}
       {role === 'OWNER' || role === 'MANAGER' ? (
-        <a href="/admin/plan" className="underline underline-offset-4">
+        <a href="/manage/plan" className="underline underline-offset-4">
           See plans
         </a>
       ) : (
