@@ -11,6 +11,7 @@
     "migrate": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "seed": "prisma db seed",
+    "restaurants": "tsx --conditions=source prisma/restaurants.ts",
     "reset": "prisma migrate reset --force",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
