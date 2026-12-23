@@ -17,7 +17,7 @@ import { moveStock } from '../src/lib/stock.js';
 import { hashPin } from '../src/lib/tokens.js';
 import { addHistory } from './demo-history.js';
 
-const rs = (rupees: number) => Math.round(rupees * 100); // seed prices are whole rupees
+const rs = (pounds: number) => Math.round(pounds * 100); // seed prices are in pounds, kept as pence
 
 type Dish = {
   name: string;
@@ -29,89 +29,89 @@ type Dish = {
 
 const MENU: Record<string, Dish[]> = {
   BBQ: [
-    { name: 'Seekh Kebab (4)', price: 650, tags: ['SPICY'] },
-    { name: 'Chicken Tikka', price: 780 },
-    { name: 'BBQ Platter', price: 2400, tags: ['BESTSELLER'] },
+    { name: 'Seekh Kebab (4)', price: 7.5, tags: ['SPICY'] },
+    { name: 'Chicken Tikka', price: 8.95 },
+    { name: 'BBQ Platter', price: 24.95, tags: ['BESTSELLER'] },
   ],
   Karahi: [
     {
       name: 'Chicken Karahi',
-      price: 1500,
+      price: 12.95,
       tags: ['BESTSELLER', 'SPICY'],
       variants: [
-        { name: 'Half', price: 1500 },
-        { name: 'Full', price: 2800, isDefault: true },
+        { name: 'Half', price: 12.95 },
+        { name: 'Full', price: 22.95, isDefault: true },
       ],
       modifierGroups: ['Spice level'],
     },
     {
       name: 'Mutton Karahi',
-      price: 2200,
+      price: 16.95,
       variants: [
-        { name: 'Half', price: 2200 },
-        { name: 'Full', price: 4200, isDefault: true },
+        { name: 'Half', price: 16.95 },
+        { name: 'Full', price: 29.95, isDefault: true },
       ],
       modifierGroups: ['Spice level'],
     },
-    { name: 'Daal Makhni', price: 690, tags: ['VEGETARIAN'] },
+    { name: 'Daal Makhni', price: 7.95, tags: ['VEGETARIAN'] },
   ],
   Rice: [
-    { name: 'Mutton Biryani', price: 1150, modifierGroups: ['Sides'] },
-    { name: 'Chicken Biryani', price: 850, modifierGroups: ['Sides'] },
-    { name: 'Chicken Pulao', price: 750 },
+    { name: 'Mutton Biryani', price: 13.95, modifierGroups: ['Sides'] },
+    { name: 'Chicken Biryani', price: 10.95, modifierGroups: ['Sides'] },
+    { name: 'Chicken Pulao', price: 9.5 },
   ],
   Breads: [
-    { name: 'Garlic Naan', price: 120 },
-    { name: 'Plain Naan', price: 60 },
-    { name: 'Roghni Naan', price: 100 },
+    { name: 'Garlic Naan', price: 3.5 },
+    { name: 'Plain Naan', price: 2.5 },
+    { name: 'Roghni Naan', price: 3 },
   ],
   Burgers: [
-    { name: 'Zinger Burger', price: 650, tags: ['NEW'], modifierGroups: ['Burger extras'] },
-    { name: 'Beef Burger', price: 750, modifierGroups: ['Burger extras'] },
+    { name: 'Zinger Burger', price: 7.95, tags: ['NEW'], modifierGroups: ['Burger extras'] },
+    { name: 'Beef Burger', price: 8.95, modifierGroups: ['Burger extras'] },
   ],
   Drinks: [
-    { name: 'Mint Margarita', price: 340 },
+    { name: 'Mint Margarita', price: 4.25 },
     {
       name: 'Lassi',
-      price: 280,
+      price: 3.95,
       variants: [
-        { name: 'Sweet', price: 280, isDefault: true },
-        { name: 'Salted', price: 280 },
+        { name: 'Sweet', price: 3.95, isDefault: true },
+        { name: 'Salted', price: 3.95 },
       ],
     },
-    { name: 'Soft Drink 1.5 L', price: 250 },
+    { name: 'Soft Drink 1.5 L', price: 3.5 },
   ],
   Desserts: [
-    { name: 'Gulab Jamun (2)', price: 290 },
-    { name: 'Kheer', price: 350, tags: ['VEGETARIAN'] },
-    { name: 'Kulfi', price: 250 },
+    { name: 'Gulab Jamun (2)', price: 4.5 },
+    { name: 'Kheer', price: 4.95, tags: ['VEGETARIAN'] },
+    { name: 'Kulfi', price: 3.95 },
   ],
 };
 
-/** Made-up but believable Lahore prices: [unit it is bought in, rupees for one]. */
+/** Made-up but believable UK wholesale prices: [unit it is bought in, pounds for one]. */
 const INGREDIENTS: Record<string, [Unit, number]> = {
-  Chicken: ['KG', 620],
-  Mutton: ['KG', 2300],
-  'Beef mince': ['KG', 1100],
-  'Chicken fillet': ['PCS', 170],
-  'Burger bun': ['PCS', 35],
-  'Cheese slice': ['PCS', 28],
-  Mayo: ['KG', 780],
-  Rice: ['KG', 360],
-  Flour: ['KG', 130],
-  Daal: ['KG', 420],
-  Tomato: ['KG', 120],
-  Onion: ['KG', 100],
-  Yogurt: ['KG', 240],
-  Milk: ['L', 220],
-  'Cooking oil': ['L', 560],
-  Butter: ['KG', 1700],
-  Garlic: ['KG', 480],
-  Spices: ['KG', 1500],
-  Sugar: ['KG', 150],
-  Lemon: ['PCS', 12],
-  Mint: ['G', 0.6],
-  'Soft drink 1.5 L': ['PCS', 165],
+  Chicken: ['KG', 4.5],
+  Mutton: ['KG', 11],
+  'Beef mince': ['KG', 6.5],
+  'Chicken fillet': ['PCS', 1.1],
+  'Burger bun': ['PCS', 0.25],
+  'Cheese slice': ['PCS', 0.12],
+  Mayo: ['KG', 3.2],
+  Rice: ['KG', 2.1],
+  Flour: ['KG', 0.9],
+  Daal: ['KG', 2.4],
+  Tomato: ['KG', 1.8],
+  Onion: ['KG', 0.9],
+  Yogurt: ['KG', 2.2],
+  Milk: ['L', 1.05],
+  'Cooking oil': ['L', 2.1],
+  Butter: ['KG', 7.5],
+  Garlic: ['KG', 4],
+  Spices: ['KG', 12],
+  Sugar: ['KG', 0.95],
+  Lemon: ['PCS', 0.25],
+  Mint: ['G', 0.01],
+  'Soft drink 1.5 L': ['PCS', 1.6],
 };
 /** Opening stock and the warning level, in the unit it is bought in. */
 const STOCK: Record<string, [stock: number, low: number]> = {
@@ -236,8 +236,8 @@ const MODIFIER_GROUPS = [
     minSelect: 0,
     maxSelect: 2,
     modifiers: [
-      { name: 'Raita', price: 80 },
-      { name: 'Salad', price: 100 },
+      { name: 'Raita', price: 1.5 },
+      { name: 'Salad', price: 2 },
     ],
   },
   {
@@ -245,9 +245,9 @@ const MODIFIER_GROUPS = [
     minSelect: 0,
     maxSelect: 3,
     modifiers: [
-      { name: 'Extra cheese', price: 100 },
-      { name: 'Jalapeños', price: 60 },
-      { name: 'Fries', price: 200 },
+      { name: 'Extra cheese', price: 1 },
+      { name: 'Jalapeños', price: 0.75 },
+      { name: 'Fries', price: 2.5 },
     ],
   },
 ];
@@ -265,15 +265,16 @@ async function main() {
     data: {
       name: 'Dine Central Demo',
       slug: 'demo',
-      phone: '+92 300 0000000',
-      address: 'Main Boulevard, Gulberg',
-      city: 'Lahore',
+      phone: '020 7946 0000',
+      address: '12 The Broadway, Southall',
+      city: 'London',
       onboardedAt: new Date(),
       settings: {
+        // Pounds, 20% VAT inside the menu prices, London time: the defaults.
         create: {
-          currencySymbol: 'PKR',
+          taxNumber: 'GB 123 4567 89',
           receiptFooter: 'Thank you for dining with us!',
-          deliveryChargePaisa: rs(150),
+          deliveryChargePaisa: rs(2.99),
         },
       },
       subscriptions: {
@@ -303,7 +304,7 @@ async function main() {
         restaurantId,
         name: 'Nadia Iqbal',
         role: 'MANAGER',
-        phone: '03001119988',
+        phone: '07700900101',
         email: 'manager@demo.dinecentral.pk',
         passwordHash: await bcrypt.hash('demo1234', 12),
         pinHash: hashPin(restaurantId, '8888'),
@@ -326,7 +327,7 @@ async function main() {
         restaurantId,
         name: 'Kashif Mehmood',
         role: 'RIDER',
-        phone: '03004445566',
+        phone: '07700900104',
         pinHash: hashPin(restaurantId, '4444'),
       },
     ],
@@ -423,7 +424,7 @@ async function main() {
       restaurantId,
       name: 'Zinger Meal',
       description: 'Zinger Burger + Mint Margarita',
-      pricePaisa: rs(900),
+      pricePaisa: rs(10.95),
       items: {
         create: [
           { restaurantId, menuItemId: itemIds.get('Zinger Burger')!, quantity: 1 },
@@ -506,15 +507,15 @@ async function main() {
   const guestIds = new Map<string, string>();
   for (const g of [
     {
-      phone: '03001234567',
+      phone: '07700900123',
       name: 'Ayesha Khan',
       allergies: 'Peanuts',
       seatingPreference: 'Window table',
       isVip: true,
-      address: '24-B, Gulberg III, Lahore',
+      address: 'Flat 2, 14 Park Road, Southall, UB1 3AA',
     },
-    { phone: '03217654321', name: 'Bilal Ahmed', birthday: new Date('1988-12-20T00:00:00Z') },
-    { phone: '03335550000', name: 'Sara Malik', notes: 'Books for the whole family' },
+    { phone: '07700900456', name: 'Bilal Ahmed', birthday: new Date('1988-12-20T00:00:00Z') },
+    { phone: '07700900789', name: 'Sara Malik', notes: 'Books for the whole family' },
   ]) {
     const { address, ...data } = { address: undefined, ...g };
     const row = await prisma.guest.create({
@@ -531,7 +532,7 @@ async function main() {
   const bookings = [
     {
       guestName: 'Ayesha Khan',
-      guestPhone: '03001234567',
+      guestPhone: '07700900123',
       partySize: 4,
       in: 45,
       table: 'T05',
@@ -539,7 +540,7 @@ async function main() {
     },
     {
       guestName: 'Bilal Ahmed',
-      guestPhone: '03217654321',
+      guestPhone: '07700900456',
       partySize: 8,
       in: 150,
       table: 'T08',
@@ -548,7 +549,7 @@ async function main() {
     },
     {
       guestName: 'Sara & family',
-      guestPhone: '03335550000',
+      guestPhone: '07700900789',
       partySize: 12,
       in: 240,
       table: 'T12',
@@ -585,14 +586,14 @@ async function main() {
     prisma.supplier.create({
       data: {
         restaurantId,
-        name: 'Metro Cash & Carry',
-        phone: '03001112223',
-        address: 'Thokar Niaz Baig, Lahore',
+        name: 'City Cash & Carry',
+        phone: '07700900201',
+        address: 'Park Royal, London NW10',
         notes: 'Delivers Mondays and Thursdays',
       },
     }),
     prisma.supplier.create({
-      data: { restaurantId, name: 'Al-Noor Dairy', phone: '03004445555', notes: 'Every morning' },
+      data: { restaurantId, name: 'Green Lane Dairy', phone: '07700900202', notes: 'Every morning' },
     }),
   ]);
   const priced = (name: string, quantity: number) => {
@@ -636,7 +637,7 @@ async function main() {
         grnNo: 1,
         supplierId: dairy.id,
         billNo: 'AN-2217',
-        totalPaisa: rs(12 * 220 + 1700),
+        totalPaisa: rs(12 * 1.05 + 7.5),
         byId: owner.id,
         lines: { createMany: { data: lines.map((l, sortOrder) => ({ ...l, sortOrder })) } },
       },

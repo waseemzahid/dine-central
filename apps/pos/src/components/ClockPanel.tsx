@@ -12,11 +12,11 @@ interface ClockCard {
 }
 
 const time = (d: string | Date) =>
-  new Date(d).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 const dayName = (date: string, today: string) =>
   date === today
     ? 'Today'
-    : new Date(`${date}T12:00:00`).toLocaleDateString('en-PK', {
+    : new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',

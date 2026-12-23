@@ -1,8 +1,12 @@
 import {
   MAX_IMAGE_BYTES,
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_HINT,
   PAYMENT_METHOD_LABEL,
   rupeesToPaisa,
+  tillMethods,
   type PaymentMethod,
+  type TillPaymentMethod,
 } from '@dine/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -100,6 +104,7 @@ interface FullSettings {
   receiptFooter: string | null;
   invoicePrefix: string;
   taxNumber: string | null;
+  paymentMethods: string[];
 }
 interface RestaurantInfo {
   name: string;
@@ -111,7 +116,7 @@ interface RestaurantInfo {
 
 const localToday = () => new Date().toLocaleDateString('en-CA');
 const time = (d: string) =>
-  new Date(d).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
 /**
  * Billing in the back office (Days 11–15): the day closing report with every shift's cash
@@ -570,6 +575,14 @@ function BillSettings() {
         }}
       />
       <div className="space-y-6">
+        <PaymentMethodsCard
+          stored={settings.data.paymentMethods}
+          isOwner={isOwner}
+          onSaved={() => {
+            void qc.invalidateQueries({ queryKey: ['bill-settings'] });
+            void qc.invalidateQueries({ queryKey: keys.settings });
+          }}
+        />
         <LogoCard
           info={info.data}
           onSaved={() => void qc.invalidateQueries({ queryKey: ['restaurant'] })}
@@ -652,7 +665,7 @@ function ReceiptForm(props: {
         <Field label="City">
           <input value={f.city} onChange={set('city')} className={inputCls} />
         </Field>
-        <Field label="NTN / STRN" hint="printed on every receipt">
+        <Field label="VAT number" hint="printed on every receipt">
           <input
             value={f.taxNumber}
             onChange={set('taxNumber')}
@@ -801,6 +814,76 @@ function LogoCard(props: { info: RestaurantInfo; onSaved: () => void }) {
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
       </div>
+    </Card>
+  );
+}
+
+/** Which payment methods the till offers. Cash is always on: the drawer is counted against it. */
+function PaymentMethodsCard(props: { stored: string[]; isOwner: boolean; onSaved: () => void }) {
+  const [on, setOn] = useState<Set<TillPaymentMethod>>(() => new Set(tillMethods(props.stored)));
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toggle = (m: TillPaymentMethod) => {
+    const next = new Set(on);
+    if (next.has(m)) next.delete(m);
+    else next.add(m);
+    setOn(next);
+    setMsg(null);
+  };
+  async function save() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await patch('/settings', { paymentMethods: PAYMENT_METHODS.filter((m) => on.has(m)) });
+      setMsg({ ok: true, text: 'Saved. Tills show the new list within a minute.' });
+      props.onSaved();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card title="Payment methods">
+      <p className="text-sm text-muted">
+        What the till offers when a guest pays. Wallets are counted on their own in the day closing
+        and reports, even when they go through your card machine.
+      </p>
+      <ul className="mt-4 divide-y divide-line">
+        {PAYMENT_METHODS.map((m) => (
+          <li key={m}>
+            <label className="flex cursor-pointer items-start gap-3 py-2.5">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 accent-brand-600"
+                checked={m === 'CASH' || on.has(m)}
+                disabled={m === 'CASH' || !props.isOwner}
+                onChange={() => toggle(m)}
+              />
+              <span>
+                <span className="block text-sm font-semibold">{PAYMENT_METHOD_LABEL[m]}</span>
+                <span className="block text-xs text-muted">
+                  {m === 'CASH'
+                    ? 'Always on: the cash drawer is counted against it'
+                    : PAYMENT_METHOD_HINT[m]}
+                </span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {props.isOwner ? (
+        <div className="mt-4 flex items-center gap-4">
+          <button onClick={save} disabled={busy} className={btn.primary}>
+            {busy ? 'Saving…' : 'Save payment methods'}
+          </button>
+          {msg && (
+            <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>
+          )}
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-muted">Only the owner can change these.</p>
+      )}
     </Card>
   );
 }

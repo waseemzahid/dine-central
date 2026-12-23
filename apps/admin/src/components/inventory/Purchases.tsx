@@ -1,7 +1,7 @@
 import {
   UNIT_INFO,
   fromBase,
-  normalizePhone,
+  waNumber,
   rupeesToPaisa,
   showAmount,
   toBase,
@@ -272,7 +272,7 @@ export function Purchases({
 
 /** Opens WhatsApp with the order written out; the person still presses send. */
 function whatsapp(o: PurchaseOrder, money: (p: number) => string) {
-  const phone = (normalizePhone(o.supplier.phone) ?? '').replace(/^0/, '92').replace('+', '');
+  const phone = waNumber(o.supplier.phone);
   const text = [
     `Order PO-${o.poNo}`,
     ...o.lines.map(

@@ -65,7 +65,7 @@ describe('staff, attendance, dashboard and reports (Days 26-30)', () => {
     return r.body;
   };
   const day = (n = 0) =>
-    addDays(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date()), n);
+    addDays(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date()), n);
   const activity = async (query = ''): Promise<Activity[]> =>
     (await call(owner, 'get', `/reports/activity?from=${day(-1)}&to=${day()}${query}`)).body.rows;
 
@@ -343,7 +343,7 @@ describe('staff, attendance, dashboard and reports (Days 26-30)', () => {
     // Forgot to clock out the day before yesterday: it does not count until a manager fixes it.
     const at = { restaurantId: rid, userId: id.waiter };
     const forgot = await prisma.attendance.create({
-      data: { ...at, clockIn: new Date(`${day(-2)}T18:00:00+05:00`) },
+      data: { ...at, clockIn: new Date(`${day(-2)}T18:00:00Z`) },
     });
     const hours = async () =>
       (await call(t.manager, 'get', `/attendance?from=${day(-2)}&to=${day(-2)}`)).body.rows.find(

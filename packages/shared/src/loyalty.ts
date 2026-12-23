@@ -3,11 +3,11 @@ import { calculateTotals, type Discount, type Totals, type TotalsInput } from '.
 
 // ───────────────────────── Points (Day 31) ─────────────────────────
 
-/** Defaults: 1 point for every Rs 100 paid, and 1 point is worth Rs 1 off a later bill. */
-export const DEFAULT_EARN_PAISA = 10_000;
-export const DEFAULT_POINT_VALUE_PAISA = 100;
+/** Defaults: 1 point for every £1 paid, and 1 point is worth 5p off a later bill (5% back). */
+export const DEFAULT_EARN_PAISA = 100;
+export const DEFAULT_POINT_VALUE_PAISA = 5;
 
-/** Points a paid bill earns: whole points only, so Rs 2,599 at Rs 100 a point earns 25. */
+/** Points a paid bill earns: whole points only, so £25.99 at £1 a point earns 25. */
 export function pointsFor(totalPaisa: number, earnPaisaPerPoint: number): number {
   if (earnPaisaPerPoint <= 0 || totalPaisa <= 0) return 0;
   return Math.floor(totalPaisa / earnPaisaPerPoint);
@@ -103,9 +103,9 @@ const points = z.number().int().min(0).max(10_000_000);
 export const loyaltySettingsSchema = z
   .object({
     loyaltyEnabled: z.boolean(),
-    /** Paisa a guest pays for one point: 10000 = 1 point per Rs 100. */
+    /** Pence a guest pays for one point: 100 = 1 point per £1. */
     earnPaisaPerPoint: z.number().int().min(100).max(10_000_000),
-    /** What one point takes off a bill, in paisa: 100 = Rs 1. */
+    /** What one point takes off a bill, in pence: 5 = 5p. */
     pointValuePaisa: z.number().int().min(1).max(1_000_000),
     /** The fewest points a guest may use at once. */
     minRedeemPoints: points,

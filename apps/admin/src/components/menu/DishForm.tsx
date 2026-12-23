@@ -40,8 +40,8 @@ export function DishForm(props: {
   const categories = useCategories().data ?? [];
   const groups = useGroups().data ?? [];
   const settings = useSettings().data;
-  const taxLabel = settings?.taxLabel ?? 'GST';
-  const symbol = settings?.currencySymbol ?? 'Rs';
+  const taxLabel = settings?.taxLabel ?? 'VAT';
+  const symbol = settings?.currencySymbol ?? '£';
 
   const [name, setName] = useState(item?.name ?? '');
   const [categoryId, setCategoryId] = useState(item?.categoryId ?? props.defaultCategoryId);

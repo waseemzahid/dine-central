@@ -60,7 +60,7 @@ export function MemberChip(props: {
         <span className={`rounded-full px-2 py-0.5 font-bold ${TIER_LOOK[tier]}`}>
           {TIER_LABEL[tier]}
         </span>
-        <span className="num text-ink">{props.member.points.toLocaleString('en-PK')} points</span>
+        <span className="num text-ink">{props.member.points.toLocaleString('en-GB')} points</span>
         <span className="text-muted">loyalty member</span>
       </p>
     );
@@ -107,7 +107,7 @@ export function PointsRow(props: { order: Order | undefined; value: number; poin
               disabled={props.locked}
               className="font-semibold text-emerald-700 underline-offset-2 hover:underline disabled:no-underline"
             >
-              {props.points.toLocaleString('en-PK')} points
+              {props.points.toLocaleString('en-GB')} points
             </button>
             <span className="text-emerald-700">− {money(props.value)}</span>
           </>
@@ -118,7 +118,7 @@ export function PointsRow(props: { order: Order | undefined; value: number; poin
             className="inline-flex items-center gap-1 font-semibold text-brand-600 disabled:opacity-40"
           >
             <Icon name="loyalty" size={14} /> Use points
-            <span className="num font-normal text-muted">({guest.points.toLocaleString('en-PK')} available)</span>
+            <span className="num font-normal text-muted">({guest.points.toLocaleString('en-GB')} available)</span>
           </button>
         )}
       </div>
@@ -154,7 +154,7 @@ function PointsSheet(props: { order: Order; settings: LoyaltySettings; onClose: 
   return (
     <Modal
       title="Use loyalty points"
-      subtitle={`${balance.toLocaleString('en-PK')} points on the card · 1 point = ${money(s.pointValuePaisa)}`}
+      subtitle={`${balance.toLocaleString('en-GB')} points on the card · 1 point = ${money(s.pointValuePaisa)}`}
       onClose={props.onClose}
       width="max-w-md"
       footer={

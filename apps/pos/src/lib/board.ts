@@ -43,7 +43,7 @@ export const useBoard = () =>
   });
 
 export const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
 /** "8:30 pm" typed today; a time already past means tomorrow (an order just before midnight). */
 export function dueFrom(hhmm: string): string | null {

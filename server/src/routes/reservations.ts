@@ -161,7 +161,7 @@ const announce = async (restaurantId: string, id: string) => {
 reservationRouter.get('/', async (req, res) => {
   const { restaurantId } = tenant(req);
   const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId } });
-  const tz = settings?.timezone ?? 'Asia/Karachi';
+  const tz = settings?.timezone ?? 'Europe/London';
   const date = String(req.query.date ?? today(tz));
   const { from, to } = dayRange(date, tz);
   const statuses = req.query.status

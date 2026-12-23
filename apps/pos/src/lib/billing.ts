@@ -218,13 +218,8 @@ export function useShift() {
 /** Public link to the receipt PDF (served by the API at /api/public/receipts/:token). */
 export const receiptLink = (token: string) => `${window.location.origin}/r/${token}`;
 
-/** 03xx xxxxxxx -> 923xxxxxxxxx for wa.me links. */
-export function waNumber(phone: string | null | undefined) {
-  const d = (phone ?? '').replace(/\D/g, '');
-  if (d.startsWith('92')) return d;
-  if (d.startsWith('0')) return `92${d.slice(1)}`;
-  return d;
-}
+/** 07700 900123 -> 447700900123 for wa.me links. */
+export { waNumber } from '@dine/shared';
 
 // ───────────────────────── Manager approval ─────────────────────────
 

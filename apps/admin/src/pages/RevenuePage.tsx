@@ -325,13 +325,13 @@ function Overview({ r }: { r: Report }) {
         />
         <Tile
           label="Bills paid"
-          value={t.bills.toLocaleString('en-PK')}
+          value={t.bills.toLocaleString('en-GB')}
           sub={<Change now={t.bills} before={r.previous.bills} than={before} />}
         />
         <Tile
           label="Average bill"
           value={money(t.averageTicket)}
-          sub={`${t.guests.toLocaleString('en-PK')} guests served`}
+          sub={`${t.guests.toLocaleString('en-GB')} guests served`}
         />
         <Tile
           wide
@@ -521,7 +521,7 @@ function Dishes({ r }: { r: Report }) {
         <Card title="Best sellers" note="By how many were sold">
           <BarList
             empty="Nothing was sold in these days."
-            format={(v) => v.toLocaleString('en-PK')}
+            format={(v) => v.toLocaleString('en-GB')}
             rows={best.map((d) => ({
               key: d.id,
               label: d.name,

@@ -98,7 +98,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
     const first = await order({
       type: 'TAKEAWAY',
       customerName: 'Ayesha Khan',
-      customerPhone: '0300 1234567',
+      customerPhone: '07700 900123',
     });
     const guestId = first.body.guest.id as string;
     expect(first.body.guest.allergies).toBeNull();
@@ -120,7 +120,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
     const dineIn = await order({
       type: 'DINE_IN',
       tableId: table,
-      customerPhone: '+92 300-123 4567',
+      customerPhone: '+44 7700 900-123',
     });
     expect(dineIn.body.guest).toMatchObject({ id: guestId, allergies: 'Peanuts' });
     expect((await call(owner, 'get', `/kots/${dineIn.body.kotId}`)).body.allergies).toBe('Peanuts');
@@ -128,7 +128,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
 
     const booking = await call(t.waiter, 'post', '/reservations', {
       guestName: 'Mrs Khan',
-      guestPhone: '923001234567',
+      guestPhone: '447700900123',
       partySize: 2,
       startsAt: new Date(Date.now() + 10 * 60_000).toISOString(),
       tableId: table,
@@ -144,7 +144,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
     expect((await call(owner, 'get', `/kots/${sent.body.kotId}`)).body.allergies).toBe('Peanuts');
 
     // One person, one profile; a different name on the same number does not rename her.
-    const book = (await call(owner, 'get', '/guests?q=0300-1234567')).body;
+    const book = (await call(owner, 'get', '/guests?q=07700-900123')).body;
     expect(book.total).toBe(1);
     expect(book.guests[0].name).toBe('Ayesha Khan');
   });
@@ -153,7 +153,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
     const o = await order({ type: 'TAKEAWAY' });
     expect(o.body.guest).toBeNull();
     const cursor = (await call(t.waiter, 'get', '/events')).body.cursor;
-    await call(t.cashier, 'patch', `/orders/${o.body.id}`, { customerPhone: '03001234567' });
+    await call(t.cashier, 'patch', `/orders/${o.body.id}`, { customerPhone: '07700900123' });
     const events = (await call(t.waiter, 'get', `/events?after=${cursor}`)).body.events;
     expect(events.find((e: { event: string }) => e.event === 'kot:changed').payload.allergies).toBe(
       'Peanuts',
@@ -270,7 +270,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
       return o.body.id as string;
     };
     expect((await card(await pay('CASH'))).stage).toBe('DELIVERED');
-    const waiting = await pay('JAZZCASH');
+    const waiting = await pay('APPLE_PAY');
     expect((await card(waiting)).stage).toBe('READY');
     const gone = await call(t.waiter, 'post', `/delivery/orders/${waiting}/deliver`, {});
     expect(gone.body.stage).toBe('DELIVERED');
@@ -381,7 +381,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
     const early = await call(t.rider, 'post', `/delivery/orders/${id}/deliver`, {});
     expect(early.body.error.code).toBe('NOT_PAID');
     await call(t.cashier, 'post', `/invoices/${out.body.invoiceId}/payments`, {
-      method: 'EASYPAISA',
+      method: 'GOOGLE_PAY',
       amount: 73000,
     });
     const done = await call(t.rider, 'post', `/delivery/orders/${id}/deliver`, {});

@@ -61,7 +61,7 @@ export function TierPill({ tier }: { tier: Tier }) {
   );
 }
 
-const pts = (n: number) => n.toLocaleString('en-PK');
+const pts = (n: number) => n.toLocaleString('en-GB');
 
 /**
  * Loyalty (Days 31-32): members and their points, the top guests, the rules (how points are
@@ -156,7 +156,7 @@ function Members() {
                   <td className="num px-2 text-right font-bold">{pts(m.points)}</td>
                   <td className="num px-2 text-right text-muted">{money(m.worthPaisa)}</td>
                   <td className="num px-2 text-right text-muted">{pts(m.lifetimePoints)}</td>
-                  <td className="px-2 text-muted">{new Date(m.joinedAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                  <td className="px-2 text-muted">{new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                 </tr>
               ))}
             </tbody>
@@ -201,7 +201,7 @@ function AddMember() {
         >
           <form id="add-member" onSubmit={save} className="space-y-4">
             <Field label="Phone number">
-              <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0300 1234567" inputMode="tel" required />
+              <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07700 900123" inputMode="tel" required />
             </Field>
             <Field label="Name" hint="Optional">
               <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
@@ -293,7 +293,7 @@ function MemberSheet({ id, onClose }: { id: string; onClose: () => void }) {
             <span className="min-w-0 flex-1">
               <b className="block">{LOYALTY_KIND_LABEL[h.kind]}</b>
               <span className="text-muted">
-                {[h.note, h.by, new Date(h.createdAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
+                {[h.note, h.by, new Date(h.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')}
               </span>
             </span>
             <span className={`num font-bold ${h.points > 0 ? 'text-emerald-700' : 'text-red-600'}`}>
@@ -349,6 +349,7 @@ function Leaderboard() {
 
 function Rules() {
   const qc = useQueryClient();
+  const money = useMoney();
   const isOwner = useSession((s) => s.session?.user.role) === 'OWNER';
   const settings = useQuery({ queryKey: ['loyalty-settings'], queryFn: () => api<Settings>('/loyalty/settings') });
   const [form, setForm] = useState<Record<string, string> | null>(null);
@@ -393,8 +394,10 @@ function Rules() {
   }
   if (!form) return <Failed error={settings.error} />;
   const set = (k: string) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
-  const earn = Number(form.earn) || 0;
-  const value = Number(form.value) || 0;
+  // In pence, for the example: a £25 bill.
+  const earn = Math.round((Number(form.earn) || 0) * 100);
+  const value = Math.round((Number(form.value) || 0) * 100);
+  const bill = 2500;
 
   return (
     <form onSubmit={save} className="grid gap-6 xl:grid-cols-2">
@@ -407,10 +410,10 @@ function Rules() {
           <Toggle checked={enabled} onChange={setEnabled} label="Loyalty points" disabled={!isOwner} />
         </div>
         <fieldset disabled={!isOwner} className="grid gap-4 sm:grid-cols-3">
-          <Field label="1 point for every" hint="Rs">
+          <Field label="1 point for every" hint="£">
             <input className={inputCls} value={form.earn} onChange={set('earn')} inputMode="decimal" />
           </Field>
-          <Field label="1 point takes off" hint="Rs">
+          <Field label="1 point takes off" hint="£, e.g. 0.05 for 5p">
             <input className={inputCls} value={form.value} onChange={set('value')} inputMode="decimal" />
           </Field>
           <Field label="Fewest points at once">
@@ -419,7 +422,7 @@ function Rules() {
         </fieldset>
         {earn > 0 && value > 0 && (
           <p className="mt-4 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700">
-            A Rs 2,500 bill earns <b>{Math.floor(2500 / earn)} points</b>, worth Rs {(Math.floor(2500 / earn) * value).toLocaleString('en-PK')} off a later bill:
+            A {money(bill)} bill earns <b>{Math.floor(bill / earn)} points</b>, worth {money(Math.floor(bill / earn) * value)} off a later bill:
             about <b>{((value / earn) * 100).toFixed(1)}%</b> back.
           </p>
         )}
@@ -450,8 +453,8 @@ function Poster() {
   const qr = useQuery({ queryKey: ['qr-links'], queryFn: () => api<{ restaurant: string; joinUrl: string }>('/qr') });
   const settings = useQuery({ queryKey: ['loyalty-settings'], queryFn: () => api<Settings>('/loyalty/settings') });
   const svg = useQrSvg(qr.data?.joinUrl);
-  const earn = settings.data ? settings.data.earnPaisaPerPoint / 100 : 100;
-  const lines = [`Earn 1 point for every Rs ${earn.toLocaleString('en-PK')} you spend.`, 'Use your points on your next bill.'];
+  const money = useMoney();
+  const lines = [`Earn 1 point for every ${money(settings.data?.earnPaisaPerPoint ?? 100)} you spend.`, 'Use your points on your next bill.'];
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,420px)_1fr]">
       <Card title="Join poster" note="One code for the whole restaurant: on tables, the counter, the bill folder.">

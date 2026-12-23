@@ -25,7 +25,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
 export const send = <T>(path: string, data: unknown, method = 'POST') =>
   call<T>(path, { method, body: JSON.stringify(data) });
 
-export const rupees = (paisa: number, symbol = 'Rs') => formatPaisa(paisa, symbol);
+export const rupees = (paisa: number, symbol = '£') => formatPaisa(paisa, symbol);
 
 export interface RestaurantInfo {
   name: string;

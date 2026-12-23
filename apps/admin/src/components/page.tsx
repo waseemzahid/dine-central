@@ -130,7 +130,7 @@ export function Change(props: { now: number; before: number; than: string; dark?
   return (
     <span>
       <b className={`num ${tone}`}>
-        {up ? '▲' : '▼'} {Math.abs(pct).toLocaleString('en-PK')}% {up ? 'more' : 'less'}
+        {up ? '▲' : '▼'} {Math.abs(pct).toLocaleString('en-GB')}% {up ? 'more' : 'less'}
       </b>{' '}
       {props.than}
     </span>
@@ -157,12 +157,12 @@ export const ROLE_LABEL: Record<string, string> = {
 
 export const localToday = () => new Date().toLocaleDateString('en-CA');
 export const dayText = (date: string, o: Intl.DateTimeFormatOptions = {}) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString('en-PK', {
+  new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     ...o,
   });
 export const timeText = (d: string) =>
-  new Date(d).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 export const hoursText = (minutes: number) =>
   `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;

@@ -44,7 +44,7 @@ type Settings = {
 export async function loadSettings(restaurantId: string): Promise<Settings> {
   const s = await prisma.restaurantSettings.findUnique({ where: { restaurantId } });
   return {
-    taxRateBp: s?.taxRateBp ?? 1600,
+    taxRateBp: s?.taxRateBp ?? 2000,
     serviceChargeBp: s?.serviceChargeBp ?? 0,
     pricesIncludeTax: s?.pricesIncludeTax ?? false,
     pointValuePaisa: s?.loyaltyEnabled === false ? 0 : (s?.pointValuePaisa ?? 100),

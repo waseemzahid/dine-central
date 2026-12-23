@@ -46,7 +46,14 @@ describe('auth (Day 3)', () => {
       where: { id: owner.restaurant.id },
       include: { settings: true, subscriptions: true },
     });
-    expect(restaurant.settings?.taxRateBp).toBe(1600);
+    expect(restaurant.settings).toMatchObject({
+      currency: 'GBP',
+      currencySymbol: '£',
+      taxLabel: 'VAT',
+      taxRateBp: 2000,
+      pricesIncludeTax: true,
+      timezone: 'Europe/London',
+    });
     expect(restaurant.subscriptions[0].status).toBe('TRIAL');
   });
 

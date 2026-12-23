@@ -21,7 +21,7 @@ import { atMinute, today } from '../src/lib/dates.js';
 import { prisma } from '../src/lib/prisma.js';
 
 const DAYS = 60;
-const TZ = 'Asia/Karachi';
+const TZ = 'Europe/London';
 
 /** A small random generator with a fixed start, so the demo is the same every time. */
 let seed = 20261215;
@@ -124,7 +124,7 @@ export async function addHistory(restaurantId: string) {
     const opened = atMinute(date, 11 * 60 + 30, TZ);
     const closed = atMinute(date, 23 * 60 + 50, TZ);
     if (opened.getTime() > now.getTime() - 60 * 60_000) continue; // before opening time today
-    const shift = { id: randomUUID(), float: 1_000_000, cash: 0, tips: 0 };
+    const shift = { id: randomUUID(), float: 20_000, cash: 0, tips: 0 };
     let ended = closed < now ? closed : now;
 
     for (const start of starts) {
@@ -317,13 +317,15 @@ export async function addHistory(restaurantId: string) {
         });
 
       const method: PaymentMethod = weighted([
-        ['CASH', 52],
-        ['CARD', 24],
-        ['JAZZCASH', 12],
-        ['EASYPAISA', 9],
-        ['BANK_TRANSFER', 3],
+        ['CASH', 20],
+        ['CARD', 38],
+        ['AMEX', 5],
+        ['APPLE_PAY', 20],
+        ['GOOGLE_PAY', 10],
+        ['PAY_BY_BANK', 4],
+        ['GIFT_CARD', 3],
       ]);
-      const tip = type === 'DINE_IN' && rnd() < 0.3 ? between(1, 6) * 5000 : 0;
+      const tip = type === 'DINE_IN' && rnd() < 0.3 ? between(1, 6) * 100 : 0;
       const pay = { restaurantId, invoiceId, method, takenById: cashier.id };
       payments.push({
         ...pay,
@@ -380,7 +382,7 @@ export async function addHistory(restaurantId: string) {
         createdAt: ended,
       });
     const expected = shift.float + shift.cash - shift.tips;
-    const variance = rnd() < 0.8 ? 0 : between(-5, 3) * 5000;
+    const variance = rnd() < 0.8 ? 0 : between(-5, 3) * 50;
     shifts.push({
       id: shift.id,
       restaurantId,

@@ -84,7 +84,7 @@ export function MenuPage() {
   const [active, setActive] = useState<string | null>(null);
   const [gone, setGone] = useState<string[]>([]);
   const m = menu.data;
-  const sym = m?.restaurant.currencySymbol ?? 'Rs';
+  const sym = m?.restaurant.currencySymbol ?? '£';
 
   // A dish that sells out while it is in the order comes out of it, with a word why.
   useEffect(() => {

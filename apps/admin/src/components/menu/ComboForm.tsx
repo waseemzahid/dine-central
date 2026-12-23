@@ -20,7 +20,7 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
   const refresh = useRefreshMenu();
   const money = useMoney();
   const items = useItems().data ?? [];
-  const symbol = useSettings().data?.currencySymbol ?? 'Rs';
+  const symbol = useSettings().data?.currencySymbol ?? '£';
 
   const [name, setName] = useState(combo?.name ?? '');
   const [description, setDescription] = useState(combo?.description ?? '');

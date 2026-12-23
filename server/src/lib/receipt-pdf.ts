@@ -73,7 +73,7 @@ export async function receiptPdf(inv: InvoiceView): Promise<Uint8Array> {
   const r = inv.restaurant;
   const money = (p: number) => clean(formatPaisa(p, r.currencySymbol));
   const when = (d: Date | string) =>
-    new Intl.DateTimeFormat('en-PK', {
+    new Intl.DateTimeFormat('en-GB', {
       timeZone: r.timezone,
       dateStyle: 'medium',
       timeStyle: 'short',
@@ -90,7 +90,7 @@ export async function receiptPdf(inv: InvoiceView): Promise<Uint8Array> {
   if (r.address) rows.push({ kind: 'text', text: r.address, size: 7.5, align: 'center' });
   if (r.phone) rows.push({ kind: 'text', text: `Tel: ${r.phone}`, size: 7.5, align: 'center' });
   if (r.taxNumber)
-    rows.push({ kind: 'text', text: `NTN: ${r.taxNumber}`, size: 7.5, align: 'center' });
+    rows.push({ kind: 'text', text: `VAT No: ${r.taxNumber}`, size: 7.5, align: 'center' });
   if (r.receiptHeader)
     rows.push({ kind: 'text', text: r.receiptHeader, size: 7.5, align: 'center' });
   rows.push({ kind: 'gap', h: 4 }, { kind: 'rule' });

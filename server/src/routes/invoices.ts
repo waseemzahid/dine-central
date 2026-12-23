@@ -61,7 +61,7 @@ async function announce(restaurantId: string, invoiceId: string) {
 invoiceRouter.get('/', async (req, res) => {
   const { restaurantId } = tenant(req);
   const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId } });
-  const tz = settings?.timezone ?? 'Asia/Karachi';
+  const tz = settings?.timezone ?? 'Europe/London';
   const date = String(req.query.date ?? today(tz));
   const { from, to } = dayRange(date, tz);
   const status = req.query.status ? String(req.query.status) : undefined;
@@ -116,7 +116,7 @@ invoiceRouter.get('/:id', async (req, res) => {
 
 /**
  * Takes money for a bill, or for one share of a split bill. Several payments in different
- * modes settle one bill (Rs 2,000 cash + Rs 1,000 JazzCash). Cash may be more than what is
+ * modes settle one bill (£20 cash + £10 Apple Pay). Cash may be more than what is
  * owed: the rest is change, or a tip for the staff (Day 27). Once everything is paid the order closes and the table is freed.
  */
 invoiceRouter.post('/:id/payments', canPay, async (req, res) => {

@@ -95,7 +95,7 @@ export const isUpcoming = (b: { status: ReservationStatus }) =>
 
 // Building a formatter is slow and a full calendar formats hundreds of dates: build once.
 const DAY = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
-const CLOCK = new Intl.DateTimeFormat('en-PK', { hour: 'numeric', minute: '2-digit' });
+const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit' });
 /** YYYY-MM-DD in the browser's time zone. */
 export const localDay = (d = new Date()) => DAY.format(d);
 export const time = (d: string | number | Date) => CLOCK.format(new Date(d));

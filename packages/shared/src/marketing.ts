@@ -220,11 +220,14 @@ export const feedbackSchema = z
   })
   .strict();
 
-/** Phone numbers WhatsApp understands: 923001234567, no plus, no leading zero. */
+/**
+ * Phone numbers WhatsApp understands: 447700900123, no plus, no leading zero. A number written
+ * the UK way (07700 900123) is taken as British; any other country needs its +code.
+ */
 export function whatsappNumber(phone: string): string | null {
-  const digits = phone.replace(/[^\d+]/g, '');
-  if (/^0\d{10}$/.test(digits)) return `92${digits.slice(1)}`;
+  const digits = phone.replace(/[^\d+]/g, '').replace(/^00/, '+');
+  if (/^0\d{10}$/.test(digits)) return `44${digits.slice(1)}`;
   if (/^\+\d{8,15}$/.test(digits)) return digits.slice(1);
-  if (/^92\d{10}$/.test(digits)) return digits;
+  if (/^44\d{10}$/.test(digits)) return digits;
   return null;
 }

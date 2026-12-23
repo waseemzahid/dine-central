@@ -45,10 +45,10 @@ interface Subscription {
   supportPhone: string;
 }
 
-/** DineLume bills in rupees, whatever the restaurant's own currency. */
-export const rupees = (paisa: number) => formatPaisa(paisa, 'Rs');
+/** DineLume bills in pounds, whatever the restaurant's own currency. */
+export const rupees = (paisa: number) => formatPaisa(paisa, '£');
 export const dateText = (d: string) =>
-  new Date(d).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const PAY_STATUS = {
   PENDING: { label: 'Being checked', cls: 'bg-amber-100 text-amber-800' },
   APPROVED: { label: 'Received', cls: 'bg-emerald-100 text-emerald-800' },
@@ -230,7 +230,7 @@ function PlanCard(props: { plan: Plan; now: boolean; action: React.ReactNode }) 
 function PaySheet(props: { plan: Plan; info: string; supportPhone: string; onClose: () => void }) {
   const qc = useQueryClient();
   const [months, setMonths] = useState<number>(1);
-  const [method, setMethod] = useState<'BANK' | 'JAZZCASH' | 'EASYPAISA'>('BANK');
+  const [method, setMethod] = useState<'BANK' | 'CARD' | 'PAYPAL'>('BANK');
   const [reference, setReference] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -297,7 +297,7 @@ function PaySheet(props: { plan: Plan; info: string; supportPhone: string; onClo
             onChange={(e) => setMethod(e.target.value as typeof method)}
             className={inputCls}
           >
-            {(['BANK', 'JAZZCASH', 'EASYPAISA'] as const).map((m) => (
+            {(['BANK', 'CARD', 'PAYPAL'] as const).map((m) => (
               <option key={m} value={m}>
                 {SUB_PAYMENT_LABEL[m]}
               </option>

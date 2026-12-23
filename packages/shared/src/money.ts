@@ -1,6 +1,6 @@
 /**
- * All money in DineLume is an integer number of paisa (minor units).
- * Rs 450.00 === 45000. Never store or add money as floats.
+ * All money in DineLume is an integer number of minor units: pence for pounds (the code still
+ * calls them paisa, from its first market). £4.50 === 450. Never store or add money as floats.
  */
 export type Paisa = number;
 
@@ -10,11 +10,11 @@ export function assertPaisa(value: number): asserts value is Paisa {
   }
 }
 
-/** Parse a rupee amount typed by a person ("450", "450.5", "1,250.75") into paisa. */
+/** Parse an amount typed by a person ("450", "450.5", "1,250.75") into minor units. */
 export function rupeesToPaisa(input: string | number): Paisa {
   const text = String(input).replace(/,/g, '').trim();
   if (!/^-?\d+(\.\d{1,2})?$/.test(text)) {
-    throw new Error(`Not a valid rupee amount: "${input}"`);
+    throw new Error(`Not a valid amount: "${input}"`);
   }
   const negative = text.startsWith('-');
   const [whole, frac = ''] = text.replace('-', '').split('.');
@@ -22,15 +22,20 @@ export function rupeesToPaisa(input: string | number): Paisa {
   return negative ? -paisa : paisa;
 }
 
-/** Format paisa for display: 45000 -> "Rs 450", 45050 -> "Rs 450.50". */
-export function formatPaisa(paisa: Paisa, currency = 'Rs'): string {
+/**
+ * Format minor units for display. A sign such as £, $ or € sits against the amount and always
+ * shows pence: 450 -> "£4.50", 125000 -> "£1,250.00". A written code keeps a space and drops
+ * round zeros: formatPaisa(45000, 'Rs') -> "Rs 450".
+ */
+export function formatPaisa(paisa: Paisa, currency = '£'): string {
   assertPaisa(paisa);
   const negative = paisa < 0;
   const abs = Math.abs(paisa);
-  const whole = Math.floor(abs / 100).toLocaleString('en-PK');
+  const whole = Math.floor(abs / 100).toLocaleString('en-GB');
   const frac = abs % 100;
-  const body = frac === 0 ? whole : `${whole}.${String(frac).padStart(2, '0')}`;
-  return `${negative ? '-' : ''}${currency} ${body}`;
+  const sign = currency.length === 1 && !/[A-Za-z0-9]/.test(currency);
+  const body = frac === 0 && !sign ? whole : `${whole}.${String(frac).padStart(2, '0')}`;
+  return `${negative ? '-' : ''}${currency}${sign ? '' : ' '}${body}`;
 }
 
 /**

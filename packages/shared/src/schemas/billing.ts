@@ -1,14 +1,80 @@
 import { z } from 'zod';
 
-export const PAYMENT_METHODS = ['CASH', 'CARD', 'JAZZCASH', 'EASYPAISA', 'BANK_TRANSFER'] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/**
+ * The ways a UK guest pays, in the order the till shows them. Wallets are listed on their own so
+ * the day closing and reports show how much came in by each, even though most are taken on the
+ * card machine.
+ */
+export const PAYMENT_METHODS = [
+  'CASH',
+  'CARD',
+  'AMEX',
+  'APPLE_PAY',
+  'GOOGLE_PAY',
+  'SAMSUNG_PAY',
+  'PAYPAL',
+  'KLARNA',
+  'CLEARPAY',
+  'PAY_BY_BANK',
+  'BANK_TRANSFER',
+  'GIFT_CARD',
+] as const;
+export type TillPaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** Still on bills taken before DineLume moved to the UK; never offered for a new payment. */
+export const LEGACY_PAYMENT_METHODS = ['JAZZCASH', 'EASYPAISA'] as const;
+export type PaymentMethod = TillPaymentMethod | (typeof LEGACY_PAYMENT_METHODS)[number];
+/** Every value a stored payment can hold, for reports over old and new bills. */
+export const ALL_PAYMENT_METHODS: readonly PaymentMethod[] = [
+  ...PAYMENT_METHODS,
+  ...LEGACY_PAYMENT_METHODS,
+];
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   CASH: 'Cash',
   CARD: 'Card',
+  AMEX: 'Amex',
+  APPLE_PAY: 'Apple Pay',
+  GOOGLE_PAY: 'Google Pay',
+  SAMSUNG_PAY: 'Samsung Pay',
+  PAYPAL: 'PayPal',
+  KLARNA: 'Klarna',
+  CLEARPAY: 'Clearpay',
+  PAY_BY_BANK: 'Pay by Bank',
+  BANK_TRANSFER: 'Bank transfer',
+  GIFT_CARD: 'Gift card',
   JAZZCASH: 'JazzCash',
   EASYPAISA: 'EasyPaisa',
-  BANK_TRANSFER: 'Bank transfer',
 };
+/** A line under each method in settings, so an owner knows what they are switching on. */
+export const PAYMENT_METHOD_HINT: Record<TillPaymentMethod, string> = {
+  CASH: 'Notes and coins, with change',
+  CARD: 'Visa, Mastercard and Maestro: chip and PIN or contactless',
+  AMEX: 'American Express, if your card machine takes it',
+  APPLE_PAY: 'iPhone or Apple Watch on the card machine',
+  GOOGLE_PAY: 'Android phone or watch on the card machine',
+  SAMSUNG_PAY: 'Samsung phone or watch on the card machine',
+  PAYPAL: 'The guest scans your PayPal QR code',
+  KLARNA: 'Pay later or in 3, through Klarna',
+  CLEARPAY: 'Pay in 4, through Clearpay',
+  PAY_BY_BANK: 'Open Banking: the guest pays from their banking app',
+  BANK_TRANSFER: 'Sort code and account number, for deposits and events',
+  GIFT_CARD: 'Your own gift cards and vouchers',
+};
+/** What a new restaurant takes until the owner changes it in settings. */
+export const DEFAULT_PAYMENT_METHODS: TillPaymentMethod[] = [
+  'CASH',
+  'CARD',
+  'AMEX',
+  'APPLE_PAY',
+  'GOOGLE_PAY',
+  'PAY_BY_BANK',
+  'GIFT_CARD',
+];
+
+/** The methods a till offers from what settings store: known ones, in till order, cash always. */
+export function tillMethods(stored: readonly string[] | null | undefined): TillPaymentMethod[] {
+  const chosen = new Set<string>(stored?.length ? ['CASH', ...stored] : DEFAULT_PAYMENT_METHODS);
+  return PAYMENT_METHODS.filter((m) => chosen.has(m));
+}
 
 export const INVOICE_STATUSES = ['ISSUED', 'PAID', 'CANCELLED'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];

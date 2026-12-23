@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { calculateTotals } from './cart.js';
 import { boardStage } from './schemas/delivery.js';
-import { guestPhone, guestTags, normalizePhone } from './schemas/guests.js';
+import { guestPhone, guestTags, normalizePhone, waNumber } from './schemas/guests.js';
 import { marginBp, recipeCost, toBase } from './schemas/inventory.js';
 
 describe('guests (Day 20)', () => {
   it('one number, however it is written', () => {
-    for (const p of ['0300 1234567', '+92 300 123-4567', '0092 3001234567', '923001234567'])
-      expect(normalizePhone(p)).toBe('03001234567');
-    expect(normalizePhone('+44 20 7946 0958')).toBe('+442079460958');
-    expect(guestPhone('0300')).toBeNull(); // still typing
+    for (const p of [
+      '07700 900123',
+      '+44 7700 900-123',
+      '0044 7700900123',
+      '+44 (0)7700 900123',
+      '447700900123',
+    ])
+      expect(normalizePhone(p)).toBe('07700900123');
+    expect(normalizePhone('020 7946 0958')).toBe('02079460958');
+    expect(normalizePhone('+92 300 1234567')).toBe('+923001234567'); // other countries keep +code
+    expect(guestPhone('0770')).toBeNull(); // still typing
     expect(guestPhone('')).toBeNull();
+    expect(waNumber('07700 900123')).toBe('447700900123');
+    expect(waNumber('+92 300 1234567')).toBe('923001234567');
   });
 
   it('tags follow the visits; VIP is added by hand', () => {

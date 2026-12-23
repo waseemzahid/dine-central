@@ -1,5 +1,6 @@
 import express, { Router } from 'express';
 import {
+  tillMethods,
   availabilitySchema,
   createCategorySchema,
   createMenuItemSchema,
@@ -211,12 +212,13 @@ menuRouter.get('/', async (req, res) => {
 
   res.json({
     settings: {
-      currencySymbol: settings?.currencySymbol ?? 'Rs',
-      taxLabel: settings?.taxLabel ?? 'GST',
-      taxRateBp: settings?.taxRateBp ?? 1600,
+      currencySymbol: settings?.currencySymbol ?? '£',
+      taxLabel: settings?.taxLabel ?? 'VAT',
+      taxRateBp: settings?.taxRateBp ?? 2000,
       serviceChargeBp: settings?.serviceChargeBp ?? 0,
       pricesIncludeTax: settings?.pricesIncludeTax ?? false,
       deliveryChargePaisa: settings?.deliveryChargePaisa ?? 0,
+      paymentMethods: tillMethods(settings?.paymentMethods),
     },
     categories: categories.map(({ restaurantId: _r, items, ...c }) => ({
       ...c,

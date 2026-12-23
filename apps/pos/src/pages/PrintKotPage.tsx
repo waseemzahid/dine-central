@@ -91,11 +91,11 @@ export function PrintKotPage() {
         )}
         <div className="flex justify-between text-[11px]">
           <span>Order #{k.orderNo}</span>
-          <span>{sent.toLocaleDateString('en-PK')}</span>
+          <span>{sent.toLocaleDateString('en-GB')}</span>
         </div>
         <div className="flex justify-between text-[11px]">
           <span>By {k.sentBy}</span>
-          <span>{sent.toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })}</span>
+          <span>{sent.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}</span>
         </div>
         <div className="my-2 border-t border-dashed border-black" />
         <ul className="space-y-1.5">

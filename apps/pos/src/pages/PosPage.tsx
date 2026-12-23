@@ -500,7 +500,7 @@ function Subtitle() {
   return (
     <p className="text-sm text-muted">
       {session?.restaurant.name} · {orderNo ? `#${orderNo} · ` : ''}
-      {where} · {now.toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })}
+      {where} · {now.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}
     </p>
   );
 }

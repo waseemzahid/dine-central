@@ -48,7 +48,7 @@ async function startOfToday(restaurantId: string) {
     where: { restaurantId },
     select: { timezone: true },
   });
-  const tz = s?.timezone ?? 'Asia/Karachi';
+  const tz = s?.timezone ?? 'Europe/London';
   return dayRange(today(tz), tz).from;
 }
 

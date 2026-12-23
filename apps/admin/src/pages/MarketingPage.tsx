@@ -98,7 +98,7 @@ function Status({ s }: { s: string }) {
 }
 
 const when = (d: string) =>
-  new Date(d).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /**
  * Marketing (Days 33-34): the restaurant's WhatsApp number, message templates and their approval,
@@ -219,7 +219,7 @@ function ConnectionCard({ conn, error }: { conn?: Connection; error: unknown }) 
               <input className={inputCls} type="password" value={form.appSecret} onChange={set('appSecret')} autoComplete="off" />
             </Field>
             <Field label="Number shown to guests" hint="Optional">
-              <input className={inputCls} value={form.displayPhone} onChange={set('displayPhone')} placeholder="+92 300 1234567" />
+              <input className={inputCls} value={form.displayPhone} onChange={set('displayPhone')} placeholder="+44 7700 900123" />
             </Field>
           </fieldset>
           {isOwner ? (

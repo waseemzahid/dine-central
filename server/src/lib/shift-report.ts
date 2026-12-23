@@ -1,10 +1,13 @@
-import { PAYMENT_METHODS, type PaymentMethod } from '@dine/shared';
+import { ALL_PAYMENT_METHODS, type PaymentMethod } from '@dine/shared';
 import { prisma } from './prisma.js';
 import { riderCash } from './riders.js';
 
 type Range = { from: Date; to: Date };
 
-/** Money by payment mode: what came in, what went back, and the difference. */
+/**
+ * Money by payment mode: what came in, what went back, and the difference. Cash is always there
+ * (the drawer is counted against it); other modes only once money has moved by them.
+ */
 export async function salesByMode(where: { shiftId: string } | ({ restaurantId: string } & Range)) {
   const rows = await prisma.payment.groupBy({
     by: ['method', 'kind'],
@@ -15,7 +18,9 @@ export async function salesByMode(where: { shiftId: string } | ({ restaurantId: 
     _sum: { amount: true, tip: true },
     _count: { _all: true },
   });
-  return PAYMENT_METHODS.map((method) => {
+  return ALL_PAYMENT_METHODS.filter(
+    (method) => method === 'CASH' || rows.some((r) => r.method === method),
+  ).map((method) => {
     const pay = rows.find((r) => r.method === method && r.kind === 'PAYMENT');
     const ref = rows.find((r) => r.method === method && r.kind === 'REFUND');
     const received = pay?._sum.amount ?? 0;

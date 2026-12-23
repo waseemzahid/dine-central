@@ -51,9 +51,11 @@ describe('WhatsApp templates (Day 33)', () => {
   });
 
   it('writes numbers the way WhatsApp wants them', () => {
-    expect(whatsappNumber('03001234567')).toBe('923001234567');
-    expect(whatsappNumber('+923001234567')).toBe('923001234567');
+    expect(whatsappNumber('07700900123')).toBe('447700900123');
+    expect(whatsappNumber('07700 900 123')).toBe('447700900123');
+    expect(whatsappNumber('0044 7700 900123')).toBe('447700900123');
     expect(whatsappNumber('+447911123456')).toBe('447911123456');
+    expect(whatsappNumber('+923001234567')).toBe('923001234567');
     expect(whatsappNumber('12345')).toBeNull();
   });
 });

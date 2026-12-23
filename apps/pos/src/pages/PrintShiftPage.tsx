@@ -11,7 +11,7 @@ import { Pair, Rule, Slip, usePrintWhenReady } from './PrintSlip';
 export function PrintShiftPage() {
   const { id } = useParams();
   const restaurant = useSession((s) => s.session?.restaurant.name);
-  const symbol = useMenu().data?.settings.currencySymbol ?? 'Rs';
+  const symbol = useMenu().data?.settings.currencySymbol ?? '£';
   const q = useQuery({ queryKey: ['shift', id], queryFn: () => api<ShiftReport>(`/shifts/${id}`) });
   usePrintWhenReady(q.data ? 'Shift report' : null, q.isError);
 
@@ -20,7 +20,7 @@ export function PrintShiftPage() {
   const s = q.data;
   const money = (p: number) => formatPaisa(p, symbol);
   const when = (d: string) =>
-    new Date(d).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' });
+    new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
     <Slip>

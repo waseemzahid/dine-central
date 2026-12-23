@@ -139,9 +139,11 @@ model Subscription {
 
 enum SubPaymentMethod {
   BANK
-  JAZZCASH
-  EASYPAISA
+  CARD
+  PAYPAL
   CASH
+  JAZZCASH // before the move to the UK
+  EASYPAISA // before the move to the UK
 }
 
 enum SubPaymentStatus {
@@ -190,24 +192,26 @@ model PlatformSettings {
 model RestaurantSettings {
   id                  String    @id @default(uuid())
   restaurantId        String    @unique @map("restaurant_id")
-  currency            String    @default("PKR")
-  currencySymbol      String    @default("Rs") @map("currency_symbol")
-  taxLabel            String    @default("GST") @map("tax_label")
-  taxRateBp           Int       @default(1600) @map("tax_rate_bp") // 16% GST
-  cardTaxRateBp       Int?      @map("card_tax_rate_bp") // some provinces charge less on card
+  currency            String    @default("GBP")
+  currencySymbol      String    @default("£") @map("currency_symbol")
+  taxLabel            String    @default("VAT") @map("tax_label")
+  taxRateBp           Int       @default(2000) @map("tax_rate_bp") // 20% VAT
+  cardTaxRateBp       Int?      @map("card_tax_rate_bp") // a different rate on card, where the law has one
   serviceChargeBp     Int       @default(0) @map("service_charge_bp")
-  pricesIncludeTax    Boolean   @default(false) @map("prices_include_tax")
-  timezone            String    @default("Asia/Karachi")
+  pricesIncludeTax    Boolean   @default(true) @map("prices_include_tax") // UK menus show prices with VAT
+  timezone            String    @default("Europe/London")
+  /// The payment methods the till offers (PAYMENT_METHODS in packages/shared), in this order.
+  paymentMethods      String[]  @default(["CASH", "CARD", "AMEX", "APPLE_PAY", "GOOGLE_PAY", "PAY_BY_BANK", "GIFT_CARD"]) @map("payment_methods")
   receiptHeader       String?   @map("receipt_header")
   receiptFooter       String?   @map("receipt_footer")
   invoicePrefix       String    @default("INV-") @map("invoice_prefix")
-  taxNumber           String?   @map("tax_number") // NTN / STRN printed on receipts
+  taxNumber           String?   @map("tax_number") // VAT registration number printed on receipts
   turnTimeMin         Int       @default(90) @map("turn_time_min") // how long a party keeps a table
   deliveryChargePaisa Int       @default(0) @map("delivery_charge_paisa") // usual charge, changeable per order
   // Loyalty (Days 31-32)
   loyaltyEnabled      Boolean   @default(true) @map("loyalty_enabled")
-  earnPaisaPerPoint   Int       @default(10000) @map("earn_paisa_per_point") // 1 point per Rs 100
-  pointValuePaisa     Int       @default(100) @map("point_value_paisa") // 1 point = Rs 1 off
+  earnPaisaPerPoint   Int       @default(100) @map("earn_paisa_per_point") // 1 point per £1
+  pointValuePaisa     Int       @default(5) @map("point_value_paisa") // 1 point = 5p off
   minRedeemPoints     Int       @default(0) @map("min_redeem_points")
   silverAt            Int       @default(500) @map("silver_at") // lifetime points
   goldAt              Int       @default(2000) @map("gold_at")
@@ -892,9 +896,18 @@ enum SplitMode {
 enum PaymentMethod {
   CASH
   CARD
-  JAZZCASH
-  EASYPAISA
+  AMEX
+  APPLE_PAY
+  GOOGLE_PAY
+  SAMSUNG_PAY
+  PAYPAL
+  KLARNA
+  CLEARPAY
+  PAY_BY_BANK
   BANK_TRANSFER
+  GIFT_CARD
+  JAZZCASH // before the move to the UK: old bills keep it
+  EASYPAISA // before the move to the UK: old bills keep it
 }
 
 enum PaymentKind {
@@ -1003,7 +1016,7 @@ model Payment {
   tip           Int           @default(0) // on top of the bill, for the staff who served it
   tendered      Int? // cash handed over
   change        Int? // cash given back
-  reference     String? // card slip / JazzCash / EasyPaisa / bank transaction id
+  reference     String? // card slip / wallet / PayPal / bank transaction id
   reason        String? // refunds
   takenById     String        @map("taken_by_id")
   approvedById  String?       @map("approved_by_id")

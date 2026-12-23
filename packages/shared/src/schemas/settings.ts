@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { PAYMENT_METHODS } from './billing.js';
 
-/** Basis points: 1600 = 16.00%. Capped at 100%. */
+/** Basis points: 2000 = 20.00%. Capped at 100%. */
 const basisPoints = z.number().int().min(0).max(10000);
 
 export const updateSettingsSchema = z
@@ -21,6 +22,14 @@ export const updateSettingsSchema = z
     turnTimeMin: z.number().int().min(15).max(600),
     /** The usual delivery charge; the till can change it on an order. */
     deliveryChargePaisa: z.number().int().min(0).max(10_000_000),
+    /** The payment methods the till offers, in this order. Cash cannot be switched off. */
+    paymentMethods: z
+      .array(z.enum(PAYMENT_METHODS))
+      .min(1)
+      .transform((list) => {
+        const chosen = new Set<string>(['CASH', ...list]);
+        return PAYMENT_METHODS.filter((m) => chosen.has(m));
+      }),
   })
   .partial()
   .strict();

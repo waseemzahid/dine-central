@@ -134,13 +134,17 @@ export function paidFrom(
   );
 }
 
-export const SUB_PAYMENT_METHODS = ['BANK', 'JAZZCASH', 'EASYPAISA', 'CASH'] as const;
-export type SubPaymentMethod = (typeof SUB_PAYMENT_METHODS)[number];
+/** How a restaurant pays DineLume for its plan. CASH is only ever recorded by DineLume itself. */
+export const SUB_PAYMENT_METHODS = ['BANK', 'CARD', 'PAYPAL', 'CASH'] as const;
+/** Payments made before the move to the UK keep their method. */
+export type SubPaymentMethod = (typeof SUB_PAYMENT_METHODS)[number] | 'JAZZCASH' | 'EASYPAISA';
 export const SUB_PAYMENT_LABEL: Record<SubPaymentMethod, string> = {
   BANK: 'Bank transfer',
+  CARD: 'Card',
+  PAYPAL: 'PayPal',
+  CASH: 'Cash',
   JAZZCASH: 'JazzCash',
   EASYPAISA: 'EasyPaisa',
-  CASH: 'Cash',
 };
 export const PLAN_MONTHS = [1, 3, 6, 12] as const;
 

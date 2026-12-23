@@ -278,7 +278,7 @@ export async function restaurantValues(restaurantId: string) {
     where: { id: restaurantId },
     select: { name: true, slug: true, settings: { select: { timezone: true } } },
   });
-  return { name: r.name, slug: r.slug, timeZone: r.settings?.timezone ?? 'Asia/Karachi' };
+  return { name: r.name, slug: r.slug, timeZone: r.settings?.timezone ?? 'Europe/London' };
 }
 
 export function bookingValues(

@@ -26,12 +26,12 @@ export interface ImportProblem {
 
 export const TEMPLATE_ROWS: (string | number)[][] = [
   ['Category', 'Dish', 'Size', 'Price', 'Description', 'Tags'],
-  ['BBQ', 'Chicken Tikka', '', 780, 'Charcoal grilled leg piece', 'Spicy'],
-  ['BBQ', 'Seekh Kebab (4)', '', 650, '', 'Bestseller'],
-  ['Karahi', 'Chicken Karahi', 'Half', 1500, 'Fresh tomato and green chilli', 'Spicy, Bestseller'],
-  ['Karahi', 'Chicken Karahi', 'Full', 2800, '', ''],
-  ['Breads', 'Garlic Naan', '', 120, '', 'Vegetarian'],
-  ['Drinks', 'Mint Margarita', '', 340, '', 'New'],
+  ['BBQ', 'Chicken Tikka', '', 8.95, 'Charcoal grilled leg piece', 'Spicy'],
+  ['BBQ', 'Seekh Kebab (4)', '', 7.5, '', 'Bestseller'],
+  ['Karahi', 'Chicken Karahi', 'Half', 12.95, 'Fresh tomato and green chilli', 'Spicy, Bestseller'],
+  ['Karahi', 'Chicken Karahi', 'Full', 22.95, '', ''],
+  ['Breads', 'Garlic Naan', '', 3.5, '', 'Vegetarian'],
+  ['Drinks', 'Mint Margarita', '', 4.25, '', 'New'],
 ];
 
 type Column = 'category' | 'name' | 'size' | 'price' | 'description' | 'tags';
@@ -44,6 +44,7 @@ const HEADERS: Record<Column, string[]> = {
     'rate',
     'amount',
     'cost',
+    'price gbp',
     'price rs',
     'price pkr',
     'sale price',
@@ -60,16 +61,16 @@ const headerOf = (v: unknown): Column | null => {
     .replace(/[^a-z ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/ (rs|pkr|rupees)$/, '');
+    .replace(/ (gbp|rs|pkr|rupees)$/, '');
   return (Object.keys(HEADERS) as Column[]).find((c) => HEADERS[c].includes(h)) ?? null;
 };
 
-/** "Rs 1,250/-", "1250.50" or 1250 as paisa; null when it is not a price. */
+/** "£12.50", "12.50 GBP", "1,250" or 12.5 as pence; null when it is not a price. */
 export function readPrice(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : null;
   const t = clean(v)
-    .replace(/^(rs\.?|pkr|₨)\s*/i, '')
-    .replace(/\s*(rs\.?|pkr|\/-|\/=)$/i, '')
+    .replace(/^(£|gbp|rs\.?|pkr|₨)\s*/i, '')
+    .replace(/\s*(gbp|rs\.?|pkr|\/-|\/=)$/i, '')
     .replace(/,(?=\d{2,3}(\D|$))/g, '');
   return /^\d+(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : null;
 }

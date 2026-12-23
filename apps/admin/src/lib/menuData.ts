@@ -38,7 +38,7 @@ export function useRefreshMenu() {
 
 /** Formats paisa with the restaurant's currency symbol. */
 export function useMoney() {
-  const symbol = useSettings().data?.currencySymbol ?? 'Rs';
+  const symbol = useSettings().data?.currencySymbol ?? '£';
   return (paisa: number) => formatPaisa(paisa, symbol);
 }
 

@@ -10,9 +10,12 @@ describe('money (integer paisa)', () => {
   });
 
   it('formats paisa', () => {
-    expect(formatPaisa(45000)).toBe('Rs 450');
-    expect(formatPaisa(45050)).toBe('Rs 450.50');
-    expect(formatPaisa(18450000)).toBe('Rs 184,500');
+    expect(formatPaisa(450)).toBe('£4.50');
+    expect(formatPaisa(1200)).toBe('£12.00');
+    expect(formatPaisa(18450000)).toBe('£184,500.00');
+    expect(formatPaisa(-250)).toBe('-£2.50');
+    expect(formatPaisa(45000, 'Rs')).toBe('Rs 450');
+    expect(formatPaisa(45050, 'Rs')).toBe('Rs 450.50');
   });
 
   it('takes a percentage in basis points, rounding half-up', () => {

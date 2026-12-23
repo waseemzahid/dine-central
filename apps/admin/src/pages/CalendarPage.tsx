@@ -33,7 +33,7 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 /** Weeks start on Monday. */
 const monday = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
 const days = (from: Date, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
-const label = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-PK', o);
+const label = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', o);
 
 /**
  * The booking calendar (Day 18): a day as a timeline with a row per table, a week by time slot

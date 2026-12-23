@@ -87,8 +87,8 @@ function OpenShift(props: { onClose: () => void; onOpened?: () => void }) {
       <MoneyPad
         value={text}
         onChange={setText}
-        quick={['0', '2000', '5000', '10000'].map((v) => ({
-          label: v === '0' ? 'None' : `${Number(v).toLocaleString('en-PK')}`,
+        quick={['0', '50', '100', '200'].map((v) => ({
+          label: v === '0' ? 'None' : `${Number(v).toLocaleString('en-GB')}`,
           value: v,
         }))}
       />
@@ -133,7 +133,7 @@ function DrawerSummary(props: {
   return (
     <Modal
       title="Cash drawer"
-      subtitle={`Open since ${new Date(s.openedAt).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })} · ${s.openedBy}`}
+      subtitle={`Open since ${new Date(s.openedAt).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })} · ${s.openedBy}`}
       onClose={props.onClose}
       width="max-w-lg"
       footer={

@@ -58,7 +58,7 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
   let platter = ''; // Rs 2,500 with tax inside, so the bill is exactly Rs 2,500
   let naan = ''; // Rs 100
   let table = '';
-  const PHONE = { ayesha: '0300 1234567', bilal: '0311 7654321', walkIn: '0322 5550000' };
+  const PHONE = { ayesha: '07700 900123', bilal: '07700 900456', walkIn: '07700 900789' };
 
   const call = (token: string, method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, body?: object) =>
     request(app)
@@ -110,6 +110,8 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
     cashier = (await request(app).post('/api/auth/pin-login').send({ restaurantSlug: slug, pin: '7171' }))
       .body.accessToken;
     await call(owner, 'patch', '/settings', { taxRateBp: 1600, pricesIncludeTax: false, serviceChargeBp: 0 });
+    // The sums below were written for 1 point per 10,000 and 100 off per point (in minor units).
+    await call(owner, 'patch', '/loyalty/settings', { earnPaisaPerPoint: 10000, pointValuePaisa: 100 });
     const cat = (await call(owner, 'post', '/menu/categories', { name: 'Mains' })).body.id;
     platter = (
       await call(owner, 'post', '/menu/items', {
@@ -142,7 +144,7 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
     expect(join.body.cardToken).toMatch(/^[\w-]{20}$/);
 
     // Someone typing her number gets nothing back; the link would go to her own WhatsApp.
-    const again = await pub('post', `/r/${slug}/join`, { name: 'Somebody Else', phone: '+92 300 1234567' });
+    const again = await pub('post', `/r/${slug}/join`, { name: 'Somebody Else', phone: '+44 7700 900123' });
     expect(again.status).toBe(200);
     expect(again.body).toEqual({ status: 'ALREADY_MEMBER', sentOnWhatsApp: false });
     expect((await guestByPhone(PHONE.ayesha)).name).toBe('Ayesha Khan');
@@ -186,7 +188,7 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
   });
 
   it('staff can sign a guest up from the till and adjust points with a reason', async () => {
-    const r = await call(cashier, 'post', '/loyalty/members', { phone: '0333 1112223', name: 'Sana' });
+    const r = await call(cashier, 'post', '/loyalty/members', { phone: '07700 900222', name: 'Sana' });
     expect(r.status).toBe(201);
     expect(r.body).toMatchObject({ joined: true, points: 0, tier: 'BRONZE' });
     // Only managers change balances by hand.
@@ -285,7 +287,7 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
       phoneNumberId: '1098765432',
       wabaId: '2233445566',
       accessToken: token,
-      displayPhone: '+92 316 0000000',
+      displayPhone: '+44 7700 900000',
     });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ connected: true, phoneNumberId: '1098765432', check: { ok: true } });
@@ -335,14 +337,14 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
     const msg = messagesTo('booking_confirmation').at(-1)!;
     expect(msg.path).toBe('/1098765432/messages');
     expect(msg.at - started).toBeLessThan(10_000);
-    expect(msg.body).toMatchObject({ messaging_product: 'whatsapp', to: '923001234567', type: 'template' });
+    expect(msg.body).toMatchObject({ messaging_product: 'whatsapp', to: '447700900123', type: 'template' });
     const params = (msg.body.template as { components: { parameters: { text: string }[] }[] }).components[0].parameters.map((p) => p.text);
     expect(params[0]).toBe('Ayesha');
     expect(params[1]).toBe('4');
     expect(params.at(-1)).toMatch(/^R-\d{4}$/);
 
     const log = await call(owner, 'get', '/marketing/messages?kind=BOOKING_CONFIRMATION');
-    expect(log.body.messages[0]).toMatchObject({ status: 'SENT', phone: '03001234567', guest: 'Ayesha Khan' });
+    expect(log.body.messages[0]).toMatchObject({ status: 'SENT', phone: '07700900123', guest: 'Ayesha Khan' });
     expect(log.body.messages[0].body).toContain('your table for 4 at Week Seven');
     // A walk-in is already here: no message.
     const walk = await book(0.5, { source: 'WALK_IN' });
@@ -358,7 +360,7 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
     await hook(status('delivered')); // late receipts never move it back
     expect(await prisma.messageLog.findUniqueOrThrow({ where: { id: log.id } })).toMatchObject({ status: 'READ' });
 
-    await hook({ entry: [{ changes: [{ value: { messages: [{ from: '923117654321', type: 'text', text: { body: 'STOP' } }] } }] }] });
+    await hook({ entry: [{ changes: [{ value: { messages: [{ from: '447700900456', type: 'text', text: { body: 'STOP' } }] } }] }] });
     expect((await guestByPhone(PHONE.bilal)).marketingOptOut).toBe(true);
 
     // With an app secret saved, unsigned calls are refused.
@@ -438,8 +440,8 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
   });
 
   it('birthday wishes go out once, on the day', async () => {
-    const sana = await guestByPhone('0333 1112223');
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+    const sana = await guestByPhone('07700 900222');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
     await call(owner, 'patch', `/guests/${sana.id}`, { birthday: `1995-${today.slice(5)}` });
     await runMessages({ restaurantId: rid });
     expect(messagesTo('birthday_offer')).toHaveLength(1);
@@ -468,7 +470,7 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
     expect(c.status).toBe(201);
     await runMessages({ restaurantId: rid });
     const sent = messagesTo('weekend_offer').map((s) => s.body.to);
-    expect(sent.sort()).toEqual(['923001234567', '923331112223']);
+    expect(sent.sort()).toEqual(['447700900123', '447700900222']);
     const list = (await call(owner, 'get', '/marketing/campaigns')).body;
     expect(list[0]).toMatchObject({ name: 'Weekend', status: 'SENT', audience: 2, sent: 2, failed: 0 });
 

@@ -1,6 +1,6 @@
 import {
   ORDER_TYPES,
-  PAYMENT_METHODS,
+  ALL_PAYMENT_METHODS,
   addDays,
   daysBetween,
   foodCostBp,
@@ -114,7 +114,9 @@ export async function salesReport(restaurantId: string, from: string, to: string
       const bills = rows.reduce((a, r) => a + r.bills, 0);
       return { type, bills, total, averageTicket: bills ? Math.round(total / bills) : 0 };
     }),
-    modes: PAYMENT_METHODS.map((method) => {
+    modes: ALL_PAYMENT_METHODS.filter(
+      (method) => method === 'CASH' || days.some((d) => d.modes.some((m) => m.method === method)),
+    ).map((method) => {
       const rows = days.flatMap((d) => d.modes.filter((m) => m.method === method));
       const of = (f: (m: DayFigures['modes'][number]) => number) =>
         rows.reduce((a, m) => a + f(m), 0);

@@ -205,7 +205,7 @@ function AddRider() {
             value={f.phone}
             onChange={(e) => setF({ ...f, phone: e.target.value })}
             inputMode="tel"
-            placeholder="0300 1234567"
+            placeholder="07700 900123"
             className={inputCls}
           />
         </Field>
@@ -257,7 +257,7 @@ function ChargeCard() {
   return (
     <Card title="Delivery charge">
       <p className="text-sm text-muted">
-        Added to every delivery, and the till can change it on an order. No GST or discount is
+        Added to every delivery, and the till can change it on an order. No VAT or discount is
         worked out on it.
       </p>
       <div className="mt-4 flex items-end gap-3">

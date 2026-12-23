@@ -77,10 +77,10 @@ const PLACE: Record<OrderType, string> = {
   DELIVERY: 'Delivery',
 };
 const date = (d: string) =>
-  new Date(d).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** "20 December" from 1988-12-20, without a time zone moving it a day. */
 const dayMonth = (d: string) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString('en-PK', { day: 'numeric', month: 'long' });
+  new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 /**
  * The guest book (Day 20). Guests appear by themselves the first time their number is used on
@@ -454,7 +454,7 @@ function GuestForm({ guest, onSaved }: { guest?: Guest; onSaved: (g: Guest) => v
           onChange={set('phone')}
           required
           inputMode="tel"
-          placeholder="0300 1234567"
+          placeholder="07700 900123"
           className={inputCls}
         />
       </Field>

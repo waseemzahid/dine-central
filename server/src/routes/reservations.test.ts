@@ -44,9 +44,9 @@ describe('floor setup, live table map and reservations (Days 16–17)', () => {
   const tableOn = async (token: string, label: string) =>
     (await floor(token)).find((x) => x.label === label)!;
   const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
-  /** The calendar date of an instant in the restaurant's time zone (default Asia/Karachi). */
+  /** The calendar date of an instant in the restaurant's time zone (default Europe/London). */
   const localDate = (iso: string, plusDays = 0) =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(
       new Date(new Date(iso).getTime() + plusDays * 86_400_000),
     );
 
@@ -351,11 +351,11 @@ describe('floor setup, live table map and reservations (Days 16–17)', () => {
       })
     ).body as Booking;
     await post(t.cashier, `/api/reservations/${b.id}/deposit`, {
-      method: 'JAZZCASH',
+      method: 'APPLE_PAY',
       amount: 200000,
     });
     const early = await post(t.cashier, `/api/reservations/${b.id}/deposit-refund`, {
-      method: 'JAZZCASH',
+      method: 'APPLE_PAY',
       reason: 'Plans changed',
       approvalPin: '7070',
     });
@@ -365,12 +365,12 @@ describe('floor setup, live table map and reservations (Days 16–17)', () => {
       reason: 'Plans changed',
     });
     const noPin = await post(t.cashier, `/api/reservations/${b.id}/deposit-refund`, {
-      method: 'JAZZCASH',
+      method: 'APPLE_PAY',
       reason: 'Plans changed',
     });
     expect(noPin.body.error.code).toBe('APPROVAL_NEEDED');
     const ok = await post(t.cashier, `/api/reservations/${b.id}/deposit-refund`, {
-      method: 'JAZZCASH',
+      method: 'APPLE_PAY',
       reason: 'Plans changed',
       approvalPin: '7070',
     });
@@ -380,7 +380,7 @@ describe('floor setup, live table map and reservations (Days 16–17)', () => {
 
     // The drawer counted both the deposit and its refund.
     const shift = (await get(t.cashier, '/api/shifts/current')).body;
-    const jazz = shift.modes.find((m: { method: string }) => m.method === 'JAZZCASH');
+    const jazz = shift.modes.find((m: { method: string }) => m.method === 'APPLE_PAY');
     expect(jazz).toMatchObject({ received: 200000, refunded: 200000, net: 0 });
   });
 });

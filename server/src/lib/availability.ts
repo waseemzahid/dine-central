@@ -28,7 +28,7 @@ export async function bookingRules(tx: Tx, restaurantId: string): Promise<Rules>
     where: { restaurantId },
     select: { turnTimeMin: true, timezone: true },
   });
-  return { turnTimeMin: s?.turnTimeMin ?? 90, timezone: s?.timezone ?? 'Asia/Karachi' };
+  return { turnTimeMin: s?.turnTimeMin ?? 90, timezone: s?.timezone ?? 'Europe/London' };
 }
 
 /** What holds tables during a stay, soonest first. `why` reads on from "Table T05 ...". */
@@ -40,7 +40,7 @@ export async function tableHolds(
   tableId?: string,
 ) {
   const clock = (t: number) =>
-    new Intl.DateTimeFormat('en-PK', {
+    new Intl.DateTimeFormat('en-GB', {
       timeZone: rules.timezone,
       hour: 'numeric',
       minute: '2-digit',

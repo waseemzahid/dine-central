@@ -12,6 +12,7 @@ import {
   type BusinessType,
   type SubPaymentMethod,
   type SubscriptionState,
+  waNumber,
 } from '@dine/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -486,10 +487,11 @@ function Detail(props: {
             ))}
           </select>
         </Field>
-        <Field label="Amount" hint="Rs">
+        <Field label="Amount" hint="£">
           <input
             type="number"
             min={0}
+            step="0.01"
             value={typed ?? String(price / 100)}
             onChange={(e) => setTyped(e.target.value)}
             className={inputCls}
@@ -583,14 +585,6 @@ function Detail(props: {
     </Modal>
   );
 }
-
-/** A Pakistani mobile number for a wa.me link: 0300 1234567 becomes 923001234567. */
-const waNumber = (phone: string | null | undefined) => {
-  const d = (phone ?? '').replace(/\D/g, '');
-  if (/^03\d{9}$/.test(d)) return `92${d.slice(1)}`;
-  if (/^923\d{9}$/.test(d)) return d;
-  return '';
-};
 
 /** The one-time link to send to an owner, with the text ready for WhatsApp. */
 function LinkBox(props: { link: Link; phone?: string | null; restaurant: string }) {
@@ -730,7 +724,7 @@ function AddRestaurant(props: { makeLink: MakeLink; onClose: () => void }) {
             <input maxLength={60} {...text('city')} />
           </Field>
           <Field label="Phone" hint="optional, for WhatsApp">
-            <input type="tel" maxLength={30} placeholder="0300 1234567" {...text('phone')} />
+            <input type="tel" maxLength={30} placeholder="07700 900123" {...text('phone')} />
           </Field>
           <Field label="Owner's name">
             <input required minLength={2} maxLength={120} {...text('ownerName')} />
@@ -850,16 +844,17 @@ function Settings({ data, send }: { data: Overview; send: Send }) {
     Object.fromEntries(data.plans.map((p) => [p.id, String(p.pricePaisa / 100)])),
   );
   const [saved, setSaved] = useState(false);
-  const changed = data.plans.filter((p) => Number(prices[p.id]) * 100 !== p.pricePaisa);
+  const changed = data.plans.filter((p) => Math.round(Number(prices[p.id]) * 100) !== p.pricePaisa);
   const bad = data.plans.some((p) => prices[p.id] === '' || !(Number(prices[p.id]) >= 0));
   return (
     <Card title="Prices and settings" note="Every restaurant sees these on its plan page.">
       <div className="grid gap-4 sm:grid-cols-2">
         {data.plans.map((p) => (
-          <Field key={p.id} label={`${p.name}, per month`} hint="Rs">
+          <Field key={p.id} label={`${p.name}, per month`} hint="£">
             <input
               type="number"
               min={0}
+              step="0.01"
               value={prices[p.id]}
               onChange={(e) => setPrices({ ...prices, [p.id]: e.target.value })}
               className={inputCls}
@@ -867,7 +862,7 @@ function Settings({ data, send }: { data: Overview; send: Send }) {
           </Field>
         ))}
         <div className="sm:col-span-2">
-          <Field label="How to pay" hint="Bank account, JazzCash number">
+          <Field label="How to pay" hint="Sort code and account number, PayPal or card link">
             <textarea
               rows={4}
               maxLength={1000}

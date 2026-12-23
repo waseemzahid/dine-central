@@ -213,7 +213,7 @@ export async function returnStock(
 /** Dated deliveries that are still (partly) in the house and expire soon, or already have. */
 export async function expiringLots(restaurantId: string) {
   const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId } });
-  const date = today(settings?.timezone ?? 'Asia/Karachi');
+  const date = today(settings?.timezone ?? 'Europe/London');
   const lines = await prisma.goodsLine.findMany({
     where: {
       restaurantId,

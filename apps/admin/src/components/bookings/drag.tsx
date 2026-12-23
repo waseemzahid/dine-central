@@ -140,7 +140,7 @@ export function DragOverlay({ bookings }: { bookings: BookingCore[] }) {
             ? 'Drop on a day or table'
             : clash
               ? `${t.table!.label} is taken by ${clash.guestName}`
-              : `${t.start.toLocaleDateString('en-PK', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time(t.start)} · ${t.table?.label ?? 'no table'}`}
+              : `${t.start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time(t.start)} · ${t.table?.label ?? 'no table'}`}
         </span>
       </div>
     </div>

@@ -88,7 +88,7 @@ guestPublicRouter.get('/r/:slug', async (req, res) => {
     logoUrl: r.logoUrl,
     phone: r.phone,
     address: [r.address, r.city].filter(Boolean).join(', ') || null,
-    currencySymbol: s?.currencySymbol ?? 'Rs',
+    currencySymbol: s?.currencySymbol ?? '£',
     loyalty: {
       enabled: (s?.loyaltyEnabled ?? true) && access.features.includes('loyalty'),
       earnPaisaPerPoint: s?.earnPaisaPerPoint ?? 10000,
@@ -157,10 +157,10 @@ guestPublicRouter.get('/r/:slug/menu', async (req, res) => {
   const used = new Set(items.flatMap((i) => i.modifierGroups.map((g) => g.modifierGroupId)));
   const photos = new Set(items.map((i) => i.imageUrl).filter((u): u is string => !!u));
   const body = {
-    restaurant: { name: r.name, logoUrl: r.logoUrl, currencySymbol: s?.currencySymbol ?? 'Rs' },
+    restaurant: { name: r.name, logoUrl: r.logoUrl, currencySymbol: s?.currencySymbol ?? '£' },
     prices: {
-      taxLabel: s?.taxLabel ?? 'GST',
-      taxRateBp: s?.taxRateBp ?? 1600,
+      taxLabel: s?.taxLabel ?? 'VAT',
+      taxRateBp: s?.taxRateBp ?? 2000,
       pricesIncludeTax: s?.pricesIncludeTax ?? false,
       serviceChargeBp: s?.serviceChargeBp ?? 0,
     },
@@ -344,7 +344,7 @@ guestPublicRouter.get('/cards/:token', async (req, res) => {
       name: g.restaurant.name,
       slug: g.restaurant.slug,
       logoUrl: g.restaurant.logoUrl,
-      currencySymbol: s?.currencySymbol ?? 'Rs',
+      currencySymbol: s?.currencySymbol ?? '£',
       earnPaisaPerPoint: s?.earnPaisaPerPoint ?? 10000,
       tiers: thresholds,
     },

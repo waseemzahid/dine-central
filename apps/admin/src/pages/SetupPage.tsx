@@ -392,8 +392,8 @@ function TaxForm({ s, next }: Next & { s: TaxSettings }) {
     tax === null || service === null
       ? 'Enter percentages between 0 and 99.99.'
       : f.includes
-        ? `A dish at ${money(100_000)} stays ${money(100_000)}; the tax inside it is shown.`
-        : `A dish at ${money(100_000)} becomes ${money(100_000 + percentOf(100_000, tax))} with tax.`;
+        ? `A dish at ${money(1_000)} stays ${money(1_000)}; the tax inside it is shown.`
+        : `A dish at ${money(1_000)} becomes ${money(1_000 + percentOf(1_000, tax))} with tax.`;
   return (
     <>
       <Box>
@@ -422,7 +422,7 @@ function TaxForm({ s, next }: Next & { s: TaxSettings }) {
               className={inputCls}
             />
           </Field>
-          <Field label="NTN / STRN" hint="optional">
+          <Field label="VAT number" hint="optional">
             <input
               value={f.taxNumber}
               maxLength={40}

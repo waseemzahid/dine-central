@@ -472,7 +472,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
           </>
         )}
         <p className="mt-3 text-center text-xs text-muted">
-          Cash · Card · JazzCash · EasyPaisa
+          Cash · Card · Apple Pay · Google Pay
           {!empty && !cart.orderId && (
             <>
               {' · '}

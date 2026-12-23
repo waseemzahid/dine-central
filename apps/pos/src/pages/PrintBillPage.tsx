@@ -6,7 +6,7 @@ import { Pair, Rule, Slip, usePrintWhenReady } from './PrintSlip';
 const PLACE = { DINE_IN: 'DINE-IN', TAKEAWAY: 'TAKEAWAY', DELIVERY: 'DELIVERY' } as const;
 
 /**
- * The 80 mm bill / receipt (Days 11 and 14): logo, the restaurant's details and NTN, the lines,
+ * The 80 mm bill / receipt (Days 11 and 14): logo, the restaurant's details and VAT number, the lines,
  * the tax breakdown, payments and change, and the footer. Before payment it is the BILL the
  * guest checks; after payment, the SALES RECEIPT (reprints say DUPLICATE). ?split= prints
  * one guest's share of a split bill.
@@ -24,7 +24,7 @@ export function PrintBillPage() {
   const r = b.restaurant;
   const money = (p: number) => formatPaisa(p, r.currencySymbol);
   const when = (d: string) =>
-    new Intl.DateTimeFormat('en-PK', {
+    new Intl.DateTimeFormat('en-GB', {
       timeZone: r.timezone,
       dateStyle: 'medium',
       timeStyle: 'short',
@@ -51,7 +51,7 @@ export function PrintBillPage() {
       <p className="text-center text-[15px] font-black uppercase">{r.name}</p>
       {r.address && <p className="text-center text-[11px]">{r.address}</p>}
       {r.phone && <p className="text-center text-[11px]">Tel: {r.phone}</p>}
-      {r.taxNumber && <p className="text-center text-[11px]">NTN: {r.taxNumber}</p>}
+      {r.taxNumber && <p className="text-center text-[11px]">VAT No: {r.taxNumber}</p>}
       {r.receiptHeader && (
         <p className="mt-1 text-center text-[11px] whitespace-pre-line">{r.receiptHeader}</p>
       )}

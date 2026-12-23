@@ -692,7 +692,7 @@ function Ingredients() {
                   run(() =>
                     patch(`/inventory/ingredients/${i.id}`, {
                       unit: e.target.value,
-                      // The same price, said per other unit: Rs 800 a kg is Rs 0.80 a g.
+                      // The same price, said per other unit: £8 a kg is £0.008 a g.
                       ...(unitsFor(i.unit).includes(e.target.value as Unit) && {
                         costPaisa: Math.round(
                           (i.costPaisa * UNIT_INFO[e.target.value as Unit].factor) /

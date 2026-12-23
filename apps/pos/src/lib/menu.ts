@@ -1,4 +1,12 @@
-import { formatPaisa, type Rect, type TableShape, type TableState, type Tag } from '@dine/shared';
+import {
+  formatPaisa,
+  tillMethods,
+  type Rect,
+  type TableShape,
+  type TableState,
+  type Tag,
+  type TillPaymentMethod,
+} from '@dine/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
@@ -49,6 +57,8 @@ export interface PosSettings {
   pricesIncludeTax: boolean;
   /** The usual delivery charge. */
   deliveryChargePaisa: number;
+  /** The payment methods this restaurant takes, in till order. */
+  paymentMethods: TillPaymentMethod[];
 }
 export interface PosMenu {
   settings: PosSettings;
@@ -117,9 +127,14 @@ export const useFloor = () =>
   });
 
 export function useMoney() {
-  const symbol = useMenu().data?.settings.currencySymbol ?? 'Rs';
+  const symbol = useMenu().data?.settings.currencySymbol ?? '£';
   return (paisa: number) => formatPaisa(paisa, symbol);
 }
 
-/** Rate in basis points as a label: 1600 -> "16%", 750 -> "7.5%". */
+/** The payment methods the till offers (settings → Payment methods in the back office). */
+export function useTillMethods(): TillPaymentMethod[] {
+  return tillMethods(useMenu().data?.settings.paymentMethods);
+}
+
+/** Rate in basis points as a label: 2000 -> "20%", 1250 -> "12.5%". */
 export const pct = (bp: number) => `${bp / 100}%`;

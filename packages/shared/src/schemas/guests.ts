@@ -3,15 +3,24 @@ import { z } from 'zod';
 // ───────────────────────── Phone numbers ─────────────────────────
 
 /**
- * One way to write a number, so "+92 300-1234567", "0092 300 1234567" and "03001234567" are
- * the same guest. Numbers from other countries keep their +code.
+ * One way to write a UK number, so "+44 7700 900123", "0044 (0)7700 900123" and "07700900123"
+ * are the same guest. Numbers from other countries keep their +code.
  */
 export function normalizePhone(raw: string | null | undefined): string | null {
   const p = (raw ?? '')
     .replace(/[^0-9+]/g, '')
-    .replace(/^(\+92|0092)/, '0')
-    .replace(/^92(\d{10})$/, '0$1');
+    .replace(/^00/, '+')
+    .replace(/^\+440?/, '0')
+    .replace(/^44(\d{10})$/, '0$1');
   return p || null;
+}
+
+/** A number as wa.me wants it: 07700 900123 -> 447700900123; +92 300 1234567 -> 923001234567. */
+export function waNumber(raw: string | null | undefined): string {
+  const p = normalizePhone(raw) ?? '';
+  if (p.startsWith('+')) return p.slice(1);
+  if (p.startsWith('0')) return `44${p.slice(1)}`;
+  return p;
 }
 
 /** Shorter than this is a half-typed number, not a guest. */

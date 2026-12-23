@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from '@dine/shared';
+import { PAYMENT_METHOD_LABEL, type PaymentMethod, type TillPaymentMethod } from '@dine/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ApiError, api, post } from '../../lib/api';
@@ -10,7 +10,7 @@ import {
   withApproval,
   type Invoice,
 } from '../../lib/billing';
-import { useMoney, pct } from '../../lib/menu';
+import { pct, useMoney, useTillMethods } from '../../lib/menu';
 import { printBill } from '../../lib/print';
 import { Icon, type IconName } from '../icons';
 import { Modal, inputCls } from '../ui';
@@ -25,10 +25,27 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something w
 const METHOD_ICON: Record<PaymentMethod, IconName> = {
   CASH: 'cash',
   CARD: 'card',
+  AMEX: 'card',
+  APPLE_PAY: 'phone',
+  GOOGLE_PAY: 'phone',
+  SAMSUNG_PAY: 'phone',
+  PAYPAL: 'qr',
+  KLARNA: 'clock3',
+  CLEARPAY: 'clock3',
+  PAY_BY_BANK: 'bank',
+  BANK_TRANSFER: 'bank',
+  GIFT_CARD: 'gift',
   JAZZCASH: 'phone',
   EASYPAISA: 'phone',
-  BANK_TRANSFER: 'bank',
 };
+/** Taken on the card machine: the reference is the slip number. */
+const ON_TERMINAL = new Set<PaymentMethod>([
+  'CARD',
+  'AMEX',
+  'APPLE_PAY',
+  'GOOGLE_PAY',
+  'SAMSUNG_PAY',
+]);
 
 /**
  * A printed bill (Days 11–14): its breakdown, split it, take payment in one or more modes,
@@ -363,7 +380,8 @@ function PaymentPanel(props: {
   const owed = props.share
     ? Math.min(props.share.balance, props.invoice.balance)
     : props.invoice.balance;
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const methods = useTillMethods();
+  const [method, setMethod] = useState<TillPaymentMethod>('CASH');
   const [text, setText] = useState(paisaText(owed));
   const [reference, setReference] = useState('');
   const [tip, setTip] = useState(0);
@@ -378,9 +396,9 @@ function PaymentPanel(props: {
   const over = cash ? typed - owed : 0;
   const tooMuch = !cash && typed > owed;
 
-  // Notes a guest is likely to hand over for this amount.
+  // Notes a guest is likely to hand over for this amount: £5, £10, £20 and £50.
   const notes = [
-    ...new Set([owed, ...[500, 1000, 5000].map((n) => Math.ceil(owed / (n * 100)) * n * 100)]),
+    ...new Set([owed, ...[5, 10, 20, 50].map((n) => Math.ceil(owed / (n * 100)) * n * 100)]),
   ]
     .filter((v) => v >= owed)
     .slice(0, 4);
@@ -419,8 +437,12 @@ function PaymentPanel(props: {
       <p className="mb-2 text-sm font-bold">
         {props.share ? `${props.share.label} pays` : 'How is the guest paying?'}
       </p>
-      <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-5 gap-1.5">
-        {PAYMENT_METHODS.map((m) => (
+      <div
+        role="radiogroup"
+        aria-label="Payment method"
+        className={`grid gap-1.5 ${methods.length > 5 ? 'grid-cols-4' : 'grid-cols-5'}`}
+      >
+        {methods.map((m) => (
           <button
             key={m}
             role="radio"
@@ -429,7 +451,7 @@ function PaymentPanel(props: {
               setMethod(m);
               setText(paisaText(owed + (m === 'CASH' ? tip : 0)));
             }}
-            className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[11px] font-bold transition ${
+            className={`flex min-h-15 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 text-center text-[11px] leading-tight font-bold transition ${
               method === m
                 ? 'border-brand-600 bg-brand-50 text-brand-700'
                 : 'border-line text-stone-600 hover:bg-sand'
@@ -486,7 +508,7 @@ function PaymentPanel(props: {
           value={text}
           onChange={setText}
           quick={(cash ? notes : [owed]).map((v, i) => ({
-            label: i === 0 ? 'Exact' : Number(v / 100).toLocaleString('en-PK'),
+            label: i === 0 ? 'Exact' : Number(v / 100).toLocaleString('en-GB'),
             value: paisaText(v),
           }))}
         />
@@ -496,7 +518,11 @@ function PaymentPanel(props: {
           value={reference}
           onChange={(e) => setReference(e.target.value)}
           placeholder={
-            method === 'CARD' ? 'Card slip number (optional)' : 'Transaction ID (optional)'
+            ON_TERMINAL.has(method)
+              ? 'Card slip number (optional)'
+              : method === 'GIFT_CARD'
+                ? 'Gift card or voucher number (optional)'
+                : 'Transaction ID (optional)'
           }
           aria-label="Reference"
           className={`${inputCls} mt-3`}
@@ -531,7 +557,7 @@ function TipPicker(props: {
 }) {
   const money = useMoney();
   const [typing, setTyping] = useState(false);
-  const presets = [5000, 10000, 20000];
+  const presets = [100, 200, 500];
   const chip = (on: boolean) =>
     `num min-h-9 shrink-0 rounded-full px-3 text-sm font-bold transition disabled:opacity-40 ${
       on ? 'bg-ink text-white' : 'border border-line text-stone-700 hover:bg-sand'
@@ -560,7 +586,7 @@ function TipPicker(props: {
           }}
           className={chip(props.tip === p && !typing)}
         >
-          {p / 100}
+          {money(p).replace(/\.00$/, '')}
         </button>
       ))}
       {props.change > 0 && !presets.includes(props.change) && (
@@ -580,7 +606,7 @@ function TipPicker(props: {
           autoFocus={typing}
           inputMode="decimal"
           aria-label="Tip amount"
-          placeholder="Rs"
+          placeholder="£"
           defaultValue={other ? paisaText(props.tip) : ''}
           onChange={(e) => props.onTip(typedPaisa(e.target.value) ?? 0)}
           className="num h-9 w-20 rounded-full border border-line px-3 text-sm font-bold outline-none focus:border-brand-400"
@@ -640,7 +666,7 @@ function PaidPanel(props: {
       <input
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
-        placeholder="Guest's mobile, e.g. 0300 1234567"
+        placeholder="Guest's mobile, e.g. 07700 900123"
         inputMode="tel"
         aria-label="Guest's mobile"
         className={inputCls}

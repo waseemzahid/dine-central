@@ -43,8 +43,8 @@ reportRouter.get('/export', analytics, async (req, res) => {
   ]);
   const info = {
     restaurant: restaurant.name,
-    currency: restaurant.settings?.currencySymbol ?? 'Rs',
-    timezone: restaurant.settings?.timezone ?? 'Asia/Karachi',
+    currency: restaurant.settings?.currencySymbol ?? '£',
+    timezone: restaurant.settings?.timezone ?? 'Europe/London',
   };
   const xlsx = format === 'xlsx';
   const file = xlsx ? await reportXlsx(report, info) : Buffer.from(await reportPdf(report, info));

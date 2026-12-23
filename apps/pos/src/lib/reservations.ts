@@ -94,7 +94,7 @@ export const shiftDay = (day: string, by: number) => {
   return localDay(d);
 };
 export const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
 export const STATUS_LOOK: Record<ReservationStatus, { label: string; cls: string }> = {
   PENDING: { label: 'Pending', cls: 'bg-amber-50 text-amber-800 ring-amber-200' },

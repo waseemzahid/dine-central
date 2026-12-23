@@ -273,8 +273,8 @@ export function serializeInvoice(inv: InvoiceRow) {
       taxNumber: r.settings?.taxNumber ?? null,
       receiptHeader: r.settings?.receiptHeader ?? null,
       receiptFooter: r.settings?.receiptFooter ?? null,
-      currencySymbol: r.settings?.currencySymbol ?? 'Rs',
-      timezone: r.settings?.timezone ?? 'Asia/Karachi',
+      currencySymbol: r.settings?.currencySymbol ?? '£',
+      timezone: r.settings?.timezone ?? 'Europe/London',
     },
   };
 }

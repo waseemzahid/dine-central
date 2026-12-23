@@ -67,7 +67,7 @@ describe('stock, suppliers and purchasing (Days 24-25)', () => {
   const code = async (r: PromiseLike<{ body: { error?: { code: string } } }>) =>
     (await r).body.error?.code;
   const inDays = (n: number) =>
-    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(
       new Date(Date.now() + n * 86_400_000),
     );
 

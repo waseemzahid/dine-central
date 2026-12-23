@@ -69,6 +69,11 @@ const paths = {
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   drawer: 'M3 5h18v14H3zM3 11h18M10 15h4',
+  wallet:
+    'M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M3 7h18v10h-5a2 2 0 0 1 0-4h5',
+  gift: 'M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z',
+  qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4',
+  clock3: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6h4',
   arrowDown: 'M12 5v14M5 12l7 7 7-7',
   arrowUp: 'M12 19V5M5 12l7-7 7 7',
 } as const;

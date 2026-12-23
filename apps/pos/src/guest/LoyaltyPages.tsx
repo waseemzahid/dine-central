@@ -52,7 +52,6 @@ export function JoinPage() {
   if (info.error) return <Shell><p className="px-6 py-24 text-center text-muted">{(info.error as Error).message}</p></Shell>;
   if (!r) return <Shell><div className="h-40 animate-pulse rounded-b-[32px] bg-espresso" /></Shell>;
   const saved = localStorage.getItem(`card:${slug}`);
-  const earnRs = r.loyalty.earnPaisaPerPoint / 100;
 
   return (
     <Shell>
@@ -77,7 +76,7 @@ export function JoinPage() {
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="rounded-[22px] bg-white p-4 shadow-card">
                 <p className="num text-2xl font-extrabold">1 point</p>
-                <p className="text-sm text-muted">for every Rs {earnRs.toLocaleString('en-PK')}</p>
+                <p className="text-sm text-muted">for every {rupees(r.loyalty.earnPaisaPerPoint, r.currencySymbol)}</p>
               </div>
               <div className="rounded-[22px] bg-white p-4 shadow-card">
                 <p className="num text-2xl font-extrabold">{rupees(r.loyalty.pointValuePaisa, r.currencySymbol)}</p>
@@ -165,21 +164,21 @@ export function CardPage() {
             </div>
             <span className="rounded-full bg-white/20 px-3 py-1 text-sm font-bold backdrop-blur">{TIER_LABEL[c.member.tier]}</span>
           </div>
-          <p className="num relative mt-8 text-5xl font-extrabold tracking-tight" data-testid="card-points">{c.member.points.toLocaleString('en-PK')}</p>
+          <p className="num relative mt-8 text-5xl font-extrabold tracking-tight" data-testid="card-points">{c.member.points.toLocaleString('en-GB')}</p>
           <p className="relative text-white/85">points · worth {rupees(c.member.worthPaisa, c.restaurant.currencySymbol)} off your bill</p>
           <div className="relative mt-5">
             <div className="h-2 overflow-hidden rounded-full bg-white/25">
               <div className="h-full rounded-full bg-white" style={{ width: `${progress}%` }} />
             </div>
             <p className="mt-1.5 text-xs text-white/85">
-              {c.member.next ? `${c.member.next.pointsToGo.toLocaleString('en-PK')} more points to ${TIER_LABEL[c.member.next.tier]}` : 'You are in the top tier'}
+              {c.member.next ? `${c.member.next.pointsToGo.toLocaleString('en-GB')} more points to ${TIER_LABEL[c.member.next.tier]}` : 'You are in the top tier'}
             </p>
           </div>
         </div>
 
         <div className="mt-4 rounded-[22px] bg-white p-4 text-sm shadow-card">
-          At the till, give your number ending in <b className="num">…{c.phoneEnd}</b>. You earn 1 point for every Rs{' '}
-          {(c.restaurant.earnPaisaPerPoint / 100).toLocaleString('en-PK')}, and can ask to use your points on the bill.
+          At the till, give your number ending in <b className="num">…{c.phoneEnd}</b>. You earn 1 point for every{' '}
+          {rupees(c.restaurant.earnPaisaPerPoint, c.restaurant.currencySymbol)}, and can ask to use your points on the bill.
         </div>
 
         <h2 className="mt-6 mb-2 px-1 font-extrabold">Recent points</h2>
@@ -191,9 +190,9 @@ export function CardPage() {
               <li key={i} className="flex items-center justify-between py-3 text-sm">
                 <span>
                   <b className="block">{HISTORY_LABEL[h.kind] ?? h.kind}</b>
-                  <span className="text-muted">{new Date(h.at).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                  <span className="text-muted">{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                 </span>
-                <b className={`num ${h.points > 0 ? 'text-emerald-700' : 'text-red-600'}`}>{h.points > 0 ? '+' : ''}{h.points.toLocaleString('en-PK')}</b>
+                <b className={`num ${h.points > 0 ? 'text-emerald-700' : 'text-red-600'}`}>{h.points > 0 ? '+' : ''}{h.points.toLocaleString('en-GB')}</b>
               </li>
             ))}
           </ul>

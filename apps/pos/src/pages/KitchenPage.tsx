@@ -55,7 +55,7 @@ const clock = (sec: number) => {
     : `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
 /**
  * Day 10: the Kitchen Display. Tickets arrive live with a chime, oldest first, with a timer
@@ -187,7 +187,7 @@ export function KitchenPage() {
           <Stat icon="clock" label="Avg to ready" value={avgMin === null ? '–' : `${avgMin} min`} />
           <Stat icon="alert" label="Late" value={String(late)} hot={late > 0} />
           <span className="num hidden rounded-2xl bg-white/5 px-3.5 py-2 text-lg font-extrabold tracking-tight md:block">
-            {new Date(now).toLocaleTimeString('en-PK', {
+            {new Date(now).toLocaleTimeString('en-GB', {
               hour: 'numeric',
               minute: '2-digit',
               second: '2-digit',

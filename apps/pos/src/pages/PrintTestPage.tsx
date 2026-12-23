@@ -65,7 +65,7 @@ export function PrintTestPage() {
       <p className="text-center text-[15px] font-black uppercase">{r.name}</p>
       {r.address && <p className="text-center text-[11px]">{r.address}</p>}
       {r.phone && <p className="text-center text-[11px]">Tel: {r.phone}</p>}
-      {s.taxNumber && <p className="text-center text-[11px]">NTN: {s.taxNumber}</p>}
+      {s.taxNumber && <p className="text-center text-[11px]">VAT No: {s.taxNumber}</p>}
       {s.receiptHeader && (
         <p className="mt-1 text-center text-[11px] whitespace-pre-line">{s.receiptHeader}</p>
       )}

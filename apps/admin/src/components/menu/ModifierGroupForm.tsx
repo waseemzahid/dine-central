@@ -17,7 +17,7 @@ interface Row {
 export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose: () => void }) {
   const { group } = props;
   const refresh = useRefreshMenu();
-  const symbol = useSettings().data?.currencySymbol ?? 'Rs';
+  const symbol = useSettings().data?.currencySymbol ?? '£';
   const [name, setName] = useState(group?.name ?? '');
   const [minSelect, setMin] = useState(group?.minSelect ?? 0);
   const [maxSelect, setMax] = useState(group?.maxSelect ?? 1);

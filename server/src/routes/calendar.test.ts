@@ -12,9 +12,17 @@ describe('booking calendar and the double-booking rule (Days 18–19)', () => {
   let rid = '';
   let userId = '';
   const tables: Record<string, string> = {};
-  // 8 pm in Karachi, ten days from now: far from anything happening "now".
+  // 8 pm in London, ten days from now: far from anything happening "now".
   const day = new Date(Date.now() + 10 * 24 * 60 * MIN).toISOString().slice(0, 10);
-  const eight = new Date(`${day}T20:00:00+05:00`).getTime();
+  const utcEight = Date.parse(`${day}T20:00:00Z`);
+  const londonHour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London',
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(utcEight),
+  );
+  const eight = utcEight - (londonHour - 20) * 60 * MIN; // GMT in winter, BST in summer
   const at = (minutes: number) => new Date(eight + minutes * MIN).toISOString();
 
   const call = (method: 'post' | 'patch' | 'get', path: string, body?: object) =>
@@ -70,7 +78,7 @@ describe('booking calendar and the double-booking rule (Days 18–19)', () => {
       expect(clash.status).toBe(409);
       expect(clash.body.error.code).toBe('TABLE_TAKEN');
       expect(clash.body.error.message).toMatch(
-        /^Table A is booked for Ayesha Khan \(2 guests\) from 8:00\spm to 9:30\spm\. Pick another/i,
+        /^Table A is booked for Ayesha Khan \(2 guests\) from 20:00 to 21:30\. Pick another/i,
       );
     }
     // Back to back is fine on both sides, and so is another table at the same time.

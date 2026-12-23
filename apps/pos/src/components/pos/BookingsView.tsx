@@ -1,16 +1,15 @@
 import {
-  PAYMENT_METHODS,
+  type TillPaymentMethod,
   PAYMENT_METHOD_LABEL,
   RESERVATION_SOURCES,
   SOURCE_LABEL,
-  type PaymentMethod,
   type ReservationSource,
 } from '@dine/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, patch, post } from '../../lib/api';
 import { useCanPay, withApproval } from '../../lib/billing';
-import { useFloor, useMoney } from '../../lib/menu';
+import { useFloor, useMoney, useTillMethods } from '../../lib/menu';
 import {
   STATUS_LOOK,
   localDay,
@@ -588,7 +587,7 @@ function BookingForm(props: {
             value={f.guestPhone}
             onChange={(e) => setF({ ...f, guestPhone: e.target.value })}
             inputMode="tel"
-            placeholder="0300 1234567"
+            placeholder="07700 900123"
             className={`${inputCls} mt-1`}
           />
         </label>
@@ -720,7 +719,8 @@ function BookingForm(props: {
 function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoShift: () => void }) {
   const money = useMoney();
   const qc = useQueryClient();
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const methods = useTillMethods();
+  const [method, setMethod] = useState<TillPaymentMethod>('CASH');
   const [text, setText] = useState('');
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
@@ -768,7 +768,7 @@ function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoSh
       }
     >
       <div className="mb-3 flex flex-wrap gap-2">
-        {PAYMENT_METHODS.map((m) => (
+        {methods.map((m) => (
           <Chip key={m} on={method === m} onClick={() => setMethod(m)}>
             {PAYMENT_METHOD_LABEL[m]}
           </Chip>
@@ -781,8 +781,8 @@ function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoSh
       <MoneyPad
         value={text}
         onChange={setText}
-        quick={['1000', '2000', '5000'].map((v) => ({
-          label: Number(v).toLocaleString('en-PK'),
+        quick={['20', '50', '100'].map((v) => ({
+          label: Number(v).toLocaleString('en-GB'),
           value: v,
         }))}
       />
@@ -802,8 +802,10 @@ function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoSh
 function RefundDepositSheet(props: { booking: Reservation; onClose: () => void }) {
   const money = useMoney();
   const qc = useQueryClient();
-  const first = props.booking.deposit.payments.find((p) => p.kind === 'PAYMENT')?.method ?? 'CASH';
-  const [method, setMethod] = useState<PaymentMethod>(first);
+  const methods = useTillMethods();
+  const paidBy = props.booking.deposit.payments.find((p) => p.kind === 'PAYMENT')?.method;
+  const first = methods.find((m) => m === paidBy) ?? 'CASH';
+  const [method, setMethod] = useState<TillPaymentMethod>(first);
   return (
     <ReasonSheet
       title={`Refund ${money(props.booking.deposit.held)} deposit?`}
@@ -811,7 +813,7 @@ function RefundDepositSheet(props: { booking: Reservation; onClose: () => void }
       action={`Refund by ${PAYMENT_METHOD_LABEL[method]}`}
       extra={
         <div className="mb-4 flex flex-wrap gap-2">
-          {PAYMENT_METHODS.map((m) => (
+          {methods.map((m) => (
             <Chip key={m} on={method === m} onClick={() => setMethod(m)}>
               {PAYMENT_METHOD_LABEL[m]}
             </Chip>

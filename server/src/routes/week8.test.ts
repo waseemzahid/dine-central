@@ -190,7 +190,7 @@ describe('plans, trial and the super admin (Day 36)', () => {
       call(r.token, 'post', '/subscription/payments', {
         planId: basic.id,
         months: 3,
-        method: 'JAZZCASH',
+        method: 'PAYPAL',
         reference: 'TX-99881',
       });
     const [a, b] = await Promise.all([pay(), pay()]);
@@ -343,12 +343,12 @@ describe('from signup to the first bill (Day 37)', () => {
 
     // 1-2. Details and tax
     await call(r.token, 'patch', '/settings/restaurant', {
-      city: 'Lahore',
-      address: '1 Mall Road',
+      city: 'Manchester',
+      address: '1 Deansgate',
     });
     const tax = await call(r.token, 'patch', '/settings', {
-      taxRateBp: 1600,
-      taxNumber: '1234567-8',
+      taxRateBp: 2000,
+      taxNumber: 'GB123456789',
     });
     expect(tax.status).toBe(200);
 
@@ -377,7 +377,7 @@ describe('from signup to the first bill (Day 37)', () => {
       'Drinks',
     ]);
     const karahi = menu.categories[1].items[0];
-    expect(karahi).toMatchObject({ name: 'Chicken Karahi', pricePaisa: 150000 });
+    expect(karahi).toMatchObject({ name: 'Chicken Karahi', pricePaisa: 1295 });
     expect(karahi.variants).toHaveLength(2);
     expect(karahi.imageUrl).toMatch(/dishes/);
 
@@ -417,10 +417,11 @@ describe('from signup to the first bill (Day 37)', () => {
       action: 'kot',
     });
     const bill = await call(cashier, 'post', `/orders/${order.body.id}/bill`);
-    expect(bill.body.total).toBe(324800); // Rs 2,800 + 16%
+    expect(bill.body.total).toBe(2295); // £22.95: UK menu prices include VAT
+    expect(bill.body.tax).toBe(382); // the 20% VAT inside it (£19.13 + £3.82)
     const paid = await call(cashier, 'post', `/invoices/${bill.body.id}/payments`, {
       method: 'CASH',
-      amount: 324800,
+      amount: 2295,
     });
     expect(paid.body.status).toBe('PAID');
     expect((await call(r.token, 'get', '/onboarding')).body.firstBill).toBe(true);
@@ -434,7 +435,7 @@ describe('from signup to the first bill (Day 37)', () => {
     const tikka = await prisma.menuItem.findFirst({
       where: { restaurantId: r.rid, name: 'Chicken Tikka' },
     });
-    expect(tikka?.pricePaisa).toBe(78000);
+    expect(tikka?.pricePaisa).toBe(895);
   });
 
   it('a row that cannot be read stops the import and names the row', async () => {

@@ -58,5 +58,5 @@ export async function timezoneOf(restaurantId: string) {
     where: { restaurantId },
     select: { timezone: true },
   });
-  return s?.timezone ?? 'Asia/Karachi';
+  return s?.timezone ?? 'Europe/London';
 }

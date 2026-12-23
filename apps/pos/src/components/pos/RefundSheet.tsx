@@ -1,8 +1,8 @@
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from '@dine/shared';
+import { PAYMENT_METHOD_LABEL, type TillPaymentMethod } from '@dine/shared';
 import { useState } from 'react';
 import { post } from '../../lib/api';
 import { withApproval, type Invoice } from '../../lib/billing';
-import { useMoney } from '../../lib/menu';
+import { useMoney, useTillMethods } from '../../lib/menu';
 import { Modal, inputCls } from '../ui';
 import { MoneyPad, paisaText, typedPaisa } from './MoneyPad';
 import { toast } from './Toasts';
@@ -18,9 +18,12 @@ export function RefundSheet(props: {
   const inv = props.invoice;
   const money = useMoney();
   const refundable = inv.paid - inv.refunded;
-  const firstMethod = inv.payments.find((p) => p.kind === 'PAYMENT')?.method ?? 'CASH';
+  const methods = useTillMethods();
+  const paidBy = inv.payments.find((p) => p.kind === 'PAYMENT')?.method;
+  // Back the way it came, when the till still takes that way; otherwise cash.
+  const firstMethod = methods.find((m) => m === paidBy) ?? 'CASH';
   const [text, setText] = useState(paisaText(refundable));
-  const [method, setMethod] = useState<PaymentMethod>(firstMethod);
+  const [method, setMethod] = useState<TillPaymentMethod>(firstMethod);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const amount = typedPaisa(text) ?? 0;
@@ -78,7 +81,7 @@ export function RefundSheet(props: {
       />
       <p className="mt-4 mb-2 text-sm font-bold">Give it back by</p>
       <div className="flex flex-wrap gap-2">
-        {PAYMENT_METHODS.map((m) => (
+        {methods.map((m) => (
           <button
             key={m}
             onClick={() => setMethod(m)}

@@ -77,7 +77,9 @@ describe('what a plan opens (Day 36)', () => {
 
 describe('the menu from a spreadsheet (Day 37)', () => {
   it('reads prices the way people write them', () => {
-    expect(readPrice(780)).toBe(78000);
+    expect(readPrice(8.95)).toBe(895);
+    expect(readPrice('£12.50')).toBe(1250);
+    expect(readPrice('1,250.00 GBP')).toBe(125000);
     expect(readPrice('Rs. 1,250/-')).toBe(125000);
     expect(readPrice('PKR 1,25,000')).toBe(12500000);
     expect(readPrice('99.5')).toBe(9950);
@@ -100,11 +102,11 @@ describe('the menu from a spreadsheet (Day 37)', () => {
     expect(dishes).toHaveLength(5);
     expect(dishes.find((d) => d.name === 'Chicken Karahi')).toMatchObject({
       category: 'Karahi',
-      pricePaisa: 150000,
+      pricePaisa: 1295,
       tags: ['SPICY', 'BESTSELLER'],
       sizes: [
-        { name: 'Half', pricePaisa: 150000 },
-        { name: 'Full', pricePaisa: 280000 },
+        { name: 'Half', pricePaisa: 1295 },
+        { name: 'Full', pricePaisa: 2295 },
       ],
     });
   });

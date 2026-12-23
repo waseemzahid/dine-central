@@ -14,7 +14,7 @@ export function typedPaisa(text: string): number | null {
 export const paisaText = (p: number) => (p % 100 === 0 ? String(p / 100) : (p / 100).toFixed(2));
 
 /**
- * A touch keypad for rupee amounts, with optional quick buttons (Exact, Rs 1,000, ...).
+ * A touch keypad for money amounts, with optional quick buttons (Exact, £20, ...).
  * The amount itself is shown by the caller.
  */
 export function MoneyPad(props: {

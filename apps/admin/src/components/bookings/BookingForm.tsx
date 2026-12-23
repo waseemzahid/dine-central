@@ -133,7 +133,7 @@ export function BookingForm(props: {
           <input
             value={f.guestPhone}
             onChange={set('guestPhone')}
-            placeholder="0300 1234567"
+            placeholder="07700 900123"
             className={inputCls}
           />
         </Field>

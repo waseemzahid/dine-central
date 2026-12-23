@@ -87,7 +87,7 @@ stockRouter.get('/alerts', async (req, res) => {
 /** ?from=2026-12-01&to=2026-12-11, both included, in the restaurant's time. */
 async function period(req: Request, restaurantId: string) {
   const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId } });
-  const tz = settings?.timezone ?? 'Asia/Karachi';
+  const tz = settings?.timezone ?? 'Europe/London';
   const to = String(req.query.to ?? today(tz));
   const from = String(req.query.from ?? to);
   const range = { gte: dayRange(from, tz).from, lt: dayRange(to, tz).to };

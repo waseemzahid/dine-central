@@ -285,13 +285,13 @@ describe('billing, payments, splits, receipts and the cash drawer (Days 11–15)
     cash.sales += 200000;
 
     const tooMuch = await post(t.cashier, `/api/invoices/${b.id}/payments`, {
-      method: 'JAZZCASH',
+      method: 'APPLE_PAY',
       amount: 150000,
     });
     expect(tooMuch.body.error.code).toBe('OVERPAY');
 
     const jazz = await post(t.cashier, `/api/invoices/${b.id}/payments`, {
-      method: 'JAZZCASH',
+      method: 'APPLE_PAY',
       amount: 100000,
       reference: 'JC-778812',
     });
@@ -302,7 +302,7 @@ describe('billing, payments, splits, receipts and the cash drawer (Days 11–15)
     expect(paid.balance).toBe(0);
     expect(paid.payments.map((p) => [p.method, p.amount])).toEqual([
       ['CASH', 200000],
-      ['JAZZCASH', 100000],
+      ['APPLE_PAY', 100000],
     ]);
     const order = await get(t.cashier, `/api/orders/${id}`);
     expect(order.body.status).toBe('PAID');
@@ -349,7 +349,7 @@ describe('billing, payments, splits, receipts and the cash drawer (Days 11–15)
       amount: 100,
     });
     expect(unpicked.body.error.code).toBe('PICK_SHARE');
-    const methods = ['CARD', 'JAZZCASH', 'EASYPAISA', 'CASH'] as const;
+    const methods = ['CARD', 'APPLE_PAY', 'GOOGLE_PAY', 'CASH'] as const;
     let last: Bill = b;
     for (const [i, s] of shares.entries()) {
       const res = await post(t.cashier, `/api/invoices/${b.id}/payments`, {
@@ -493,7 +493,7 @@ describe('billing, payments, splits, receipts and the cash drawer (Days 11–15)
       payOuts: cash.payOuts,
       expected,
     });
-    const jazz = live.modes.find((m: { method: string }) => m.method === 'JAZZCASH');
+    const jazz = live.modes.find((m: { method: string }) => m.method === 'APPLE_PAY');
     expect(jazz.received).toBeGreaterThanOrEqual(100000);
 
     // The cashier counts Rs 500 less than there should be.
