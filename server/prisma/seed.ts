@@ -263,7 +263,7 @@ async function main() {
 
   const restaurant = await prisma.restaurant.create({
     data: {
-      name: 'Dine Central Demo',
+      name: 'Demo Kitchen',
       slug: 'demo',
       phone: '020 7946 0000',
       address: '12 The Broadway, Southall',
