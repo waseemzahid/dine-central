@@ -2,6 +2,7 @@ import { overlaps } from '@dine/shared';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { create } from 'zustand';
 import { isUpcoming, time, type BookingCore, type TableRef } from './data';
+import { tr, dateLocale } from '../../lib/i18n';
 
 /**
  * Drag a booking to another time, day or table (Day 18). Works with a mouse or pen; on a touch
@@ -137,10 +138,10 @@ export function DragOverlay({ bookings }: { bookings: BookingCore[] }) {
         {b.guestName} · {b.partySize}
         <span className="block text-xs font-medium opacity-85">
           {!t
-            ? 'Drop on a day or table'
+            ? tr('Drop on a day or table')
             : clash
-              ? `${t.table!.label} is taken by ${clash.guestName}`
-              : `${t.start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time(t.start)} · ${t.table?.label ?? 'no table'}`}
+              ? tr('{0} is taken by {1}', [t.table!.label, clash.guestName])
+              : `${t.start.toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' })}, ${time(t.start)} · ${t.table?.label ?? 'no table'}`}
         </span>
       </div>
     </div>

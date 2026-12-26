@@ -25,6 +25,21 @@ export const FEATURES = [
     label: 'Revenue reports',
     hint: 'Trends, best sellers, food-cost %, peak hours, Excel and PDF export',
   },
+  {
+    key: 'socialPlanner',
+    label: 'Social media planner',
+    hint: 'Plan Instagram and Facebook posts with your dish photos, reminded on the day',
+  },
+  {
+    key: 'multiLocation',
+    label: 'Up to 3 locations',
+    hint: 'One owner login, a switcher between locations and combined sales',
+  },
+  {
+    key: 'multiLanguage',
+    label: 'Arabic, Urdu and Hindi',
+    hint: 'Till, kitchen, back office and the guest QR menu in four languages',
+  },
 ] as const;
 export type Feature = (typeof FEATURES)[number]['key'];
 export const FEATURE_KEYS = FEATURES.map((f) => f.key) as [Feature, ...Feature[]];
@@ -38,9 +53,14 @@ export const IN_EVERY_PLAN = [
   'Takeaway, delivery and riders',
   'Staff, roster and permissions',
   'QR menu and ordering from the table',
+  'Installs as an app on tablets, phones and computers',
 ] as const;
 
-export const TRIAL_DAYS = 14;
+/** The free trial: one month, everything included. */
+export const TRIAL_DAYS = 30;
+export const TRIAL_LABEL = '1 month';
+/** How many locations one Premium owner may run (the first one included). */
+export const MAX_LOCATIONS = 3;
 /** A paid plan that has run out keeps working this long, so a late transfer never stops a service. */
 export const GRACE_DAYS = 3;
 const DAY = 86_400_000;

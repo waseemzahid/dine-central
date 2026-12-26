@@ -10,6 +10,7 @@ import { Icon } from '../icons';
 import { Modal } from '../ui';
 import { BookingsView } from './BookingsView';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
@@ -19,25 +20,25 @@ export const STATE_LOOK: Record<
   { label: string; tile: string; plan: string; dot: string }
 > = {
   FREE: {
-    label: 'Free',
+    label: tr('Free'),
     tile: 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-400',
     plan: 'border-emerald-400 bg-white text-emerald-900',
     dot: 'bg-emerald-500',
   },
   OCCUPIED: {
-    label: 'Occupied',
+    label: tr('Occupied'),
     tile: 'border-red-300 bg-red-500 text-white shadow-[0_10px_24px_-12px_rgb(220_38_38/.8)]',
     plan: 'border-red-600 bg-red-500 text-white',
     dot: 'bg-red-500',
   },
   RESERVED: {
-    label: 'Reserved',
+    label: tr('Reserved'),
     tile: 'border-blue-300 bg-blue-50 text-blue-900 hover:border-blue-400',
     plan: 'border-blue-400 bg-blue-100 text-blue-950',
     dot: 'bg-blue-500',
   },
   BILL_PRINTED: {
-    label: 'Bill printed',
+    label: tr('Bill printed'),
     tile: 'border-amber-300 bg-amber-400 text-amber-950',
     plan: 'border-amber-500 bg-amber-400 text-amber-950',
     dot: 'bg-amber-400',
@@ -57,10 +58,12 @@ export function FloorView(props: {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-[26px] font-extrabold tracking-tight">Tables</h1>
-          <p className="text-sm text-muted">Live from every till · tap a table to open it</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight">{tr('Tables')}</h1>
+          <p className="text-sm text-muted">
+            {tr('Live from every till · tap a table to open it')}
+          </p>
         </div>
-        <div role="tablist" className="ml-auto flex rounded-full bg-sand p-1">
+        <div role="tablist" className="ms-auto flex rounded-full bg-sand p-1">
           {(
             [
               ['map', 'Table map'],
@@ -109,19 +112,23 @@ function TableMap({ onOpened }: { onOpened: () => void }) {
   const count = (s: TableState) => all.filter((t) => t.state === s).length;
 
   return (
-    <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pt-4 pr-2 pb-8">
-      <div className="flex flex-wrap gap-2" aria-label="Table counts">
+    <div className="-me-2 min-h-0 flex-1 overflow-y-auto pt-4 pe-2 pb-8">
+      <div className="flex flex-wrap gap-2" aria-label={tr('Table counts')}>
         {(Object.keys(STATE_LOOK) as TableState[]).map((s) => (
           <span
             key={s}
             className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold"
           >
             <span className={`size-2.5 rounded-full ${STATE_LOOK[s].dot}`} />
-            {STATE_LOOK[s].label}
+            {tr(STATE_LOOK[s].label)}
             <span className="num rounded-full bg-sand px-1.5 text-xs">{count(s)}</span>
           </span>
         ))}
-        <span className="ml-auto flex rounded-full bg-sand p-1" role="radiogroup" aria-label="View">
+        <span
+          className="ms-auto flex rounded-full bg-sand p-1"
+          role="radiogroup"
+          aria-label={tr('View')}
+        >
           {(['plan', 'list'] as const).map((v) => (
             <button
               key={v}
@@ -133,7 +140,7 @@ function TableMap({ onOpened }: { onOpened: () => void }) {
               }}
               className={`min-h-10 rounded-full px-4 text-sm font-bold ${look === v ? 'bg-white text-ink shadow-card' : 'text-muted'}`}
             >
-              {v === 'plan' ? 'Floor plan' : 'List'}
+              {v === 'plan' ? tr('Floor plan') : tr('List')}
             </button>
           ))}
         </span>
@@ -142,14 +149,14 @@ function TableMap({ onOpened }: { onOpened: () => void }) {
       {floor.isLoading && <div className="mt-6 h-64 animate-pulse rounded-3xl bg-white" />}
       {floor.data?.length === 0 && (
         <p className="mt-10 text-center text-muted">
-          No tables yet. An owner or manager adds them in Back office → Floor plan.
+          {tr('No tables yet. An owner or manager adds them in Back office → Floor plan.')}
         </p>
       )}
 
       {look === 'plan' && shown && (
         <>
           {floor.data!.length > 1 && (
-            <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Floors">
+            <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label={tr('Floors')}>
               {floor.data!.map((a) => {
                 const busy = a.tables.filter((t) => t.order).length;
                 const ready = a.tables.some((t) => t.order && t.order.readyCount > 0);
@@ -170,7 +177,10 @@ function TableMap({ onOpened }: { onOpened: () => void }) {
                       {busy}/{a.tables.length}
                     </span>
                     {ready && (
-                      <span className="size-2 rounded-full bg-emerald-500" title="Food is ready" />
+                      <span
+                        className="size-2 rounded-full bg-emerald-500"
+                        title={tr('Food is ready')}
+                      />
                     )}
                   </button>
                 );
@@ -251,7 +261,7 @@ function FloorPlan({ area, onTap }: { area: FloorArea; onTap: (t: FloorTable) =>
               style={at(z)}
               className={`absolute rounded-2xl border-2 border-dashed text-xs font-bold ${ZONE_TINT[i % ZONE_TINT.length]}`}
             >
-              <span className="pointer-events-none absolute top-1 left-1 z-10 max-w-[calc(100%-8px)] truncate rounded-full bg-white/80 px-2.5 py-0.5">
+              <span className="pointer-events-none absolute top-1 start-1 z-10 max-w-[calc(100%-8px)] truncate rounded-full bg-white/80 px-2.5 py-0.5">
                 {z.name}
               </span>
             </div>
@@ -261,7 +271,7 @@ function FloorPlan({ area, onTap }: { area: FloorArea; onTap: (t: FloorTable) =>
           ))}
           {!area.tables.length && (
             <p className="absolute inset-0 flex items-center justify-center text-muted">
-              No tables on this floor.
+              {tr('No tables on this floor.')}
             </p>
           )}
         </div>
@@ -293,7 +303,7 @@ function PlanTable(props: {
     <button
       onClick={props.onTap}
       data-state={t.state}
-      aria-label={`Table ${t.label}, ${look.label}`}
+      aria-label={tr('Table {0}, {1}', [t.label, look.label])}
       style={props.style}
       className="absolute transition active:scale-[.96]"
     >
@@ -322,17 +332,17 @@ function PlanTable(props: {
             fontSize: Math.min(20, Math.max(8, ((t.w - 0.9) * cell) / (t.label.length * 0.68))),
           }}
         >
-          {t.label}
+          {tr(t.label)}
         </span>
         {roomy && who && <span className="max-w-[86%] truncate text-[11px] font-bold">{who}</span>}
         <span
           className={`num font-semibold whitespace-nowrap opacity-85 ${roomy ? 'text-[11px]' : 'text-[10px] tracking-tight'}`}
         >
-          {time ?? (roomy ? `${t.capacity} seats` : t.capacity)}
+          {time ?? (roomy ? tr('{0} seats', [t.capacity]) : t.capacity)}
         </span>
       </span>
       {t.order && t.order.readyCount > 0 && (
-        <span className="absolute -top-1.5 -right-1.5 z-10 flex h-6 animate-pop items-center gap-1 rounded-full bg-emerald-600 px-2 text-[11px] font-bold text-white shadow ring-2 ring-white">
+        <span className="absolute -top-1.5 -end-1.5 z-10 flex h-6 animate-pop items-center gap-1 rounded-full bg-emerald-600 px-2 text-[11px] font-bold text-white shadow ring-2 ring-white">
           <Icon name="bell" size={11} /> {t.order.readyCount}
         </span>
       )}
@@ -347,11 +357,11 @@ function Tile({ table: t, onTap }: { table: FloorTable; onTap: () => void }) {
     <button
       onClick={onTap}
       data-state={t.state}
-      aria-label={`Table ${t.label}, ${look.label}`}
-      className={`relative flex min-h-[124px] flex-col rounded-3xl border-2 p-3.5 text-left transition active:scale-[.97] ${look.tile}`}
+      aria-label={tr('Table {0}, {1}', [t.label, look.label])}
+      className={`relative flex min-h-[124px] flex-col rounded-3xl border-2 p-3.5 text-start transition active:scale-[.97] ${look.tile}`}
     >
       <span className="flex items-start justify-between">
-        <span className="text-2xl leading-none font-extrabold">{t.label}</span>
+        <span className="text-2xl leading-none font-extrabold">{tr(t.label)}</span>
         <span className="flex items-center gap-1 text-xs font-semibold opacity-80">
           <Icon name="guests" size={13} />
           {t.capacity}
@@ -360,13 +370,15 @@ function Tile({ table: t, onTap }: { table: FloorTable; onTap: () => void }) {
       {t.order ? (
         <span className="mt-auto block text-sm">
           <span className="block font-bold">
-            #{t.order.orderNo} · {t.order.guests ?? '–'} guests
+            #{t.order.orderNo} · {t.order.guests ?? '–'} {tr('guests')}
           </span>
           <span className="block truncate text-xs opacity-90">
             {t.order.guestName ?? t.order.waiter.split(' ')[0]} · {since(t.order.since)}
           </span>
           {t.order.billTotal !== null && (
-            <span className="num block text-xs font-extrabold">{money(t.order.billTotal)} due</span>
+            <span className="num block text-xs font-extrabold">
+              {money(t.order.billTotal)} {tr('due')}
+            </span>
           )}
         </span>
       ) : t.reservation ? (
@@ -377,10 +389,10 @@ function Tile({ table: t, onTap }: { table: FloorTable; onTap: () => void }) {
           </span>
         </span>
       ) : (
-        <span className="mt-auto text-xs font-semibold opacity-70">Free</span>
+        <span className="mt-auto text-xs font-semibold opacity-70">{tr('Free')}</span>
       )}
       {t.order && t.order.readyCount > 0 && (
-        <span className="absolute -top-2 -right-2 flex h-6 animate-pop items-center gap-1 rounded-full bg-emerald-600 px-2 text-[11px] font-bold text-white shadow ring-2 ring-white">
+        <span className="absolute -top-2 -end-2 flex h-6 animate-pop items-center gap-1 rounded-full bg-emerald-600 px-2 text-[11px] font-bold text-white shadow ring-2 ring-white">
           <Icon name="bell" size={11} /> {t.order.readyCount}
         </span>
       )}
@@ -419,7 +431,9 @@ function TableActions(props: {
       if (
         cart.lines.length &&
         cart.orderId !== o.id &&
-        !confirm(`Add the ${cart.lines.length} new item(s) on the till to table ${t.label}?`)
+        !confirm(
+          tr('Add the {0} new item(s) on the till to table {1}?', [cart.lines.length, t.label]),
+        )
       )
         return;
       cart.attach(o);
@@ -436,7 +450,10 @@ function TableActions(props: {
     if (cart.orderId) cart.clear();
     cart.setOrderType('DINE_IN');
     cart.setTable({ id: t.id, label: t.label }, Math.min(t.capacity, 2));
-    toast({ text: `Table ${t.label}: add the dishes, then send to the kitchen`, tone: 'success' });
+    toast({
+      text: tr('Table {0}: add the dishes, then send to the kitchen', [t.label]),
+      tone: 'success',
+    });
     props.onOpened();
   }
 
@@ -446,7 +463,11 @@ function TableActions(props: {
     try {
       const res = await seat(t.reservation, t.id);
       toast({
-        text: `${res.reservation.guestName} seated at ${t.label} · order #${res.order.orderNo} open`,
+        text: tr('{0} seated at {1} · order #{2} open', [
+          res.reservation.guestName,
+          t.label,
+          res.order.orderNo,
+        ]),
         tone: 'success',
       });
       props.onOpened();
@@ -460,19 +481,23 @@ function TableActions(props: {
   const look = STATE_LOOK[t.state];
   return (
     <Modal
-      title={`Table ${t.label}`}
-      subtitle={`${look.label} · ${t.capacity} seats${props.place && ` · ${props.place}`}`}
+      title={tr('Table {0}', [t.label])}
+      subtitle={tr('{0} · {1} seats{2}', [
+        look.label,
+        t.capacity,
+        props.place && ` · ${props.place}`,
+      ])}
       onClose={props.onClose}
       width="max-w-md"
     >
       {t.order ? (
         <div className="space-y-3">
           <p className="rounded-2xl bg-cream p-4 text-sm">
-            Order <b>#{t.order.orderNo}</b> · {t.order.guests ?? '–'} guests · {t.order.waiter} ·{' '}
-            {since(t.order.since)} ago
+            {tr('Order')} <b>#{t.order.orderNo}</b> · {t.order.guests ?? '–'} {tr('guests ·')}{' '}
+            {t.order.waiter} · {since(t.order.since)} {tr('ago')}
             {t.order.status === 'BILLED' && (
               <span className="mt-1 block font-semibold text-amber-800">
-                Bill printed: waiting for payment
+                {tr('Bill printed: waiting for payment')}
               </span>
             )}
           </p>
@@ -482,7 +507,7 @@ function TableActions(props: {
             primary
             icon={t.order.status === 'BILLED' ? 'cash' : 'list'}
           >
-            {t.order.status === 'BILLED' ? 'Open the bill' : 'Open the order'}
+            {t.order.status === 'BILLED' ? tr('Open the bill') : tr('Open the order')}
           </Action>
         </div>
       ) : (
@@ -490,23 +515,23 @@ function TableActions(props: {
           {t.reservation && (
             <div className="rounded-2xl bg-blue-50 p-4 text-sm text-blue-900">
               <p className="font-bold">
-                {t.reservation.guestName} · {t.reservation.partySize} guests ·{' '}
+                {t.reservation.guestName} · {t.reservation.partySize} {tr('guests ·')}{' '}
                 {timeOf(t.reservation.startsAt)}
               </p>
               <p className="text-xs">
                 R-{String(t.reservation.code).padStart(4, '0')} ·{' '}
-                {t.reservation.status === 'PENDING' ? 'not confirmed yet' : 'confirmed'}
+                {t.reservation.status === 'PENDING' ? tr('not confirmed yet') : tr('confirmed')}
                 {t.reservation.notes ? ` · ${t.reservation.notes}` : ''}
               </p>
             </div>
           )}
           {t.reservation && (
             <Action busy={busy} onClick={seatBooking} primary icon="check">
-              Seat {t.reservation.guestName.split(' ')[0]} · opens the order
+              {tr('Seat')} {t.reservation.guestName.split(' ')[0]} {tr('· opens the order')}
             </Action>
           )}
           <Action busy={busy} onClick={walkIn} primary={!t.reservation} icon="plus">
-            {t.reservation ? 'Seat a walk-in instead' : 'Seat guests · new order'}
+            {t.reservation ? tr('Seat a walk-in instead') : tr('Seat guests · new order')}
           </Action>
         </div>
       )}

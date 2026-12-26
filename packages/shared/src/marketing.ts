@@ -157,9 +157,15 @@ export const updateTemplateSchema = templateSchema
 export const whatsappConnectSchema = z
   .object({
     /** From Meta: WhatsApp → API setup → Phone number ID. */
-    phoneNumberId: z.string().trim().regex(/^\d{5,25}$/, 'Phone number ID is digits only'),
+    phoneNumberId: z
+      .string()
+      .trim()
+      .regex(/^\d{5,25}$/, 'Phone number ID is digits only'),
     /** WhatsApp Business Account ID, needed to submit templates. */
-    wabaId: z.string().trim().regex(/^\d{5,25}$/, 'Business account ID is digits only'),
+    wabaId: z
+      .string()
+      .trim()
+      .regex(/^\d{5,25}$/, 'Business account ID is digits only'),
     /** A permanent System User token. Never sent back to any screen. */
     accessToken: z.string().trim().min(20).max(1000).optional(),
     /** Used by Meta to sign webhook calls; optional but recommended. */
@@ -169,7 +175,14 @@ export const whatsappConnectSchema = z
   .strict();
 export type WhatsAppConnectInput = z.input<typeof whatsappConnectSchema>;
 
-export const MESSAGE_STATUSES = ['QUEUED', 'SENT', 'DELIVERED', 'READ', 'FAILED', 'SKIPPED'] as const;
+export const MESSAGE_STATUSES = [
+  'QUEUED',
+  'SENT',
+  'DELIVERED',
+  'READ',
+  'FAILED',
+  'SKIPPED',
+] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 
 // ───────────────────────── Automations and campaigns (Day 34) ─────────────────────────
@@ -180,7 +193,11 @@ export const automationSettingsSchema = z
     remind2h: z.boolean(),
     feedbackEnabled: z.boolean(),
     /** Minutes after the bill is paid. */
-    feedbackDelayMin: z.number().int().min(10).max(24 * 60),
+    feedbackDelayMin: z
+      .number()
+      .int()
+      .min(10)
+      .max(24 * 60),
     birthdayEnabled: z.boolean(),
     winBackEnabled: z.boolean(),
   })

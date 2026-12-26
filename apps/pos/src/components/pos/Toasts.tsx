@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { Icon, type IconName } from '../icons';
+import { tr } from '../../lib/i18n';
 
 export type ToastTone = 'info' | 'success' | 'ready' | 'error';
 export interface Toast {
@@ -61,11 +62,11 @@ export function Toasts() {
                 }}
                 className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"
               >
-                {t.action.label}
+                {tr(t.action.label)}
               </button>
             )}
             <button
-              aria-label="Dismiss"
+              aria-label={tr('Dismiss')}
               onClick={() => dismiss(t.id)}
               className="rounded-full p-1 opacity-60 hover:opacity-100"
             >

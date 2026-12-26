@@ -19,12 +19,27 @@ const imageUrl = z
     'Image must be an uploaded file, a photo from the library or an https:// link',
   );
 
+/**
+ * Dish and category names in the other languages (Premium), typed by the owner. A blank one
+ * falls back to the English name.
+ */
+const inLanguage = z
+  .object({
+    name: z.string().trim().max(120).optional(),
+    description: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export const translationsSchema = z
+  .object({ ar: inLanguage.optional(), ur: inLanguage.optional(), hi: inLanguage.optional() })
+  .strict();
+
 // ───────────── Categories ─────────────
 
 export const createCategorySchema = z
   .object({
     name,
     sortOrder: z.number().int().min(0).optional(),
+    translations: translationsSchema.optional(),
   })
   .strict();
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
@@ -81,6 +96,8 @@ const itemFields = {
     .refine((t) => new Set(t).size === t.length, 'A tag is listed twice'),
   /** Add-on groups offered with this dish, in the order the till shows them. */
   modifierGroupIds: z.array(z.uuid()).max(10).refine(uniqueIds, 'An add-on group is listed twice'),
+  /** The name and description in Arabic, Urdu and Hindi (Premium). */
+  translations: translationsSchema,
 };
 
 export const createMenuItemSchema = z
@@ -94,6 +111,7 @@ export const createMenuItemSchema = z
     variants: true,
     tags: true,
     modifierGroupIds: true,
+    translations: true,
   })
   .strict();
 export type CreateMenuItemInput = z.infer<typeof createMenuItemSchema>;

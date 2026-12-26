@@ -1,10 +1,11 @@
-import { BUSINESS_TYPES, BUSINESS_TYPE_LABEL, TRIAL_DAYS, type BusinessType } from '@dine/shared';
+import { BUSINESS_TYPES, BUSINESS_TYPE_LABEL, TRIAL_LABEL, type BusinessType } from '@dine/shared';
 import { useState, type InputHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 import { post } from '../lib/api';
 import { useSession, type Session } from '../lib/session';
 import { BrandPanel } from './LoginPage';
 import { Logo } from '../components/Logo';
+import { tr } from '../lib/i18n';
 
 /** A new restaurant opens its own account (Day 37), then goes straight to the setup wizard. */
 export function SignupPage() {
@@ -65,10 +66,13 @@ export function SignupPage() {
         >
           <Logo className="h-11 lg:hidden" />
           <h1 className="mt-4 text-[28px] leading-tight font-extrabold tracking-tight lg:mt-0">
-            Open your account
+            {tr('Open your account')}
           </h1>
-          <p className="mt-1 text-muted">Free for {TRIAL_DAYS} days, everything included.</p>
-          <div role="radiogroup" aria-label="Type" className="mt-6 grid grid-cols-2 gap-2">
+          <p className="mt-1 text-muted">
+            {tr('Free for')} {TRIAL_LABEL}
+            {tr(', everything included.')}
+          </p>
+          <div role="radiogroup" aria-label={tr('Type')} className="mt-6 grid grid-cols-2 gap-2">
             {BUSINESS_TYPES.map((t) => (
               <button
                 type="button"
@@ -82,7 +86,7 @@ export function SignupPage() {
                     : 'border-line bg-white text-muted hover:border-stone-300'
                 }`}
               >
-                {BUSINESS_TYPE_LABEL[t]}
+                {tr(BUSINESS_TYPE_LABEL[t])}
               </button>
             ))}
           </div>
@@ -110,12 +114,12 @@ export function SignupPage() {
             disabled={busy}
             className="mt-5 min-h-13 w-full rounded-2xl bg-brand-600 font-bold text-white shadow-ember transition hover:bg-brand-700 disabled:opacity-50"
           >
-            {busy ? 'Opening…' : 'Start free'}
+            {busy ? tr('Opening…') : tr('Start free')}
           </button>
           <p className="mt-5 text-center text-sm text-muted">
-            Already have an account?{' '}
+            {tr('Already have an account?')}{' '}
             <Link to="/login" className="font-bold text-brand-600">
-              Sign in
+              {tr('Sign in')}
             </Link>
           </p>
         </form>

@@ -22,6 +22,9 @@ import { api, del, patch, post } from '../../lib/api';
 import { keys } from '../../lib/menuData';
 import type { Category } from '../../lib/types';
 import { Icon } from '../icons';
+import { tr } from '../../lib/i18n';
+import { btn, Modal } from '../ui';
+import { cleanTranslations, TranslationsFields, useLanguagesOn } from './Translations';
 
 /**
  * Category list with drag-to-sort (Day 5). Works with mouse, touch (press and hold) and
@@ -77,15 +80,15 @@ export function CategoryPanel(props: {
 
   return (
     <aside className="h-fit rounded-3xl border border-line bg-white p-3 shadow-card">
-      <h3 className="px-3 pt-2 pb-3 text-[15px] font-bold">Categories</h3>
+      <h3 className="px-3 pt-2 pb-3 text-[15px] font-bold">{tr('Categories')}</h3>
 
       <button
         onClick={() => props.onSelect(null)}
-        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[15px] transition ${
+        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-start text-[15px] transition ${
           props.selectedId === null ? 'bg-brand-50 font-semibold text-brand-700' : 'hover:bg-sand'
         }`}
       >
-        All dishes
+        {tr('All dishes')}
         <span className="num text-sm text-muted">{props.totalDishes}</span>
       </button>
 
@@ -125,15 +128,15 @@ export function CategoryPanel(props: {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setAdding(false)}
-            placeholder="e.g. Karahi"
-            aria-label="New category name"
+            placeholder={tr('e.g. Karahi')}
+            aria-label={tr('New category name')}
             className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
           />
           <button
             disabled={add.isPending || !newName.trim()}
             className="rounded-xl bg-brand-600 px-3.5 text-sm font-semibold text-white disabled:opacity-40"
           >
-            Add
+            {tr('Add')}
           </button>
         </form>
       ) : (
@@ -141,11 +144,13 @@ export function CategoryPanel(props: {
           onClick={() => setAdding(true)}
           className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-200 py-2.5 text-sm font-semibold text-brand-600 transition hover:border-brand-400 hover:bg-brand-50"
         >
-          <Icon name="plus" size={16} /> Add category
+          <Icon name="plus" size={16} /> {tr('Add category')}
         </button>
       )}
       {props.categories.length > 1 && (
-        <p className="mt-3 px-3 pb-1 text-xs text-muted">Drag ⠿ to change the order on the till.</p>
+        <p className="mt-3 px-3 pb-1 text-xs text-muted">
+          {tr('Drag ⠿ to change the order on the till.')}
+        </p>
       )}
     </aside>
   );
@@ -161,6 +166,8 @@ function CategoryRow(props: {
   const { category: c } = props;
   const qc = useQueryClient();
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [languages, setLanguages] = useState(false);
+  const languagesOn = useLanguagesOn();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: c.id,
   });
@@ -190,7 +197,7 @@ function CategoryRow(props: {
       <button
         {...attributes}
         {...listeners}
-        aria-label={`Move ${c.name}`}
+        aria-label={tr('Move {0}', [c.name])}
         className="cursor-grab touch-none rounded-lg p-1.5 text-stone-300 hover:text-muted active:cursor-grabbing"
       >
         <Icon name="grip" size={16} strokeWidth={3} />
@@ -201,40 +208,49 @@ function CategoryRow(props: {
             e.preventDefault();
             if (renaming.trim()) rename.mutate(renaming.trim());
           }}
-          className="flex flex-1 gap-1 py-1 pr-1"
+          className="flex flex-1 gap-1 py-1 pe-1"
         >
           <input
             autoFocus
             value={renaming}
             onChange={(e) => setRenaming(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
-            aria-label="Category name"
+            aria-label={tr('Category name')}
             className="min-w-0 flex-1 rounded-lg border border-brand-300 px-2 py-1.5 outline-none focus:ring-4 focus:ring-brand-100"
           />
-          <button className="px-2 text-sm font-semibold text-brand-600">Save</button>
+          <button className="px-2 text-sm font-semibold text-brand-600">{tr('Save')}</button>
         </form>
       ) : (
         <>
           <button
             onClick={props.onSelect}
-            className={`flex flex-1 items-center justify-between rounded-xl py-2.5 pr-3 pl-1 text-left text-[15px] transition ${
+            className={`flex flex-1 items-center justify-between rounded-xl py-2.5 pe-3 ps-1 text-start text-[15px] transition ${
               props.selected ? 'bg-brand-50 font-semibold text-brand-700' : 'hover:bg-sand'
             }`}
           >
             <span className="truncate">{c.name}</span>
             <span className="num text-sm text-muted group-hover:invisible">{c.itemCount}</span>
           </button>
-          <div className="invisible absolute right-1 flex gap-0.5 group-hover:visible">
+          <div className="invisible absolute end-1 flex gap-0.5 group-hover:visible">
             <button
-              title="Rename"
+              title={tr('Rename')}
               onClick={() => setRenaming(c.name)}
               className="rounded-lg p-1.5 text-muted hover:bg-white hover:text-ink"
             >
               <Icon name="pencil" size={15} />
             </button>
+            {languagesOn && (
+              <button
+                title={tr('Name in other languages')}
+                onClick={() => setLanguages(true)}
+                className="rounded-lg p-1.5 text-muted hover:bg-white hover:text-ink"
+              >
+                <Icon name="globe" size={15} />
+              </button>
+            )}
             <button
-              title="Remove"
-              onClick={() => confirm(`Remove the category “${c.name}”?`) && remove.mutate()}
+              title={tr('Remove')}
+              onClick={() => confirm(tr('Remove the category “{0}”?', [c.name])) && remove.mutate()}
               className="rounded-lg p-1.5 text-muted hover:bg-white hover:text-red-600"
             >
               <Icon name="trash" size={15} />
@@ -242,6 +258,41 @@ function CategoryRow(props: {
           </div>
         </>
       )}
+      {languages && <CategoryLanguages category={c} onClose={() => setLanguages(false)} />}
     </li>
+  );
+}
+
+/** The category's name in Arabic, Urdu and Hindi (Premium). */
+function CategoryLanguages(props: { category: Category; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [value, setValue] = useState(props.category.translations ?? {});
+  const save = useMutation({
+    mutationFn: () =>
+      patch(`/menu/categories/${props.category.id}`, { translations: cleanTranslations(value) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.categories });
+      props.onClose();
+    },
+  });
+  return (
+    <Modal
+      title={tr('Name in other languages')}
+      subtitle={props.category.name}
+      onClose={props.onClose}
+      footer={
+        <>
+          {save.error && <p className="me-auto text-sm text-red-600">{tr(save.error.message)}</p>}
+          <button onClick={props.onClose} className={btn.ghost}>
+            {tr('Cancel')}
+          </button>
+          <button onClick={() => save.mutate()} disabled={save.isPending} className={btn.primary}>
+            {tr('Save')}
+          </button>
+        </>
+      }
+    >
+      <TranslationsFields value={value} onChange={setValue} />
+    </Modal>
   );
 }

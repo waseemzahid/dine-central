@@ -46,7 +46,12 @@ const paths = {
   sparkle: 'M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z',
   chevronDown: 'm6 9 6 6 6-6',
   chevronRight: 'm9 6 6 6-6 6',
+  chevronLeft: 'm15 6-6 6 6 6',
+  megaphone:
+    'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  globe:
+    'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9M12 3C9.5 5.7 8.2 8.7 8.2 12s1.3 6.3 3.8 9',
   card: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20M6 15h4',
   upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
   download: 'M12 4v12M7 11l5 5 5-5M4 16v4h16v-4',
@@ -56,6 +61,16 @@ const paths = {
 } as const;
 
 export type IconName = keyof typeof paths;
+
+/** Arrows point the way the page reads, so they turn round in Arabic and Urdu. */
+const FLIP = new Set<string>([
+  'chevronLeft',
+  'chevronRight',
+  'arrowLeft',
+  'arrowRight',
+  'send',
+  'logout',
+]);
 
 export function Icon({
   name,
@@ -74,6 +89,7 @@ export function Icon({
       strokeLinejoin="round"
       aria-hidden
       {...props}
+      className={FLIP.has(name) ? `rtl:-scale-x-100 ${props.className ?? ''}` : props.className}
     >
       <path d={paths[name]} />
     </svg>

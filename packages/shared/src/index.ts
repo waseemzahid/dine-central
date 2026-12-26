@@ -22,3 +22,5 @@ export * from './qr-menu.js';
 export * from './subscription.js';
 export * from './menu-import.js';
 export * from './onboarding.js';
+export * from './social.js';
+export * from './i18n/index.js';

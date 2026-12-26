@@ -2,6 +2,7 @@ import type { Access, InvoiceStatus, OrderType, PaymentMethod, Permission } from
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { ApiError, api } from './api';
+import { setLanguagesAllowed } from './i18n';
 import { useSession } from './session';
 
 /** GET /api/invoices/:id */
@@ -189,7 +190,11 @@ export function useMe() {
   const userId = useSession((s) => s.session?.user.id);
   return useQuery({
     queryKey: ['me', userId],
-    queryFn: () => api<{ permissions: Permission[]; access: Access }>('/auth/me'),
+    queryFn: async () => {
+      const me = await api<{ permissions: Permission[]; access: Access }>('/auth/me');
+      setLanguagesAllowed(me.access.features.includes('multiLanguage'));
+      return me;
+    },
     enabled: !!userId,
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,

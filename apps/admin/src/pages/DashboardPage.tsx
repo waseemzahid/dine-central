@@ -15,6 +15,7 @@ import { api } from '../lib/api';
 import { useCan, useMe } from '../lib/me';
 import { useMoney } from '../lib/menuData';
 import { useSession } from '../lib/session';
+import { tr } from '../lib/i18n';
 
 interface Dashboard {
   date: string;
@@ -67,22 +68,22 @@ interface Dashboard {
 /** The same colours as the map on the till. */
 const TABLE_LOOK: Record<TableState, { label: string; tile: string; dot: string }> = {
   FREE: {
-    label: 'Free',
+    label: tr('Free'),
     tile: 'border-emerald-200 bg-emerald-50 text-emerald-900',
     dot: 'bg-emerald-500',
   },
   OCCUPIED: {
-    label: 'Occupied',
+    label: tr('Occupied'),
     tile: 'border-red-600 bg-red-600 text-white',
     dot: 'bg-red-600',
   },
   RESERVED: {
-    label: 'Reserved',
+    label: tr('Reserved'),
     tile: 'border-blue-300 bg-blue-50 text-blue-900',
     dot: 'bg-blue-500',
   },
   BILL_PRINTED: {
-    label: 'Bill out',
+    label: tr('Bill out'),
     tile: 'border-amber-400 bg-amber-400 text-amber-950',
     dot: 'bg-amber-400',
   },
@@ -113,9 +114,12 @@ export function DashboardPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-brand-600">
-            {d ? dayText(d.date, { weekday: 'long' }) : 'Dashboard'}
+            {d ? dayText(d.date, { weekday: 'long' }) : tr('Dashboard')}
           </p>
-          <h1 className="text-3xl font-extrabold tracking-tight">Today{name && `, ${name}`}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            {tr('Today')}
+            {name && `, ${name}`}
+          </h1>
         </div>
         {d && <Freshness at={q.dataUpdatedAt} failing={!!q.error} />}
       </div>
@@ -127,7 +131,7 @@ export function DashboardPage() {
           {s && (
             <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
               <section className="rounded-[28px] bg-espresso p-6 text-white shadow-card">
-                <p className="text-sm font-semibold text-stone-300">Net sales</p>
+                <p className="text-sm font-semibold text-stone-300">{tr('Net sales')}</p>
                 <p
                   className="mt-1 text-[44px] leading-none font-extrabold tracking-tight sm:text-[56px]"
                   data-testid="sales"
@@ -138,49 +142,57 @@ export function DashboardPage() {
                   <Change
                     now={s.total}
                     before={s.yesterday.total}
-                    than="than yesterday by this time"
+                    than={tr('than yesterday by this time')}
                     dark
                   />
                 </p>
                 <dl className="num mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-4 text-sm">
                   {modes.map((m) => (
                     <div key={m.method}>
-                      <dt className="text-stone-400">{PAYMENT_METHOD_LABEL[m.method]}</dt>
+                      <dt className="text-stone-400">{tr(PAYMENT_METHOD_LABEL[m.method])}</dt>
                       <dd className="font-bold">{money(m.net)}</dd>
                     </div>
                   ))}
-                  {!modes.length && <p className="text-stone-400">No money taken yet today.</p>}
+                  {!modes.length && (
+                    <p className="text-stone-400">{tr('No money taken yet today.')}</p>
+                  )}
                 </dl>
               </section>
               <dl className="grid grid-cols-2 gap-4">
                 <Tile
-                  label="Bills paid"
+                  label={tr('Bills paid')}
                   value={String(s.bills)}
                   testId="bills"
-                  sub={`${s.openOrders} order${s.openOrders === 1 ? '' : 's'} open`}
+                  sub={tr(s.openOrders === 1 ? '{0} order open' : '{0} orders open', [
+                    s.openOrders,
+                  ])}
                 />
                 <Tile
-                  label="Guests served"
+                  label={tr('Guests served')}
                   value={String(s.guests)}
                   testId="guests"
-                  sub={`${d.bookings} booking${d.bookings === 1 ? '' : 's'} to come`}
+                  sub={tr(d.bookings === 1 ? '{0} booking to come' : '{0} bookings to come', [
+                    d.bookings,
+                  ])}
                 />
-                <Tile label="Average bill" value={money(s.averageTicket)} testId="average" />
+                <Tile label={tr('Average bill')} value={money(s.averageTicket)} testId="average" />
                 <Tile
-                  label="Not paid yet"
+                  label={tr('Not paid yet')}
                   value={money(s.unpaidTotal)}
-                  sub={`${s.unpaidBills} bill${s.unpaidBills === 1 ? '' : 's'} printed`}
+                  sub={tr(s.unpaidBills === 1 ? '{0} bill printed' : '{0} bills printed', [
+                    s.unpaidBills,
+                  ])}
                 />
               </dl>
             </div>
           )}
 
-          <Card title="Tables" note={`${busy} of ${tables.length} in use`}>
+          <Card title={tr('Tables')} note={tr('{0} of {1} in use', [busy, tables.length])}>
             <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {(Object.keys(TABLE_LOOK) as TableState[]).map((k) => (
                 <li key={k} className="flex items-center gap-1.5">
                   <span className={`size-2.5 rounded-full ${TABLE_LOOK[k].dot}`} />
-                  {TABLE_LOOK[k].label}
+                  {tr(TABLE_LOOK[k].label)}
                   <b className="num">{tables.filter((t) => t.state === k).length}</b>
                 </li>
               ))}
@@ -198,9 +210,9 @@ export function DashboardPage() {
               ))}
               {!tables.length && (
                 <p className="text-muted">
-                  Set up your tables under{' '}
+                  {tr('Set up your tables under')}{' '}
                   <Link to="/reservations" className="font-semibold text-brand-600">
-                    Reservations
+                    {tr('Reservations')}
                   </Link>
                   .
                 </p>
@@ -210,11 +222,11 @@ export function DashboardPage() {
 
           <div className="grid gap-5 lg:grid-cols-3">
             <Card
-              title="Kitchen"
+              title={tr('Kitchen')}
               note={
                 d.kitchen.oldestMin === null
-                  ? 'Nothing waiting'
-                  : `Oldest ticket ${d.kitchen.oldestMin} min`
+                  ? tr('Nothing waiting')
+                  : tr('Oldest ticket {0} min', [d.kitchen.oldestMin])
               }
             >
               <Steps
@@ -226,14 +238,14 @@ export function DashboardPage() {
               />
               {d.kitchen.late > 0 && (
                 <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
-                  {d.kitchen.late} running late (over 15 min)
+                  {d.kitchen.late} {tr('running late (over 15 min)')}
                 </p>
               )}
             </Card>
             <Card
-              title="Takeaway and delivery"
-              note={`${d.delivery.done} handed over today`}
-              action={<Link to="/delivery">Open</Link>}
+              title={tr('Takeaway and delivery')}
+              note={tr('{0} handed over today', [d.delivery.done])}
+              action={<Link to="/delivery">{tr('Open')}</Link>}
             >
               <Steps
                 steps={[
@@ -245,13 +257,13 @@ export function DashboardPage() {
               />
             </Card>
             <Card
-              title="At work now"
+              title={tr('At work now')}
               count={d.atWork.length}
-              action={can('staff.manage') && <Link to="/staff?tab=attendance">Hours</Link>}
+              action={can('staff.manage') && <Link to="/staff?tab=attendance">{tr('Hours')}</Link>}
             >
               {!d.atWork.length && (
                 <p className="text-sm text-muted">
-                  Nobody is clocked in. Staff clock in with their PIN on the sign-in page.
+                  {tr('Nobody is clocked in. Staff clock in with their PIN on the sign-in page.')}
                 </p>
               )}
               <ul className="divide-y divide-line text-sm">
@@ -261,7 +273,9 @@ export function DashboardPage() {
                       <b>{w.name}</b>{' '}
                       <span className="text-muted">{ROLE_LABEL[w.role] ?? w.role}</span>
                     </span>
-                    <span className="num text-muted">since {timeText(w.since)}</span>
+                    <span className="num text-muted">
+                      {tr('since')} {timeText(w.since)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -291,7 +305,7 @@ function Freshness({ at, failing }: { at: number; failing: boolean }) {
       <span
         className={`size-1.5 rounded-full ${old ? 'bg-amber-500' : 'animate-pulse bg-emerald-500'}`}
       />
-      {old ? `From ${timeText(new Date(at).toISOString())}` : 'Live'}
+      {old ? tr('From {0}', [timeText(new Date(at).toISOString())]) : tr('Live')}
     </span>
   );
 }
@@ -324,11 +338,11 @@ function TableTile({ table: t }: { table: Dashboard['floor'][number]['tables'][n
       className={`rounded-2xl border px-3 py-2 ${look.tile}`}
     >
       <p className="flex items-baseline justify-between text-base font-extrabold">
-        {t.label}
+        {tr(t.label)}
         {!!t.order?.guests && (
           <span
             className="num flex items-center gap-0.5 text-xs font-semibold"
-            aria-label={`${t.order.guests} guests`}
+            aria-label={tr('{0} guests', [t.order.guests])}
           >
             <Icon name="guests" size={12} />
             {t.order.guests}
@@ -336,7 +350,7 @@ function TableTile({ table: t }: { table: Dashboard['floor'][number]['tables'][n
         )}
       </p>
       <p className="num truncate text-xs">{detail}</p>
-      <p className="sr-only">{look.label}</p>
+      <p className="sr-only">{tr(look.label)}</p>
     </li>
   );
 }
@@ -362,11 +376,11 @@ function StockCards() {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <Card
-        title="Low stock"
+        title={tr('Low stock')}
         count={a.low.length}
-        action={<Link to="/inventory?tab=purchases&new=order">Order more</Link>}
+        action={<Link to="/inventory?tab=purchases&new=order">{tr('Order more')}</Link>}
       >
-        {a.low.length === 0 && <p className="text-muted">Nothing is low.</p>}
+        {a.low.length === 0 && <p className="text-muted">{tr('Nothing is low.')}</p>}
         <ul className="num divide-y divide-line text-sm">
           {a.low.slice(0, 8).map((i) => (
             <li key={i.id} className="flex items-center gap-3 py-2.5">
@@ -374,7 +388,7 @@ function StockCards() {
                 <b className="block truncate">{i.name}</b>
                 <span className={i.stock < 0 ? 'font-bold text-red-600' : 'text-muted'}>
                   {showAmount(i.stock, i.unit)}
-                  {i.lowStock !== null && ` · warn at ${showAmount(i.lowStock, i.unit)}`}
+                  {i.lowStock !== null && tr(' · warn at {0}', [showAmount(i.lowStock, i.unit)])}
                 </span>
               </span>
               <StatePill item={i} />
@@ -383,14 +397,15 @@ function StockCards() {
         </ul>
         {a.low.length > 8 && (
           <Link to="/inventory" className="text-sm font-semibold text-brand-600">
-            and {a.low.length - 8} more
+            {tr('and')} {a.low.length - 8} {tr('more')}
           </Link>
         )}
       </Card>
-      <Card title="Expiring soon" count={a.expiring.length}>
+      <Card title={tr('Expiring soon')} count={a.expiring.length}>
         {a.expiring.length === 0 && (
           <p className="text-muted">
-            Nothing expires in the next {a.warnDays} days. Dates come from the goods you receive.
+            {tr('Nothing expires in the next')} {a.warnDays}{' '}
+            {tr('days. Dates come from the goods you receive.')}
           </p>
         )}
         <Expiring lots={a.expiring} />

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { uploadImage } from '../../lib/api';
 import { Icon } from '../icons';
 import { DishArt, Modal } from '../ui';
+import { tr } from '../../lib/i18n';
 
 /** Photo slot: shows the photo or the plate art; upload one, or pick from the app's library. */
 export function PhotoPicker(props: {
@@ -43,7 +44,7 @@ export function PhotoPicker(props: {
       <div className="space-y-2">
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold transition hover:bg-sand">
           <Icon name="image" size={16} />
-          {uploading ? 'Uploading…' : props.imageUrl ? 'Change photo' : 'Upload photo'}
+          {uploading ? tr('Uploading…') : props.imageUrl ? tr('Change photo') : tr('Upload photo')}
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -56,7 +57,7 @@ export function PhotoPicker(props: {
           onClick={() => setLibrary(true)}
           className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold transition hover:bg-sand"
         >
-          <Icon name="layers" size={16} /> Photo library
+          <Icon name="layers" size={16} /> {tr('Photo library')}
         </button>
         {props.imageUrl ? (
           <button
@@ -64,7 +65,7 @@ export function PhotoPicker(props: {
             onClick={() => props.onChange(null)}
             className="block text-xs font-semibold text-muted hover:text-red-600"
           >
-            Remove photo
+            {tr('Remove photo')}
           </button>
         ) : suggested ? (
           <button
@@ -73,10 +74,10 @@ export function PhotoPicker(props: {
             className="flex items-center gap-2 text-xs font-semibold text-brand-600 hover:underline"
           >
             <img src={suggested} alt="" className="h-9 w-12 rounded-lg object-cover" />
-            Use this photo
+            {tr('Use this photo')}
           </button>
         ) : (
-          <p className="text-xs text-muted">JPG, PNG or WebP, up to 2 MB</p>
+          <p className="text-xs text-muted">{tr('JPG, PNG or WebP, up to 2 MB')}</p>
         )}
       </div>
       {library && (
@@ -107,8 +108,8 @@ function PhotoLibrary(props: { onClose: () => void; onPick: (url: string) => voi
   }, [onClose]);
   return createPortal(
     <Modal
-      title="Photo library"
-      subtitle="Real food photos, free to use. Your own photos sell your dishes best."
+      title={tr('Photo library')}
+      subtitle={tr('Real food photos, free to use. Your own photos sell your dishes best.')}
       onClose={props.onClose}
       width="max-w-3xl"
     >
@@ -118,7 +119,7 @@ function PhotoLibrary(props: { onClose: () => void; onPick: (url: string) => voi
             <button
               type="button"
               onClick={() => props.onPick(dishPhotoUrl(p.slug))}
-              className="block w-full rounded-2xl text-left outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
+              className="block w-full rounded-2xl text-start outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
             >
               <img
                 src={dishPhotoUrl(p.slug)}
@@ -126,7 +127,7 @@ function PhotoLibrary(props: { onClose: () => void; onPick: (url: string) => voi
                 loading="lazy"
                 className="aspect-[4/3] w-full rounded-2xl object-cover transition hover:brightness-105"
               />
-              <span className="mt-1.5 block text-sm font-bold">{p.label}</span>
+              <span className="mt-1.5 block text-sm font-bold">{tr(p.label)}</span>
             </button>
             <p className="truncate text-[11px] text-muted" title={p.title}>
               <a href={p.source} target="_blank" rel="noreferrer" className="hover:underline">
@@ -141,7 +142,7 @@ function PhotoLibrary(props: { onClose: () => void; onPick: (url: string) => voi
         ))}
       </ul>
       <p className="mt-5 text-xs text-muted">
-        Photos by the people named under them, cropped to fit, each under the licence shown.
+        {tr('Photos by the people named under them, cropped to fit, each under the licence shown.')}
       </p>
     </Modal>,
     document.body,

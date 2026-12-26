@@ -5,6 +5,7 @@ import { useMe } from '../lib/me';
 import { useSession } from '../lib/session';
 import { Icon } from './icons';
 import { btn } from './ui';
+import { tr } from '../lib/i18n';
 
 /** Parts of the plan that show on many screens (Day 36). */
 
@@ -19,7 +20,7 @@ export const StateBadge = ({ state }: { state: Access['state'] }) => (
   <span
     className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${STATE_LOOK[state]}`}
   >
-    {SUBSCRIPTION_STATE_LABEL[state]}
+    {tr(SUBSCRIPTION_STATE_LABEL[state])}
   </span>
 );
 
@@ -39,7 +40,7 @@ export function PlanBanner() {
       <span className="min-w-0 flex-1">{text}</span>
       {action && (
         <Link to={action.to} className="font-bold whitespace-nowrap underline underline-offset-4">
-          {action.label}
+          {tr(action.label)}
         </Link>
       )}
     </div>
@@ -62,7 +63,7 @@ export function PlanBanner() {
   if (!me.onboarded && owner)
     return line('bg-ink text-white', 'Your restaurant is not set up yet.', {
       to: '/setup',
-      label: 'Continue setup',
+      label: tr('Continue setup'),
     });
   if (a.daysLeft !== null && a.daysLeft <= (a.state === 'TRIAL' ? 14 : 7))
     return line(
@@ -87,14 +88,14 @@ export function Gate({ feature, children }: { feature: Feature; children: ReactN
       <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-brand-100 text-brand-600">
         <Icon name="lock" size={28} />
       </span>
-      <h1 className="mt-5 text-2xl font-extrabold tracking-tight">{f.label}</h1>
-      <p className="mt-2 text-muted">{f.hint}.</p>
+      <h1 className="mt-5 text-2xl font-extrabold tracking-tight">{tr(f.label)}</h1>
+      <p className="mt-2 text-muted">{tr(f.hint)}.</p>
       <p className="mt-4 text-sm">
-        This is not in your {me.access.plan?.name} plan. Anything you entered before is kept and
-        comes back when you upgrade.
+        {tr('This is not in your')} {me.access.plan?.name}{' '}
+        {tr('plan. Anything you entered before is kept and comes back when you upgrade.')}
       </p>
       <Link to="/plan" className={`${btn.primary} mt-6`}>
-        See plans
+        {tr('See plans')}
       </Link>
     </section>
   );

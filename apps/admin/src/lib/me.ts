@@ -1,6 +1,7 @@
 import type { Access, Feature, Permission } from '@dine/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
+import { setLanguagesAllowed } from './i18n';
 import { useSession } from './session';
 
 export interface Me {
@@ -15,7 +16,11 @@ export function useMe() {
   const userId = useSession((s) => s.session?.user.id);
   return useQuery({
     queryKey: ['me', userId],
-    queryFn: () => api<Me>('/auth/me'),
+    queryFn: async () => {
+      const me = await api<Me>('/auth/me');
+      setLanguagesAllowed(me.access.features.includes('multiLanguage'));
+      return me;
+    },
     enabled: !!userId,
     staleTime: 60_000,
   });

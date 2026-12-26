@@ -13,6 +13,8 @@ import type { MenuItem } from '../../lib/types';
 import { Icon } from '../icons';
 import { btn, Field, inputBase, inputCls, Modal, TagPill, Toggle } from '../ui';
 import { PhotoPicker } from './PhotoPicker';
+import { tr } from '../../lib/i18n';
+import { cleanTranslations, TranslationsFields, useLanguagesOn } from './Translations';
 
 type TaxChoice = 'follow' | 'inclusive' | 'exclusive';
 interface SizeRow {
@@ -46,6 +48,8 @@ export function DishForm(props: {
   const [name, setName] = useState(item?.name ?? '');
   const [categoryId, setCategoryId] = useState(item?.categoryId ?? props.defaultCategoryId);
   const [description, setDescription] = useState(item?.description ?? '');
+  const languagesOn = useLanguagesOn();
+  const [translations, setTranslations] = useState(item?.translations ?? {});
   const [price, setPrice] = useState(item ? toRupeesText(item.pricePaisa) : '');
   const [tax, setTax] = useState<TaxChoice>(
     item?.taxInclusive == null ? 'follow' : item.taxInclusive ? 'inclusive' : 'exclusive',
@@ -106,6 +110,7 @@ export function DishForm(props: {
         variants,
         tags,
         modifierGroupIds: groupIds,
+        ...(languagesOn ? { translations: cleanTranslations(translations) } : {}),
       });
     } catch (err) {
       setError((err as Error).message);
@@ -123,11 +128,11 @@ export function DishForm(props: {
 
   return (
     <Modal
-      title={item ? `Edit ${item.name}` : 'Add a dish'}
+      title={item ? tr('Edit {0}', [item.name]) : tr('Add a dish')}
       subtitle={
         item
-          ? 'Changes reach every till straight away.'
-          : 'It shows on the till as soon as you save.'
+          ? tr('Changes reach every till straight away.')
+          : tr('It shows on the till as soon as you save.')
       }
       onClose={props.onClose}
       width="max-w-2xl"
@@ -136,17 +141,19 @@ export function DishForm(props: {
           {item && (
             <button
               type="button"
-              onClick={() => confirm(`Remove “${item.name}” from the menu?`) && remove.mutate()}
+              onClick={() =>
+                confirm(tr('Remove “{0}” from the menu?', [item.name])) && remove.mutate()
+              }
               className={`${btn.ghost} text-red-600 hover:bg-red-50 hover:text-red-700`}
             >
-              <Icon name="trash" size={16} /> Remove
+              <Icon name="trash" size={16} /> {tr('Remove')}
             </button>
           )}
-          <button type="button" onClick={props.onClose} className={`${btn.ghost} ml-auto`}>
-            Cancel
+          <button type="button" onClick={props.onClose} className={`${btn.ghost} ms-auto`}>
+            {tr('Cancel')}
           </button>
           <button form="dish-form" disabled={save.isPending || busy} className={btn.primary}>
-            {save.isPending ? 'Saving…' : item ? 'Save changes' : 'Add dish'}
+            {save.isPending ? tr('Saving…') : item ? tr('Save changes') : tr('Add dish')}
           </button>
         </div>
       }
@@ -155,7 +162,7 @@ export function DishForm(props: {
         id="dish-form"
         onSubmit={submit}
         className="space-y-5"
-        aria-label={item ? 'Edit dish' : 'Add dish'}
+        aria-label={item ? tr('Edit dish') : tr('Add dish')}
       >
         <PhotoPicker
           name={name}
@@ -166,17 +173,17 @@ export function DishForm(props: {
         />
 
         <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
-          <Field label="Name">
+          <Field label={tr('Name')}>
             <input
               required
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               className={inputCls}
-              placeholder="Chicken Karahi"
+              placeholder={tr('Chicken Karahi')}
             />
           </Field>
-          <Field label="Category">
+          <Field label={tr('Category')}>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
@@ -191,18 +198,32 @@ export function DishForm(props: {
           </Field>
         </div>
 
-        <Field label="Description" hint="optional">
+        <Field label={tr('Description')} hint={tr('optional')}>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
             className={inputCls}
-            placeholder="Slow-cooked in a wok with tomatoes and green chillies"
+            placeholder={tr('Slow-cooked in a wok with tomatoes and green chillies')}
           />
         </Field>
 
+        {languagesOn && (
+          <details className="rounded-2xl border border-line p-4" open={!!item?.translations}>
+            <summary className="cursor-pointer font-semibold">
+              {tr('Name in other languages')}
+            </summary>
+            <p className="mt-1 mb-3 text-sm text-muted">
+              {tr(
+                'Guests and staff who pick a language see these. Left blank, the English name shows.',
+              )}
+            </p>
+            <TranslationsFields value={translations} onChange={setTranslations} withDescription />
+          </details>
+        )}
+
         {sizes.length === 0 && (
-          <Field label={`Price (${symbol})`}>
+          <Field label={tr('Price ({0})', [symbol])}>
             <input
               required
               inputMode="decimal"
@@ -215,26 +236,26 @@ export function DishForm(props: {
         )}
 
         <fieldset className="rounded-2xl bg-cream p-4">
-          <legend className="sr-only">Sizes</legend>
+          <legend className="sr-only">{tr('Sizes')}</legend>
           <div className="flex items-baseline justify-between">
-            <p className="text-sm font-semibold text-stone-700">Sizes</p>
+            <p className="text-sm font-semibold text-stone-700">{tr('Sizes')}</p>
             <p className="text-xs text-muted">
-              Half / Full, Small / Large… the default is pre-selected on the till
+              {tr('Half / Full, Small / Large… the default is pre-selected on the till')}
             </p>
           </div>
           {sizes.map((s, i) => (
             <div key={i} className="mt-2.5 flex items-center gap-2">
               <input
-                placeholder="Half"
-                aria-label={`Size ${i + 1} name`}
+                placeholder={tr('Half')}
+                aria-label={tr('Size {0} name', [i + 1])}
                 value={s.name}
                 onChange={(e) => updateSize(i, { name: e.target.value })}
                 className={`${inputBase} min-w-0 flex-1`}
               />
               <input
-                placeholder="Price"
+                placeholder={tr('Price')}
                 inputMode="decimal"
-                aria-label={`Size ${i + 1} price`}
+                aria-label={tr('Size {0} price', [i + 1])}
                 value={s.price}
                 onChange={(e) => updateSize(i, { price: e.target.value })}
                 className={`${inputBase} num w-28`}
@@ -246,11 +267,11 @@ export function DishForm(props: {
                   s.isDefault ? 'bg-brand-600 text-white' : 'bg-white text-muted hover:text-ink'
                 }`}
               >
-                {s.isDefault ? 'Default' : 'Make default'}
+                {s.isDefault ? tr('Default') : tr('Make default')}
               </button>
               <button
                 type="button"
-                aria-label={`Remove size ${i + 1}`}
+                aria-label={tr('Remove size {0}', [i + 1])}
                 onClick={() => setSizes((rows) => rows.filter((_, j) => j !== i))}
                 className="rounded-full p-2 text-muted hover:bg-white hover:text-red-600"
               >
@@ -265,12 +286,12 @@ export function DishForm(props: {
             }
             className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600"
           >
-            <Icon name="plus" size={16} /> Add size
+            <Icon name="plus" size={16} /> {tr('Add size')}
           </button>
         </fieldset>
 
         <div>
-          <p className="mb-2 text-sm font-semibold text-stone-700">Tags</p>
+          <p className="mb-2 text-sm font-semibold text-stone-700">{tr('Tags')}</p>
           <div className="flex flex-wrap gap-2">
             {TAGS.map((t) => (
               <button
@@ -292,9 +313,9 @@ export function DishForm(props: {
 
         <div>
           <p className="mb-2 flex items-baseline justify-between text-sm font-semibold text-stone-700">
-            Add-ons
+            {tr('Add-ons')}
             <span className="text-xs font-normal text-muted">
-              pop up on the till when this dish is tapped
+              {tr('pop up on the till when this dish is tapped')}
             </span>
           </p>
           {groups.length ? (
@@ -321,7 +342,7 @@ export function DishForm(props: {
             </div>
           ) : (
             <p className="text-sm text-muted">
-              No add-on groups yet. Create them in the Add-ons tab.
+              {tr('No add-on groups yet. Create them in the Add-ons tab.')}
             </p>
           )}
         </div>
@@ -334,10 +355,15 @@ export function DishForm(props: {
               className={inputCls}
             >
               <option value="follow">
-                Restaurant default ({settings?.pricesIncludeTax ? 'included' : 'added on top'})
+                {tr('Restaurant default (')}
+                {settings?.pricesIncludeTax ? tr('included') : tr('added on top')})
               </option>
-              <option value="inclusive">Price includes {taxLabel}</option>
-              <option value="exclusive">{taxLabel} added on top</option>
+              <option value="inclusive">
+                {tr('Price includes')} {taxLabel}
+              </option>
+              <option value="exclusive">
+                {taxLabel} {tr('added on top')}
+              </option>
             </select>
           </Field>
           <div className="flex items-end">
@@ -345,9 +371,9 @@ export function DishForm(props: {
               <span
                 className={`text-sm font-semibold ${isAvailable ? 'text-emerald-600' : 'text-red-600'}`}
               >
-                {isAvailable ? 'Available today' : 'Sold out today'}
+                {isAvailable ? tr('Available today') : tr('Sold out today')}
               </span>
-              <Toggle checked={isAvailable} onChange={setAvailable} label="Available today" />
+              <Toggle checked={isAvailable} onChange={setAvailable} label={tr('Available today')} />
             </div>
           </div>
         </div>

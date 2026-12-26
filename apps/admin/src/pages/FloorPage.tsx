@@ -12,6 +12,7 @@ import { Icon } from '../components/icons';
 import { PageHead } from '../components/page';
 import { btn, Field, inputCls, Modal } from '../components/ui';
 import { api, del, patch, post } from '../lib/api';
+import { tr } from '../lib/i18n';
 
 /** Does something on the server, then reads the plan again. False when it was refused. */
 type Run = (fn: () => Promise<unknown>) => Promise<boolean>;
@@ -70,24 +71,28 @@ export function FloorPage() {
 
   return (
     <div className="mx-auto max-w-[1400px]">
-      <PageHead kicker="Tables" title="Floor plan">
+      <PageHead kicker={tr('Tables')} title={tr('Floor plan')}>
         {floor && (
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setAdding('zone')} className={btn.secondary}>
-              <Icon name="layers" size={16} /> Add portion
+              <Icon name="layers" size={16} /> {tr('Add portion')}
             </button>
             <button onClick={() => setAdding('table')} className={btn.primary}>
-              <Icon name="plus" size={16} /> Add table
+              <Icon name="plus" size={16} /> {tr('Add table')}
             </button>
           </div>
         )}
       </PageHead>
       <p className="mt-2 text-sm text-muted">
-        {shown.length} tables · {shown.reduce((s, t) => s + t.capacity, 0)} seats. Drag a table to
-        where it stands; every till shows the same plan.
+        {shown.length} {tr('tables ·')} {shown.reduce((s, t) => s + t.capacity, 0)}{' '}
+        {tr('seats. Drag a table to where it stands; every till shows the same plan.')}
       </p>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2" role="tablist" aria-label="Floors">
+      <div
+        className="mt-5 flex flex-wrap items-center gap-2"
+        role="tablist"
+        aria-label={tr('Floors')}
+      >
         {floors.map((f) => (
           <button
             key={f.id}
@@ -115,7 +120,7 @@ export function FloorPage() {
           onClick={() => setAdding('floor')}
           className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-dashed border-line px-4 text-sm font-bold text-brand-600 hover:bg-white"
         >
-          <Icon name="plus" size={16} /> Add floor
+          <Icon name="plus" size={16} /> {tr('Add floor')}
         </button>
       </div>
 
@@ -126,7 +131,7 @@ export function FloorPage() {
         >
           <span className="flex-1">{error}</span>
           <button onClick={() => setError(null)} className="font-semibold">
-            Dismiss
+            {tr('Dismiss')}
           </button>
         </p>
       )}
@@ -134,8 +139,10 @@ export function FloorPage() {
       {setup.error && <p className="mt-5 text-red-700">{setup.error.message}</p>}
       {setup.data && !floor && (
         <div className="mt-5 rounded-[28px] border border-line bg-white p-12 text-center shadow-card">
-          <p className="text-lg font-bold">No floors yet</p>
-          <p className="mt-1 text-muted">Start with one, such as Ground floor, then add tables.</p>
+          <p className="text-lg font-bold">{tr('No floors yet')}</p>
+          <p className="mt-1 text-muted">
+            {tr('Start with one, such as Ground floor, then add tables.')}
+          </p>
         </div>
       )}
 
@@ -164,8 +171,8 @@ export function FloorPage() {
       )}
       {adding === 'floor' && (
         <AddName
-          title="Add floor"
-          label="Floor name"
+          title={tr('Add floor')}
+          label={tr('Floor name')}
           ideas={['Ground floor', 'First floor', 'Basement', 'Rooftop', 'Garden']}
           used={floors.map((f) => f.name)}
           onClose={() => setAdding(null)}
@@ -179,9 +186,11 @@ export function FloorPage() {
       )}
       {adding === 'zone' && floor && (
         <AddName
-          title={`Add portion to ${floor.name}`}
-          label="Portion name"
-          hint="A named part of the floor. Drag it by its name and pull the corner to size it."
+          title={tr('Add portion to {0}', [floor.name])}
+          label={tr('Portion name')}
+          hint={tr(
+            'A named part of the floor. Drag it by its name and pull the corner to size it.',
+          )}
           ideas={['Family hall', 'Window side', 'AC hall', 'Smoking', 'Private room']}
           used={floor.zones.map((z) => z.name)}
           onClose={() => setAdding(null)}
@@ -237,15 +246,22 @@ function TablePanel({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-extrabold">Table {t.label}</h2>
+        <h2 className="text-lg font-extrabold">
+          {tr('Table')} {tr(t.label)}
+        </h2>
         <p className="text-sm text-muted">
           {floor.name}
           {portion && ` · ${portion.name}`}
         </p>
       </div>
-      <NameInput label="Table name" value={t.label} max={12} onSave={(label) => save({ label })} />
+      <NameInput
+        label={tr('Table name')}
+        value={t.label}
+        max={12}
+        onSave={(label) => save({ label })}
+      />
       <Stepper
-        label="Seats"
+        label={tr('Seats')}
         value={t.capacity}
         min={1}
         max={50}
@@ -257,11 +273,11 @@ function TablePanel({
           onClick={() => void save({ rotated: !t.rotated })}
           className={`${btn.secondary} w-full`}
         >
-          <Icon name="table" size={16} className="rotate-90" /> Turn the table
+          <Icon name="table" size={16} className="rotate-90" /> {tr('Turn the table')}
         </button>
       )}
       {floors.length > 1 && (
-        <Field label="Floor">
+        <Field label={tr('Floor')}>
           <select
             value={t.areaId}
             onChange={async (e) => {
@@ -281,13 +297,13 @@ function TablePanel({
       <RemoveButton
         onClick={async () => {
           if (
-            confirm(`Remove table ${t.label}? Its old bills are kept.`) &&
+            confirm(tr('Remove table {0}? Its old bills are kept.', [t.label])) &&
             (await run(() => del(`/floor/tables/${t.id}`)))
           )
             onPick(null);
         }}
       >
-        Remove table
+        {tr('Remove table')}
       </RemoveButton>
     </div>
   );
@@ -300,30 +316,31 @@ function ZonePanel({ zone: z, floor, run, onPick }: PanelProps & { zone: SetupZo
       <div>
         <h2 className="text-lg font-extrabold">{z.name}</h2>
         <p className="text-sm text-muted">
-          Portion of {floor.name} · {inIt.length} tables ·{' '}
-          {inIt.reduce((s, t) => s + t.capacity, 0)} seats
+          {tr('Portion of')} {floor.name} · {inIt.length} {tr('tables ·')}{' '}
+          {inIt.reduce((s, t) => s + t.capacity, 0)} {tr('seats')}
         </p>
       </div>
       <NameInput
-        label="Portion name"
+        label={tr('Portion name')}
         value={z.name}
         max={40}
         onSave={(name) => run(() => patch(`/floor/zones/${z.id}`, { name }))}
       />
       <p className="rounded-2xl bg-cream p-3 text-sm text-muted">
-        Drag it by its name and pull the bottom right corner to size it. A table belongs to the
-        portion it stands in.
+        {tr(
+          'Drag it by its name and pull the bottom right corner to size it. A table belongs to the portion it stands in.',
+        )}
       </p>
       <RemoveButton
         onClick={async () => {
           if (
-            confirm(`Remove ${z.name}? The tables stay where they are.`) &&
+            confirm(tr('Remove {0}? The tables stay where they are.', [z.name])) &&
             (await run(() => del(`/floor/zones/${z.id}`)))
           )
             onPick(null);
         }}
       >
-        Remove portion
+        {tr('Remove portion')}
       </RemoveButton>
     </div>
   );
@@ -345,13 +362,18 @@ function FloorPanel({ floor: f, floors, run, onFloor }: PanelProps) {
       <div>
         <h2 className="text-lg font-extrabold">{f.name}</h2>
         <p className="text-sm text-muted">
-          {active.length} tables · {active.reduce((s, t) => s + t.capacity, 0)} seats. Tap a table
-          or portion to change it.
+          {active.length} {tr('tables ·')} {active.reduce((s, t) => s + t.capacity, 0)}{' '}
+          {tr('seats. Tap a table or portion to change it.')}
         </p>
       </div>
-      <NameInput label="Floor name" value={f.name} max={40} onSave={(name) => save({ name })} />
+      <NameInput
+        label={tr('Floor name')}
+        value={f.name}
+        max={40}
+        onSave={(name) => save({ name })}
+      />
       <Stepper
-        label="Plan width"
+        label={tr('Plan width')}
         value={f.planW}
         step={2}
         min={PLAN_MIN.w}
@@ -359,7 +381,7 @@ function FloorPanel({ floor: f, floors, run, onFloor }: PanelProps) {
         onChange={(planW) => save({ planW })}
       />
       <Stepper
-        label="Plan length"
+        label={tr('Plan length')}
         value={f.planH}
         step={2}
         min={PLAN_MIN.h}
@@ -368,24 +390,24 @@ function FloorPanel({ floor: f, floors, run, onFloor }: PanelProps) {
       />
       {floors.length > 1 && (
         <div>
-          <p className="mb-1.5 text-sm font-semibold text-stone-700">Order of the floors</p>
+          <p className="mb-1.5 text-sm font-semibold text-stone-700">{tr('Order of the floors')}</p>
           <div className="grid grid-cols-2 gap-2">
             <button className={btn.secondary} disabled={i === 0} onClick={() => move(-1)}>
-              <Icon name="chevronRight" size={16} className="rotate-180" /> Earlier
+              <Icon name="chevronRight" size={16} className="rotate-180" /> {tr('Earlier')}
             </button>
             <button
               className={btn.secondary}
               disabled={i === floors.length - 1}
               onClick={() => move(1)}
             >
-              Later <Icon name="chevronRight" size={16} />
+              {tr('Later')} <Icon name="chevronRight" size={16} />
             </button>
           </div>
         </div>
       )}
       {hidden.length > 0 && (
         <div className="text-sm text-muted">
-          <p>Removed, kept for old bills:</p>
+          <p>{tr('Removed, kept for old bills:')}</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {hidden.map((t) => (
               <button
@@ -393,7 +415,7 @@ function FloorPanel({ floor: f, floors, run, onFloor }: PanelProps) {
                 onClick={() => void run(() => patch(`/floor/tables/${t.id}`, { isActive: true }))}
                 className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-brand-600 hover:bg-sand"
               >
-                Bring back {t.label}
+                {tr('Bring back')} {tr(t.label)}
               </button>
             ))}
           </div>
@@ -403,17 +425,17 @@ function FloorPanel({ floor: f, floors, run, onFloor }: PanelProps) {
         disabled={active.length > 0}
         onClick={async () => {
           if (
-            confirm(`Remove ${f.name} and its portions?`) &&
+            confirm(tr('Remove {0} and its portions?', [f.name])) &&
             (await run(() => del(`/floor/areas/${f.id}`)))
           )
             onFloor('');
         }}
       >
-        Remove floor
+        {tr('Remove floor')}
       </RemoveButton>
       {active.length > 0 && (
         <p className="text-xs text-muted">
-          Move or remove its tables first, then the floor can go.
+          {tr('Move or remove its tables first, then the floor can go.')}
         </p>
       )}
     </div>
@@ -476,17 +498,17 @@ function AddTables(props: {
 
   return (
     <Modal
-      title={`Add table to ${props.floor.name}`}
-      subtitle="It appears in a free place; drag it to where it stands."
+      title={tr('Add table to {0}', [props.floor.name])}
+      subtitle={tr('It appears in a free place; drag it to where it stands.')}
       onClose={props.onClose}
       width="max-w-md"
       footer={
         <div className="flex justify-end gap-2">
           <button onClick={props.onClose} className={btn.ghost}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button form="add-table" disabled={busy || !name.trim()} className={btn.primary}>
-            {busy ? 'Adding…' : count > 1 ? `Add ${count} tables` : 'Add table'}
+            {busy ? tr('Adding…') : count > 1 ? tr('Add {0} tables', [count]) : tr('Add table')}
           </button>
         </div>
       }
@@ -501,7 +523,7 @@ function AddTables(props: {
       >
         <div className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
-            <Field label="Table name">
+            <Field label={tr('Table name')}>
               <input
                 autoFocus
                 value={name}
@@ -518,10 +540,14 @@ function AddTables(props: {
             />
           </div>
         </div>
-        <Stepper label="Seats" value={seats} min={1} max={50} onChange={setSeats} />
+        <Stepper label={tr('Seats')} value={seats} min={1} max={50} onChange={setSeats} />
         <ShapePick value={shape} onChange={setShape} />
-        <Stepper label="How many tables" value={count} min={1} max={20} onChange={setCount} />
-        {count > 1 && <p className="text-sm text-muted">Named {names.join(', ')}.</p>}
+        <Stepper label={tr('How many tables')} value={count} min={1} max={20} onChange={setCount} />
+        {count > 1 && (
+          <p className="text-sm text-muted">
+            {tr('Named')} {names.join(', ')}.
+          </p>
+        )}
         {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       </form>
     </Modal>
@@ -560,10 +586,10 @@ function AddName(props: {
       footer={
         <div className="flex justify-end gap-2">
           <button onClick={props.onClose} className={btn.ghost}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button form="add-name" disabled={busy || !name.trim()} className={btn.primary}>
-            {busy ? 'Adding…' : 'Add'}
+            {busy ? tr('Adding…') : tr('Add')}
           </button>
         </div>
       }
@@ -647,11 +673,11 @@ function Stepper(props: {
     'flex size-11 items-center justify-center rounded-full border border-line hover:bg-sand disabled:opacity-30';
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-sm font-semibold text-stone-700">{props.label}</span>
+      <span className="text-sm font-semibold text-stone-700">{tr(props.label)}</span>
       <span className="flex items-center gap-1.5">
         <button
           type="button"
-          aria-label={`${props.label}: less`}
+          aria-label={tr('{0}: less', [props.label])}
           disabled={props.value <= props.min}
           onClick={() => set(props.value - step)}
           className={round}
@@ -661,7 +687,7 @@ function Stepper(props: {
         <span className="num w-9 text-center text-lg font-extrabold">{props.value}</span>
         <button
           type="button"
-          aria-label={`${props.label}: more`}
+          aria-label={tr('{0}: more', [props.label])}
           disabled={props.value >= props.max}
           onClick={() => set(props.value + step)}
           className={round}
@@ -675,7 +701,7 @@ function Stepper(props: {
 
 function ShapePick(props: { value: TableShape; onChange: (s: TableShape) => void }) {
   return (
-    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Shape">
+    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={tr('Shape')}>
       {(
         [
           ['SQUARE', 'Straight', 'rounded-md'],

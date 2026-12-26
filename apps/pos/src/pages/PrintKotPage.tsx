@@ -106,11 +106,11 @@ export function PrintKotPage() {
                 {i.variantName ? ` (${i.variantName})` : ''}
               </p>
               {[...i.contents, ...i.modifiers].map((m) => (
-                <p key={m} className="pl-5">
+                <p key={m} className="ps-5">
                   + {m}
                 </p>
               ))}
-              {i.note && <p className="pl-5 font-bold">** {i.note} **</p>}
+              {i.note && <p className="ps-5 font-bold">** {i.note} **</p>}
             </li>
           ))}
         </ul>

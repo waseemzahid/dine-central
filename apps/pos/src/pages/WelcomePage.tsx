@@ -6,6 +6,7 @@ import { api, post } from '../lib/api';
 import { useSession, type Session } from '../lib/session';
 import { BrandPanel } from './LoginPage';
 import { Logo } from '../components/Logo';
+import { tr } from '../lib/i18n';
 
 interface Invite {
   name: string;
@@ -61,13 +62,13 @@ export function WelcomePage() {
           {q.error && (
             <>
               <h1 className="mt-4 text-[28px] leading-tight font-extrabold tracking-tight lg:mt-0">
-                This link does not work
+                {tr('This link does not work')}
               </h1>
               <p role="alert" className="mt-2 text-muted">
                 {(q.error as Error).message}
               </p>
               <Link to="/login" className="mt-6 inline-block font-bold text-brand-600">
-                Go to sign in
+                {tr('Go to sign in')}
               </Link>
             </>
           )}
@@ -79,21 +80,21 @@ export function WelcomePage() {
               }}
             >
               <h1 className="mt-4 text-[28px] leading-tight font-extrabold tracking-tight lg:mt-0">
-                {i.hasPassword ? 'Choose a new password' : `Welcome, ${i.name}`}
+                {i.hasPassword ? tr('Choose a new password') : tr('Welcome, {0}', [i.name])}
               </h1>
               <p className="mt-1 text-muted">
                 {i.hasPassword
-                  ? `For ${i.restaurant}.`
-                  : `${i.restaurant} is ready on DineLume. Choose your password to go in.`}
+                  ? tr('For {0}.', [i.restaurant])
+                  : tr('{0} is ready on DineLume. Choose your password to go in.', [i.restaurant])}
               </p>
               {i.email && (
                 <p className="mt-4 rounded-xl bg-white px-4 py-3 text-sm">
-                  You sign in with <b>{i.email}</b>
+                  {tr('You sign in with')} <b>{i.email}</b>
                 </p>
               )}
               <div className="mt-4 space-y-3.5">
                 <label className="block text-sm font-semibold text-stone-700">
-                  Password, {PASSWORD_MIN} characters or more
+                  {tr('Password,')} {PASSWORD_MIN} {tr('characters or more')}
                   <input
                     type="password"
                     required
@@ -107,7 +108,7 @@ export function WelcomePage() {
                   />
                 </label>
                 <label className="block text-sm font-semibold text-stone-700">
-                  The same again
+                  {tr('The same again')}
                   <input
                     type="password"
                     required
@@ -132,7 +133,7 @@ export function WelcomePage() {
                 disabled={busy}
                 className="mt-5 min-h-13 w-full rounded-2xl bg-brand-600 font-bold text-white shadow-ember transition hover:bg-brand-700 disabled:opacity-50"
               >
-                {busy ? 'Saving…' : 'Save and go in'}
+                {busy ? tr('Saving…') : tr('Save and go in')}
               </button>
             </form>
           )}

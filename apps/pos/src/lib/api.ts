@@ -1,4 +1,5 @@
 import { useSession } from './session';
+import { tr } from './i18n';
 
 export class ApiError extends Error {
   constructor(
@@ -6,7 +7,7 @@ export class ApiError extends Error {
     message: string,
     public code?: string,
   ) {
-    super(message);
+    super(tr(message));
   }
 }
 

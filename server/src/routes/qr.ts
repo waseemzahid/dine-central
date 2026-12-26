@@ -1,4 +1,9 @@
-import { ORDER_ROLES, QR_ORDER_STATUSES, qrMenuSettingsSchema, rejectQrOrderSchema } from '@dine/shared';
+import {
+  ORDER_ROLES,
+  QR_ORDER_STATUSES,
+  qrMenuSettingsSchema,
+  rejectQrOrderSchema,
+} from '@dine/shared';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { notFound } from '../lib/errors.js';

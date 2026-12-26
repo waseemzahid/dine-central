@@ -21,6 +21,7 @@ import {
 } from '../lib/menuData';
 import { useCan } from '../lib/me';
 import type { Combo, MenuItem, ModifierGroup } from '../lib/types';
+import { tr } from '../lib/i18n';
 
 type Tab = 'dishes' | 'addons' | 'combos';
 type Editing =
@@ -45,9 +46,9 @@ export function MenuPage() {
   const dishCount = items.data?.length ?? 0;
   const soldOut = items.data?.filter((i) => !i.isAvailable).length ?? 0;
   const tabs: { id: Tab; label: string; count: number }[] = [
-    { id: 'dishes', label: 'Dishes', count: dishCount },
-    { id: 'addons', label: 'Add-ons', count: groups.data?.length ?? 0 },
-    { id: 'combos', label: 'Combos', count: combos.data?.length ?? 0 },
+    { id: 'dishes', label: tr('Dishes'), count: dishCount },
+    { id: 'addons', label: tr('Add-ons'), count: groups.data?.length ?? 0 },
+    { id: 'combos', label: tr('Combos'), count: combos.data?.length ?? 0 },
   ];
   const addLabel = { dishes: 'Add dish', addons: 'Add add-on group', combos: 'Add combo' }[tab];
 
@@ -64,18 +65,23 @@ export function MenuPage() {
           <Icon name="menu" size={24} />
         </span>
         <div>
-          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight">Menu</h1>
+          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight">{tr('Menu')}</h1>
           <p className="text-sm text-muted">
-            {dishCount} dishes · {categories.data?.length ?? 0} categories
-            {soldOut > 0 && <span className="text-red-600"> · {soldOut} sold out</span>} · synced to
-            every till
+            {dishCount} {tr('dishes ·')} {categories.data?.length ?? 0} {tr('categories')}
+            {soldOut > 0 && (
+              <span className="text-red-600">
+                {' '}
+                · {soldOut} {tr('sold out')}
+              </span>
+            )}{' '}
+            {tr('· synced to every till')}
           </p>
         </div>
-        <span className="ml-auto flex flex-wrap gap-2">
+        <span className="ms-auto flex flex-wrap gap-2">
           <ReadyPhotos items={items.data ?? []} onError={setError} />
           {tab === 'dishes' && can('menu.edit') && (
             <button onClick={() => setEditing({ kind: 'import' })} className={btn.secondary}>
-              <Icon name="upload" size={18} /> Import from Excel
+              <Icon name="upload" size={18} /> {tr('Import from Excel')}
             </button>
           )}
           <button
@@ -97,7 +103,7 @@ export function MenuPage() {
               tab === t.id ? 'bg-ink text-white' : 'text-muted hover:text-ink'
             }`}
           >
-            {t.label}
+            {tr(t.label)}
             <span
               className={`num rounded-full px-1.5 text-xs ${
                 tab === t.id ? 'bg-white/15' : 'bg-sand'
@@ -113,7 +119,7 @@ export function MenuPage() {
         <div className="mt-5 flex animate-rise items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <span className="flex-1">{error}</span>
           <button onClick={() => setError(null)} className="font-semibold">
-            Dismiss
+            {tr('Dismiss')}
           </button>
         </div>
       )}
@@ -160,8 +166,8 @@ export function MenuPage() {
 
       {editing?.kind === 'import' && (
         <Modal
-          title="Import your menu"
-          subtitle="Dishes already on the menu stay as they are."
+          title={tr('Import your menu')}
+          subtitle={tr('Dishes already on the menu stay as they are.')}
           onClose={() => setEditing(null)}
         >
           <MenuImport onDone={() => setEditing(null)} />
@@ -222,7 +228,7 @@ function DishGrid(props: {
   if (!props.hasCategories) {
     return (
       <EmptyState
-        title="Your menu starts with a category"
+        title={tr('Your menu starts with a category')}
         body="Add one on the left, such as “Karahi”, “BBQ” or “Drinks”, then add dishes to it."
       />
     );
@@ -230,7 +236,7 @@ function DishGrid(props: {
   if (!shown.length) {
     return (
       <EmptyState
-        title={q ? `Nothing matches “${q}”` : 'No dishes here yet'}
+        title={q ? tr('Nothing matches “{0}”', [q]) : tr('No dishes here yet')}
         body={q ? 'Try another word.' : 'Use “Add dish” to put the first one on the menu.'}
       />
     );
@@ -250,7 +256,7 @@ function DishGrid(props: {
               item.isAvailable ? '' : 'bg-stone-50'
             }`}
           >
-            <button onClick={() => props.onEdit(item)} className="text-left">
+            <button onClick={() => props.onEdit(item)} className="text-start">
               <div className="relative">
                 <DishArt
                   name={item.name}
@@ -260,23 +266,23 @@ function DishGrid(props: {
                   }`}
                   plate="h-[64%] w-auto"
                 />
-                <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
+                <div className="absolute top-2.5 start-2.5 flex flex-wrap gap-1">
                   {item.tags.map((t) => (
                     <TagPill key={t} tag={t} className="shadow-sm" />
                   ))}
                 </div>
-                <span className="absolute top-2.5 right-2.5 rounded-full bg-white/90 p-1.5 text-muted opacity-0 shadow-sm transition group-hover:opacity-100">
+                <span className="absolute top-2.5 end-2.5 rounded-full bg-white/90 p-1.5 text-muted opacity-0 shadow-sm transition group-hover:opacity-100">
                   <Icon name="pencil" size={14} />
                 </span>
               </div>
               <div className="px-1.5 pt-3">
                 <p className="truncate text-[15px] font-bold">{item.name}</p>
                 <p className="mt-0.5 truncate text-xs text-muted">
-                  {extras.length ? extras.join(' · ') : 'Tap to edit'}
+                  {extras.length ? extras.join(' · ') : tr('Tap to edit')}
                 </p>
                 <p className="num mt-2 text-[17px] font-extrabold text-brand-600">
                   {item.variants.length > 1 && (
-                    <span className="mr-1 text-xs font-semibold text-muted">from</span>
+                    <span className="me-1 text-xs font-semibold text-muted">{tr('from')}</span>
                   )}
                   {money(item.pricePaisa)}
                 </p>
@@ -286,11 +292,11 @@ function DishGrid(props: {
               <span
                 className={`text-xs font-bold ${item.isAvailable ? 'text-emerald-600' : 'text-red-600'}`}
               >
-                {item.isAvailable ? 'Available' : 'Sold out'}
+                {item.isAvailable ? tr('Available') : tr('Sold out')}
               </span>
               <Toggle
                 checked={item.isAvailable}
-                label={`${item.name} available`}
+                label={tr('{0} available', [item.name])}
                 onChange={(isAvailable) => availability.mutate({ id: item.id, isAvailable })}
               />
             </div>
@@ -316,8 +322,8 @@ function ReadyPhotos(props: { items: MenuItem[]; onError: (msg: string) => void 
     <button onClick={() => fill.mutate()} disabled={fill.isPending} className={btn.secondary}>
       <Icon name="image" size={18} />
       {fill.isPending
-        ? 'Adding photos…'
-        : `Add photos to ${ready} ${ready === 1 ? 'dish' : 'dishes'}`}
+        ? tr('Adding photos…')
+        : tr('Add photos to {0} {1}', [ready, ready === 1 ? 'dish' : 'dishes'])}
     </button>
   );
 }
@@ -329,30 +335,30 @@ function MenuHealth({ items }: { items: MenuItem[] }) {
   return (
     <div className="rounded-3xl bg-gradient-to-br from-espresso to-espresso-700 p-5 text-stone-300 shadow-card">
       <p className="text-[10px] font-semibold tracking-[0.22em] text-brand-400">
-        TODAY ON THE TILL
+        {tr('TODAY ON THE TILL')}
       </p>
       <p className="mt-1.5 text-lg font-bold text-white">
-        {items.length - soldOut.length} of {items.length} dishes on sale
+        {items.length - soldOut.length} {tr('of')} {items.length} {tr('dishes on sale')}
       </p>
       <dl className="mt-4 space-y-2 text-sm">
         <div className="flex justify-between">
-          <dt>Sold out</dt>
+          <dt>{tr('Sold out')}</dt>
           <dd className={`num font-semibold ${soldOut.length ? 'text-brand-400' : 'text-white'}`}>
             {soldOut.length}
           </dd>
         </div>
         <div className="flex justify-between">
-          <dt>With a photo</dt>
+          <dt>{tr('With a photo')}</dt>
           <dd className="num font-semibold text-white">{withPhoto}</dd>
         </div>
         <div className="flex justify-between">
-          <dt>Tagged</dt>
+          <dt>{tr('Tagged')}</dt>
           <dd className="num font-semibold text-white">{tagged}</dd>
         </div>
       </dl>
       {soldOut.length > 0 && (
         <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-relaxed">
-          Off today: {soldOut.map((i) => i.name).join(', ')}
+          {tr('Off today:')} {soldOut.map((i) => i.name).join(', ')}
         </p>
       )}
     </div>
@@ -382,7 +388,7 @@ function AddonGrid(props: {
   if (!shown.length) {
     return (
       <EmptyState
-        title={q ? `Nothing matches “${q}”` : 'No add-on groups yet'}
+        title={q ? tr('Nothing matches “{0}”', [q]) : tr('No add-on groups yet')}
         body="Groups like “Spice level (pick 1)” or “Extras (up to 3)” pop up on the till when a dish is tapped."
       />
     );
@@ -400,20 +406,20 @@ function AddonGrid(props: {
                     g.minSelect > 0 ? 'bg-brand-100 text-brand-700' : 'bg-sand text-muted'
                   }`}
                 >
-                  {g.minSelect > 0 ? 'Required' : 'Optional'}
+                  {g.minSelect > 0 ? tr('Required') : tr('Optional')}
                 </span>
                 <span className="rounded-full bg-sand px-2.5 py-0.5 font-semibold text-muted">
                   {ruleText(g)}
                 </span>
                 <span className="rounded-full bg-sand px-2.5 py-0.5 font-semibold text-muted">
-                  {g.dishCount} {g.dishCount === 1 ? 'dish' : 'dishes'}
+                  {g.dishCount} {g.dishCount === 1 ? tr('dish') : tr('dishes')}
                 </span>
               </p>
             </div>
             <button
               onClick={() => props.onEdit(g)}
               className={btn.ghost}
-              aria-label={`Edit ${g.name}`}
+              aria-label={tr('Edit {0}', [g.name])}
             >
               <Icon name="pencil" size={16} />
             </button>
@@ -427,11 +433,11 @@ function AddonGrid(props: {
                   {m.name}
                 </span>
                 <span className="num text-sm font-semibold text-brand-600">
-                  {m.pricePaisa ? `+${money(m.pricePaisa)}` : 'Free'}
+                  {m.pricePaisa ? `+${money(m.pricePaisa)}` : tr('Free')}
                 </span>
                 <Toggle
                   checked={m.isAvailable}
-                  label={`${m.name} available`}
+                  label={tr('{0} available', [m.name])}
                   onChange={(isAvailable) => toggle.mutate({ id: m.id, isAvailable })}
                 />
               </li>
@@ -481,7 +487,7 @@ function ComboGrid(props: {
   if (!shown.length) {
     return (
       <EmptyState
-        title={q ? `Nothing matches “${q}”` : 'No combos yet'}
+        title={q ? tr('Nothing matches “{0}”', [q]) : tr('No combos yet')}
         body="Bundle dishes at one price, like “Zinger Meal: burger + drink”."
       />
     );
@@ -496,7 +502,7 @@ function ComboGrid(props: {
             key={c.id}
             className="flex flex-col rounded-3xl border border-line bg-white p-2.5 shadow-card"
           >
-            <button onClick={() => props.onEdit(c)} className="text-left">
+            <button onClick={() => props.onEdit(c)} className="text-start">
               <div className="relative">
                 <ComboArt
                   names={c.items.map((i) => i.name)}
@@ -504,12 +510,12 @@ function ComboGrid(props: {
                   imageUrl={c.imageUrl}
                   className="aspect-[16/9] rounded-2xl"
                 />
-                <span className="absolute top-2.5 left-2.5 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  Combo
+                <span className="absolute top-2.5 start-2.5 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  {tr('Combo')}
                 </span>
                 {parts > c.pricePaisa && (
-                  <span className="absolute top-2.5 right-2.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                    Save {money(parts - c.pricePaisa)}
+                  <span className="absolute top-2.5 end-2.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                    {tr('Save')} {money(parts - c.pricePaisa)}
                   </span>
                 )}
               </div>
@@ -535,14 +541,14 @@ function ComboGrid(props: {
                 }`}
               >
                 {!c.isAvailable
-                  ? 'Off'
+                  ? tr('Off')
                   : blocked.length
-                    ? `${blocked[0].name} sold out`
-                    : 'On sale'}
+                    ? tr('{0} sold out', [blocked[0].name])
+                    : tr('On sale')}
               </span>
               <Toggle
                 checked={c.isAvailable}
-                label={`${c.name} on sale`}
+                label={tr('{0} on sale', [c.name])}
                 onChange={(isAvailable) => toggle.mutate({ id: c.id, isAvailable })}
               />
             </div>

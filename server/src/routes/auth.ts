@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
 import {
   PASSWORD_ROLES,
   loginSchema,
@@ -15,11 +16,13 @@ import { TRIAL_DAYS } from '../lib/plans.js';
 import { prisma, type User } from '../lib/prisma.js';
 import { permissionsOf } from '../lib/permissions.js';
 import { openRestaurant } from '../lib/restaurants.js';
+import { assertMayOpen, mayOpen } from '../lib/locations.js';
 import { hashPin, issueTokens, sha256 } from '../lib/tokens.js';
 import { accessFor } from '../lib/subscription.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
 
 export const authRouter = Router();
+const switchSchema = z.object({ restaurantId: z.uuid() }).strict();
 
 // A 4-digit PIN has only 10,000 values, so failed attempts are throttled hard.
 const pinLimiter = rateLimit({
@@ -45,13 +48,14 @@ const passwordLimiter = rateLimit({
 // Compared against when the email is unknown, so response time does not reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync('dine-central-dummy-password', 10);
 
-async function sessionFor(user: User) {
+/** A session in the user's own restaurant, or (for a group owner) one of its other locations. */
+async function sessionFor(user: User, restaurantId = user.restaurantId) {
   const [restaurant, tokens] = await Promise.all([
     prisma.restaurant.findUniqueOrThrow({
-      where: { id: user.restaurantId },
+      where: { id: restaurantId },
       select: { id: true, name: true, slug: true },
     }),
-    issueTokens(user),
+    issueTokens({ ...user, restaurantId }),
     prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
   ]);
   return {
@@ -177,7 +181,21 @@ authRouter.post('/refresh', async (req, res) => {
     throw unauthorized('Session expired, please sign in again', 'REFRESH_REUSED');
   }
 
-  res.json(await issueTokens(stored.user));
+  // A group owner stays in the location they switched to, as long as it is still theirs.
+  const where = (await mayOpen(stored.user, stored.restaurantId))
+    ? stored.restaurantId
+    : stored.user.restaurantId;
+  res.json(await issueTokens({ ...stored.user, restaurantId: where }));
+});
+
+/** Multi-location: the group owner moves this session to another of their locations. */
+authRouter.post('/switch', requireAuth, async (req, res) => {
+  const { userId } = tenant(req);
+  const { restaurantId } = switchSchema.parse(req.body);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (user.status !== 'ACTIVE') throw unauthorized();
+  await assertMayOpen(user, restaurantId);
+  res.json(await sessionFor(user, restaurantId));
 });
 
 authRouter.post('/logout', async (req, res) => {
@@ -191,19 +209,20 @@ authRouter.post('/logout', async (req, res) => {
 
 authRouter.get('/me', requireAuth, async (req, res) => {
   const { userId, restaurantId } = tenant(req);
-  const user = await prisma.user.findFirstOrThrow({
-    where: { id: userId, restaurantId },
-    select: {
-      id: true,
-      name: true,
-      role: true,
-      email: true,
-      restaurant: { select: { id: true, name: true, slug: true, onboardedAt: true } },
-    },
-  });
+  // The restaurant comes from the session, not the user: a group owner may be in another location.
+  const [user, current] = await Promise.all([
+    prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, name: true, role: true, email: true },
+    }),
+    prisma.restaurant.findUniqueOrThrow({
+      where: { id: restaurantId },
+      select: { id: true, name: true, slug: true, onboardedAt: true, parentId: true },
+    }),
+  ]);
   // What this role may do right now (Day 26): the screens hide what it may not.
   // And what the plan opens (Day 36), with whether the setup wizard was finished (Day 37).
-  const { onboardedAt, ...restaurant } = user.restaurant;
+  const { onboardedAt, ...restaurant } = current;
   const [permissions, access] = await Promise.all([
     permissionsOf(restaurantId, user.role),
     accessFor(restaurantId),

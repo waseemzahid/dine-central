@@ -1,10 +1,11 @@
-import type { Tag } from '@dine/shared';
+import type { Tag, Translations } from '@dine/shared';
 
 /** Shapes the menu API returns (see server/src/lib/menu-shape.ts). Money is integer paisa. */
 
 export interface Category {
   id: string;
   name: string;
+  translations?: Translations | null;
   sortOrder: number;
   itemCount: number;
 }
@@ -22,6 +23,7 @@ export interface MenuItem {
   categoryId: string;
   name: string;
   description: string | null;
+  translations?: Translations | null;
   pricePaisa: number;
   imageUrl: string | null;
   taxInclusive: boolean | null;

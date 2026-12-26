@@ -11,12 +11,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { today } from './dates.js';
 import { guestStatsSql } from './guests.js';
 import { prisma } from './prisma.js';
-import {
-  bookingValues,
-  publicUrl,
-  restaurantValues,
-  sendMessage,
-} from './whatsapp.js';
+import { bookingValues, publicUrl, restaurantValues, sendMessage } from './whatsapp.js';
 
 /**
  * Automatic messages (Day 34). The plan named BullMQ, which needs a Redis server that keeps
@@ -163,7 +158,11 @@ export async function audience(
 /** Campaigns whose time has come get one job per guest. */
 async function launchCampaigns(now: Date, restaurantId?: string) {
   const due = await prisma.campaign.findMany({
-    where: { status: 'SCHEDULED', scheduledAt: { lte: now }, ...(restaurantId && { restaurantId }) },
+    where: {
+      status: 'SCHEDULED',
+      scheduledAt: { lte: now },
+      ...(restaurantId && { restaurantId }),
+    },
     take: 5,
   });
   for (const c of due) {
@@ -356,7 +355,8 @@ async function runJob(job: JobRow, now: Date): Promise<Outcome> {
 
 async function finishCampaign(campaignId: string, outcome: Outcome, final: boolean) {
   if (!final) return;
-  const field = outcome.status === 'DONE' ? 'sent' : outcome.status === 'FAILED' ? 'failed' : 'skipped';
+  const field =
+    outcome.status === 'DONE' ? 'sent' : outcome.status === 'FAILED' ? 'failed' : 'skipped';
   await prisma.campaign.update({ where: { id: campaignId }, data: { [field]: { increment: 1 } } });
   const left = await prisma.messageJob.count({
     where: { campaignId, status: { in: ['PENDING', 'RUNNING'] } },

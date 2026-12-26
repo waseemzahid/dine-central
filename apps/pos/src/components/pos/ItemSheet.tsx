@@ -3,6 +3,7 @@ import type { CartLine, CartModifier } from '../../lib/cart';
 import { useMoney, type PosItem, type PosModifierGroup } from '../../lib/menu';
 import { Icon } from '../icons';
 import { DishArt, Modal, TagPill } from '../ui';
+import { local, tr } from '../../lib/i18n';
 
 /** Fewest picks a group can actually ask for, if some of its choices are sold out today. */
 const neededIn = (g: PosModifierGroup) => Math.min(g.minSelect, g.modifiers.length);
@@ -78,7 +79,7 @@ export function ItemSheet(props: {
   }
 
   const choice = (on: boolean, disabled = false) =>
-    `flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[.98] ${
+    `flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-start transition active:scale-[.98] ${
       on
         ? 'border-brand-600 bg-brand-50'
         : disabled
@@ -88,7 +89,7 @@ export function ItemSheet(props: {
 
   return (
     <Modal
-      title={item.name}
+      title={local(item)}
       subtitle={item.description ?? undefined}
       onClose={props.onClose}
       width="max-w-2xl"
@@ -97,18 +98,18 @@ export function ItemSheet(props: {
           <div className="flex items-center rounded-full bg-white p-1 shadow-card ring-1 ring-line">
             <button
               type="button"
-              aria-label="One less"
+              aria-label={tr('One less')}
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               className="flex size-11 items-center justify-center rounded-full text-ink hover:bg-sand active:scale-95"
             >
               <Icon name="minus" />
             </button>
-            <span className="num w-10 text-center text-lg font-bold" aria-label="Quantity">
+            <span className="num w-10 text-center text-lg font-bold" aria-label={tr('Quantity')}>
               {quantity}
             </span>
             <button
               type="button"
-              aria-label="One more"
+              aria-label={tr('One more')}
               onClick={() => setQuantity((q) => Math.min(99, q + 1))}
               className="flex size-11 items-center justify-center rounded-full text-ink hover:bg-sand active:scale-95"
             >
@@ -123,10 +124,10 @@ export function ItemSheet(props: {
           >
             <span>
               {missing
-                ? `Choose ${missing.name.toLowerCase()}`
+                ? tr('Choose {0}', [missing.name.toLowerCase()])
                 : line
-                  ? 'Update order'
-                  : 'Add to order'}
+                  ? tr('Update order')
+                  : tr('Add to order')}
             </span>
             <span className="num">{money(unitPaisa * quantity)}</span>
           </button>
@@ -135,7 +136,7 @@ export function ItemSheet(props: {
     >
       <div className="flex items-center gap-4">
         <DishArt
-          name={item.name}
+          name={local(item)}
           imageUrl={item.imageUrl}
           className="size-20 shrink-0 rounded-2xl"
           plate="size-14"
@@ -150,7 +151,8 @@ export function ItemSheet(props: {
       {item.variants.length > 0 && (
         <section className="mt-6">
           <h3 className="flex items-baseline justify-between font-bold">
-            Size <span className="text-xs font-semibold text-brand-600">Pick 1</span>
+            {tr('Size')}{' '}
+            <span className="text-xs font-semibold text-brand-600">{tr('Pick 1')}</span>
           </h3>
           <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {item.variants.map((v) => (
@@ -178,7 +180,7 @@ export function ItemSheet(props: {
               {g.name}
               <span className={`text-xs font-semibold ${short ? 'text-brand-600' : 'text-muted'}`}>
                 {ruleLabel(g)}
-                {g.maxSelect > 1 && ` · ${now.length} chosen`}
+                {g.maxSelect > 1 && tr(' · {0} chosen', [now.length])}
               </span>
             </h3>
             <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -215,7 +217,7 @@ export function ItemSheet(props: {
       })}
 
       <section className="mt-6">
-        <h3 className="font-bold">Note for the kitchen</h3>
+        <h3 className="font-bold">{tr('Note for the kitchen')}</h3>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {['Less spicy', 'No onion', 'Extra raita', 'Pack separately'].map((n) => (
             <button
@@ -232,8 +234,8 @@ export function ItemSheet(props: {
           value={note}
           onChange={(e) => setNote(e.target.value.slice(0, 140))}
           rows={2}
-          placeholder="Anything the chef should know"
-          aria-label="Note for the kitchen"
+          placeholder={tr('Anything the chef should know')}
+          aria-label={tr('Note for the kitchen')}
           className="mt-2.5 w-full rounded-2xl border border-line px-4 py-3 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
         />
       </section>

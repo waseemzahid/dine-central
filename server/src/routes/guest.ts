@@ -101,6 +101,8 @@ guestPublicRouter.get('/r/:slug', async (req, res) => {
     },
     qrMenuEnabled: s?.qrMenuEnabled ?? true,
     qrOrderingEnabled: (s?.qrOrderingEnabled ?? false) && access.canOrder,
+    /** Whether guests may pick Arabic, Urdu or Hindi (Premium). */
+    languages: access.features.includes('multiLanguage'),
   });
 });
 
@@ -157,7 +159,12 @@ guestPublicRouter.get('/r/:slug/menu', async (req, res) => {
   const used = new Set(items.flatMap((i) => i.modifierGroups.map((g) => g.modifierGroupId)));
   const photos = new Set(items.map((i) => i.imageUrl).filter((u): u is string => !!u));
   const body = {
-    restaurant: { name: r.name, logoUrl: r.logoUrl, currencySymbol: s?.currencySymbol ?? '£' },
+    restaurant: {
+      name: r.name,
+      logoUrl: r.logoUrl,
+      currencySymbol: s?.currencySymbol ?? '£',
+      languages: (await accessFor(r.id)).features.includes('multiLanguage'),
+    },
     prices: {
       taxLabel: s?.taxLabel ?? 'VAT',
       taxRateBp: s?.taxRateBp ?? 2000,
@@ -171,12 +178,14 @@ guestPublicRouter.get('/r/:slug/menu', async (req, res) => {
       .map((c) => ({
         id: c.id,
         name: c.name,
+        translations: c.translations,
         items: c.items.map((row) => {
           const i = serializeItem(row);
           return {
             id: i.id,
             name: i.name,
             description: i.description,
+            translations: i.translations,
             pricePaisa: i.pricePaisa,
             imageUrl: i.imageUrl,
             taxInclusive: i.taxInclusive,

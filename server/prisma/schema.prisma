@@ -52,9 +52,15 @@ model Restaurant {
   /// How far the setup wizard got (Day 37), and when it was finished or closed.
   setupStep    Int          @default(0) @map("setup_step")
   onboardedAt  DateTime?    @map("onboarded_at")
+  /// Multi-location (Premium): set on a second or third location, pointing at the first one,
+  /// whose owner runs them all and whose plan covers them.
+  parentId     String?      @map("parent_id")
   createdAt    DateTime     @default(now()) @map("created_at")
   updatedAt    DateTime     @updatedAt @map("updated_at")
 
+  parent          Restaurant?             @relation("Locations", fields: [parentId], references: [id], onDelete: Cascade)
+  locations       Restaurant[]            @relation("Locations")
+  socialPosts     SocialPost[]
   settings        RestaurantSettings?
   subPayments     SubscriptionPayment[]
   subscriptions   Subscription[]
@@ -426,6 +432,7 @@ model Category {
   id           String   @id @default(uuid())
   restaurantId String   @map("restaurant_id")
   name         String
+  translations Json?    // { ar: { name }, ur: …, hi: … } (Premium languages)
   sortOrder    Int      @default(0) @map("sort_order")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
@@ -444,6 +451,7 @@ model MenuItem {
   categoryId   String   @map("category_id")
   name         String
   description  String?
+  translations Json?    // { ar: { name, description }, ur: …, hi: … } (Premium languages)
   pricePaisa   Int      @map("price_paisa") // base price; variants override it
   imageUrl     String?  @map("image_url")
   taxInclusive Boolean? @map("tax_inclusive") // null = follow restaurant setting
@@ -1701,4 +1709,35 @@ model QrOrder {
 
   @@index([restaurantId, status, createdAt])
   @@map("qr_orders")
+}
+
+// ───────────── Social media planner (Popular and Premium) ─────────────
+
+enum SocialPostStatus {
+  DRAFT
+  PLANNED
+  POSTED
+}
+
+/// A post planned for Instagram, Facebook or TikTok. Published by hand: on the day the back
+/// office reminds the team, copies the caption and opens the app.
+model SocialPost {
+  id           String           @id @default(uuid())
+  restaurantId String           @map("restaurant_id")
+  /// INSTAGRAM, FACEBOOK, TIKTOK
+  platforms    String[]
+  caption      String
+  imageUrl     String?          @map("image_url")
+  menuItemId   String?          @map("menu_item_id")
+  scheduledAt  DateTime         @map("scheduled_at")
+  status       SocialPostStatus @default(PLANNED)
+  postedAt     DateTime?        @map("posted_at")
+  createdById  String?          @map("created_by_id")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, scheduledAt])
+  @@map("social_posts")
 }

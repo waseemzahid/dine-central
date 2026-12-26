@@ -6,6 +6,7 @@ import { useMoney } from '../../lib/menu';
 import { Icon } from '../icons';
 import { Modal } from '../ui';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
@@ -31,7 +32,7 @@ export function SplitSheet(props: {
   const [busy, setBusy] = useState(false);
 
   const groups = Array.from({ length: guests }, (_, g) => ({
-    label: `Guest ${g + 1}`,
+    label: tr('Guest {0}', [g + 1]),
     lines: inv.lines
       .map((l) => ({ lineId: l.id, quantity: owner[l.id].filter((o) => o === g).length }))
       .filter((p) => p.quantity > 0),
@@ -41,7 +42,7 @@ export function SplitSheet(props: {
   let problem: string | null = null;
   if (mode === 'EQUAL') {
     preview = splitEvenly(inv.total, parts).map((amount, i) => ({
-      label: `Share ${i + 1} of ${parts}`,
+      label: tr('Share {0} of {1}', [i + 1, parts]),
       amount,
     }));
   } else if (groups.length < 2) {
@@ -67,7 +68,7 @@ export function SplitSheet(props: {
           mode === 'EQUAL' ? { mode, parts } : { mode, groups },
         ),
       );
-      toast({ text: `Bill split ${preview.length} ways`, tone: 'success' });
+      toast({ text: tr('Bill split {0} ways', [preview.length]), tone: 'success' });
     } catch (e) {
       toast({ text: errorText(e), tone: 'error' });
     } finally {
@@ -84,7 +85,7 @@ export function SplitSheet(props: {
   ) => (
     <div className="flex items-center rounded-full bg-white p-1 ring-1 ring-line">
       <button
-        aria-label={`Fewer ${unit}`}
+        aria-label={tr('Fewer {0}', [unit])}
         onClick={() => set(Math.max(min, value - 1))}
         className="flex size-11 items-center justify-center rounded-full hover:bg-sand"
       >
@@ -94,7 +95,7 @@ export function SplitSheet(props: {
         {value} {unit}
       </span>
       <button
-        aria-label={`More ${unit}`}
+        aria-label={tr('More {0}', [unit])}
         onClick={() => set(Math.min(max, value + 1))}
         className="flex size-11 items-center justify-center rounded-full hover:bg-sand"
       >
@@ -105,8 +106,8 @@ export function SplitSheet(props: {
 
   return (
     <Modal
-      title={`Split bill ${inv.number}`}
-      subtitle={`Total ${money(inv.total)}. Each share prints and pays on its own.`}
+      title={tr('Split bill {0}', [inv.number])}
+      subtitle={tr('Total {0}. Each share prints and pays on its own.', [money(inv.total)])}
       onClose={props.onClose}
       width="max-w-2xl"
       footer={
@@ -115,7 +116,7 @@ export function SplitSheet(props: {
           onClick={save}
           className="min-h-13 w-full rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300 disabled:shadow-none"
         >
-          {problem ?? `Split ${preview.length} ways`}
+          {problem ?? tr('Split {0} ways', [preview.length])}
         </button>
       }
     >
@@ -143,7 +144,7 @@ export function SplitSheet(props: {
       ) : (
         <>
           <div className="mt-5 flex items-center justify-between">
-            <p className="text-sm text-muted">Tap a guest under each dish.</p>
+            <p className="text-sm text-muted">{tr('Tap a guest under each dish.')}</p>
             {stepper(
               guests,
               (n) => {
@@ -174,13 +175,17 @@ export function SplitSheet(props: {
                       {l.quantity > 1 && (
                         <span className="text-muted">
                           {' '}
-                          · {unit + 1} of {l.quantity}
+                          · {unit + 1} {tr('of')} {l.quantity}
                         </span>
                       )}
                     </span>
                     <span className="num text-xs text-muted">{money(l.unitPaisa)}</span>
                   </span>
-                  <span className="flex gap-1" role="radiogroup" aria-label={`Who had ${l.name}`}>
+                  <span
+                    className="flex gap-1"
+                    role="radiogroup"
+                    aria-label={tr('Who had {0}', [l.name])}
+                  >
                     {Array.from({ length: guests }, (_, i) => (
                       <button
                         key={i}
@@ -212,13 +217,13 @@ export function SplitSheet(props: {
           <ul className="num grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
             {preview.map((p) => (
               <li key={p.label} className="flex justify-between">
-                <span className="text-muted">{p.label}</span>
+                <span className="text-muted">{tr(p.label)}</span>
                 <span className="font-bold">{money(p.amount)}</span>
               </li>
             ))}
           </ul>
-          <p className="num mt-2 border-t border-dashed border-line pt-2 text-right text-sm font-semibold text-emerald-700">
-            Adds up to {money(preview.reduce((a, p) => a + p.amount, 0))}
+          <p className="num mt-2 border-t border-dashed border-line pt-2 text-end text-sm font-semibold text-emerald-700">
+            {tr('Adds up to')} {money(preview.reduce((a, p) => a + p.amount, 0))}
           </p>
         </div>
       )}

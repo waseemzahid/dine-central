@@ -73,7 +73,11 @@ export async function issueInvoice(tx: Tx, restaurantId: string, orderId: string
   );
   const totals = priced.totals;
   const labels = [
-    !discount ? null : discount.kind === 'percent' ? `Discount (${discount.bp / 100}%)` : 'Discount',
+    !discount
+      ? null
+      : discount.kind === 'percent'
+        ? `Discount (${discount.bp / 100}%)`
+        : 'Discount',
     priced.points ? `${priced.points} points` : null,
   ].filter(Boolean);
   const lines: InvoiceLine[] = order.items.map((i) => ({

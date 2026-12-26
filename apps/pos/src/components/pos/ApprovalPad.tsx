@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePinRequest } from '../../lib/billing';
 import { Icon } from '../icons';
+import { tr } from '../../lib/i18n';
 
 /**
  * The manager's PIN pad, opened by withApproval() when an action needs approval: a discount,
@@ -41,17 +42,20 @@ export function ApprovalPad() {
     <div className="fixed inset-0 z-[60] flex animate-fade items-center justify-center bg-espresso/60 p-4 backdrop-blur-sm">
       <div
         role="dialog"
-        aria-label="Approval needed"
+        aria-label={tr('Approval needed')}
         className="w-full max-w-sm animate-rise rounded-[28px] bg-white p-6 text-center shadow-lift"
       >
         <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand-100 text-brand-600">
           <Icon name="lock" size={26} />
         </span>
-        <h2 className="mt-3 text-xl font-extrabold tracking-tight">Approval needed</h2>
-        <p className="mt-1 text-sm text-muted">{request.message}. They type it on this till.</p>
+        <h2 className="mt-3 text-xl font-extrabold tracking-tight">{tr('Approval needed')}</h2>
+        <p className="mt-1 text-sm text-muted">
+          {request.message}
+          {tr('. They type it on this till.')}
+        </p>
         <div
           className="mt-5 flex justify-center gap-3"
-          aria-label={`${pin.length} of 4 digits entered`}
+          aria-label={tr('{0} of 4 digits entered', [pin.length])}
         >
           {[0, 1, 2, 3].map((i) => (
             <span
@@ -69,7 +73,7 @@ export function ApprovalPad() {
               <button
                 key={i}
                 onClick={() => press(k)}
-                aria-label={k === '⌫' ? 'Delete' : k}
+                aria-label={k === '⌫' ? tr('Delete') : k}
                 className="min-h-14 rounded-2xl bg-sand text-2xl font-semibold transition active:scale-95 active:bg-brand-100"
               >
                 {k}
@@ -83,7 +87,7 @@ export function ApprovalPad() {
           onClick={() => finish(null)}
           className="mt-4 w-full rounded-2xl py-3 font-semibold text-muted hover:bg-sand"
         >
-          Cancel
+          {tr('Cancel')}
         </button>
       </div>
     </div>

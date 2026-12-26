@@ -32,6 +32,7 @@ import {
 } from '../components/page';
 import { api, download } from '../lib/api';
 import { useMoney } from '../lib/menuData';
+import { tr, dateLocale } from '../lib/i18n';
 
 interface Totals {
   bills: number;
@@ -141,7 +142,7 @@ export function RevenuePage() {
 
   return (
     <div>
-      <PageHead kicker="Revenue" title="Revenue and reports">
+      <PageHead kicker={tr('Revenue')} title={tr('Revenue and reports')}>
         <Export from={from} to={to} />
       </PageHead>
       <RangePicker from={from} to={to} onChange={(range) => set(range)} />
@@ -187,7 +188,7 @@ function RangePicker(props: {
     props.onChange(next);
   };
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Days">
+    <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label={tr('Days')}>
       {PRESETS.map(([id, label]) => (
         <button
           key={id}
@@ -203,16 +204,16 @@ function RangePicker(props: {
       <span className="flex items-center gap-1.5">
         <input
           type="date"
-          aria-label="From"
+          aria-label={tr('From')}
           value={props.from}
           max={today}
           onChange={(e) => pick('from', e.target.value)}
           className={date}
         />
-        <span className="text-sm text-muted">to</span>
+        <span className="text-sm text-muted">{tr('to')}</span>
         <input
           type="date"
-          aria-label="To"
+          aria-label={tr('To')}
           value={props.to}
           max={today}
           onChange={(e) => pick('to', e.target.value)}
@@ -253,7 +254,7 @@ function Export({ from, to }: { from: string; to: string }) {
             className="flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-bold hover:bg-sand disabled:opacity-50"
           >
             <Icon name="note" size={16} />
-            {busy === format ? 'Preparing…' : label}
+            {busy === format ? tr('Preparing…') : label}
           </button>
         ))}
       </div>
@@ -290,9 +291,9 @@ function Overview({ r }: { r: Report }) {
             return {
               key: String(hour),
               label: hourText(hour),
-              title: `Orders from ${hourText(hour)}`,
+              title: tr('Orders from {0}', [hourText(hour)]),
               value: rows.reduce((a, h) => a + h.total, 0),
-              more: [{ label: 'Bills', value: String(bills) }],
+              more: [{ label: tr('Bills'), value: String(bills) }],
             };
           },
         )
@@ -308,7 +309,7 @@ function Overview({ r }: { r: Report }) {
             value: money(d.channels[c] ?? 0),
             color: CHANNEL_LOOK[c].color,
           })),
-          { label: 'Bills', value: String(d.bills) },
+          { label: tr('Bills'), value: String(d.bills) },
         ],
       }));
 
@@ -318,68 +319,70 @@ function Overview({ r }: { r: Report }) {
         <Tile
           dark
           wide
-          label="Net sales"
+          label={tr('Net sales')}
           value={money(t.total)}
           testId="total"
           sub={<Change now={t.total} before={r.previous.total} than={before} dark />}
         />
         <Tile
-          label="Bills paid"
-          value={t.bills.toLocaleString('en-GB')}
+          label={tr('Bills paid')}
+          value={t.bills.toLocaleString(dateLocale)}
           sub={<Change now={t.bills} before={r.previous.bills} than={before} />}
         />
         <Tile
-          label="Average bill"
+          label={tr('Average bill')}
           value={money(t.averageTicket)}
-          sub={`${t.guests.toLocaleString('en-GB')} guests served`}
+          sub={`${t.guests.toLocaleString(dateLocale)} guests served`}
         />
         <Tile
           wide
-          label="Refunded"
+          label={tr('Refunded')}
           value={money(t.refunded)}
           sub={t.tips ? `${money(t.tips)} in tips on top` : 'on top of the sales above'}
         />
       </dl>
 
       <Card
-        title={one ? 'Sales by hour' : 'Sales by day'}
+        title={one ? tr('Sales by hour') : tr('Sales by day')}
         note={
           t.bills === 0
-            ? 'No bills were paid in these days.'
+            ? tr('No bills were paid in these days.')
             : one
-              ? 'By when the order came in'
-              : `Best day: ${dayText(best.date, { weekday: 'long' })}, ${money(best.total)}${
-                  r.to === r.today ? '. Today is not over yet.' : ''
-                }`
+              ? tr('By when the order came in')
+              : tr('Best day: {0}, {1}{2}', [
+                  dayText(best.date, { weekday: 'long' }),
+                  money(best.total),
+                  r.to === r.today ? '. Today is not over yet.' : '',
+                ])
         }
       >
         {points.length > 0 && t.bills > 0 && (
           <TrendChart
             points={points}
             format={money}
-            label={`Net sales ${one ? 'by hour' : 'by day'}, ${money(t.total)} in total`}
+            label={tr('Net sales {0}, {1} in total', [one ? 'by hour' : 'by day', money(t.total)])}
           />
         )}
         {!one && t.bills > 0 && <DayTable r={r} />}
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Dine-in, takeaway, delivery">
+        <Card title={tr('Dine-in, takeaway, delivery')}>
           <SplitBar
-            label="Share of net sales by channel"
+            label={tr('Share of net sales by channel')}
             format={money}
             parts={r.channels.map((c) => ({
               key: c.type,
               label: CHANNEL_LOOK[c.type].label,
               color: CHANNEL_LOOK[c.type].color,
               value: c.total,
-              note: `${c.bills} bills, ${money(c.averageTicket)} on average`,
+              note: tr('{0} bills, {1} on average', [c.bills, money(c.averageTicket)]),
             }))}
           />
         </Card>
-        <Card title="How guests paid" note="After refunds, by the day the money moved">
+        <Card title={tr('How guests paid')} note={tr('After refunds, by the day the money moved')}>
           <BarList
-            empty="No money taken in these days."
+            empty={tr('No money taken in these days.')}
             format={money}
             rows={r.modes
               .filter((m) => m.count || m.refunded)
@@ -387,32 +390,34 @@ function Overview({ r }: { r: Report }) {
               .map((m) => ({
                 key: m.method,
                 label: PAYMENT_METHOD_LABEL[m.method],
-                note: `${m.count} payment${m.count === 1 ? '' : 's'}${
-                  m.refunded ? `, ${money(m.refunded)} refunded` : ''
-                }`,
+                note: tr('{0} payment{1}{2}', [
+                  m.count,
+                  m.count === 1 ? '' : 's',
+                  m.refunded ? `, ${money(m.refunded)} refunded` : '',
+                ]),
                 value: m.net,
               }))}
           />
         </Card>
       </div>
 
-      <Card title="From menu prices to net sales">
+      <Card title={tr('From menu prices to net sales')}>
         <dl className="num max-w-lg space-y-2 text-sm">
-          <Line label="Food and drink at menu prices" value={money(t.subtotal)} />
-          <Line label="Discounts" value={`− ${money(t.discount)}`} />
-          <Line label="Tax collected" value={money(t.tax)} />
-          <Line label="Service charge" value={money(t.serviceCharge)} />
-          <Line label="Delivery charges" value={money(t.deliveryCharge)} />
+          <Line label={tr('Food and drink at menu prices')} value={money(t.subtotal)} />
+          <Line label={tr('Discounts')} value={`− ${money(t.discount)}`} />
+          <Line label={tr('Tax collected')} value={money(t.tax)} />
+          <Line label={tr('Service charge')} value={money(t.serviceCharge)} />
+          <Line label={tr('Delivery charges')} value={money(t.deliveryCharge)} />
           {t.total !== t.subtotal - t.discount + t.tax + t.serviceCharge + t.deliveryCharge && (
             <Line
-              label="Tax already inside menu prices"
+              label={tr('Tax already inside menu prices')}
               value={`− ${money(
                 t.subtotal - t.discount + t.tax + t.serviceCharge + t.deliveryCharge - t.total,
               )}`}
             />
           )}
           <div className="flex justify-between border-t border-dashed border-line pt-2 text-base font-extrabold">
-            <dt>Net sales</dt>
+            <dt>{tr('Net sales')}</dt>
             <dd>{money(t.total)}</dd>
           </div>
         </dl>
@@ -439,27 +444,27 @@ function DayTable({ r }: { r: Report }) {
         aria-expanded={open}
         className="text-sm font-semibold text-brand-600"
       >
-        {open ? 'Hide the table' : 'Show as a table'}
+        {open ? tr('Hide the table') : tr('Show as a table')}
       </button>
       {open && (
         <div className="mt-3 max-h-96 overflow-auto">
-          <table className="num w-full min-w-[560px] text-right text-sm">
+          <table className="num w-full min-w-[560px] text-end text-sm">
             <thead className="sticky top-0 bg-white text-xs text-muted">
               <tr>
-                <th className="pb-2 text-left font-semibold">Day</th>
-                <th className="pb-2 font-semibold">Bills</th>
+                <th className="pb-2 text-start font-semibold">{tr('Day')}</th>
+                <th className="pb-2 font-semibold">{tr('Bills')}</th>
                 {Object.values(CHANNEL_LOOK).map((c) => (
                   <th key={c.label} className="pb-2 font-semibold">
-                    {c.label}
+                    {tr(c.label)}
                   </th>
                 ))}
-                <th className="pb-2 font-semibold">Net sales</th>
+                <th className="pb-2 font-semibold">{tr('Net sales')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {[...r.days].reverse().map((d) => (
                 <tr key={d.date}>
-                  <td className="py-2 text-left font-semibold">
+                  <td className="py-2 text-start font-semibold">
                     {dayText(d.date, { weekday: 'short' })}
                   </td>
                   <td>{d.bills}</td>
@@ -499,29 +504,33 @@ function Dishes({ r }: { r: Report }) {
         <Tile
           dark
           wide
-          label="Food cost"
+          label={tr('Food cost')}
           value={f.bp === null ? 'No data' : percent(f.bp)}
           testId="food-cost"
           sub="of sales without tax"
         />
-        <Tile label="Spent on ingredients" value={money(f.cost)} sub="at the cost when used" />
         <Tile
-          label="Left after food"
+          label={tr('Spent on ingredients')}
+          value={money(f.cost)}
+          sub="at the cost when used"
+        />
+        <Tile
+          label={tr('Left after food')}
           value={money(f.net - f.cost)}
           sub="for rent, pay and profit"
         />
         <Tile
           wide
-          label="Recipes cover"
+          label={tr('Recipes cover')}
           value={percent(f.coveredBp)}
           sub={f.coveredBp < 9950 ? 'of food sales; the rest has no recipe' : 'of food sales'}
         />
       </dl>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Best sellers" note="By how many were sold">
+        <Card title={tr('Best sellers')} note={tr('By how many were sold')}>
           <BarList
-            empty="Nothing was sold in these days."
-            format={(v) => v.toLocaleString('en-GB')}
+            empty={tr('Nothing was sold in these days.')}
+            format={(v) => v.toLocaleString(dateLocale)}
             rows={best.map((d) => ({
               key: d.id,
               label: d.name,
@@ -530,8 +539,11 @@ function Dishes({ r }: { r: Report }) {
             }))}
           />
         </Card>
-        <Card title="Slow movers" note="Sold less than half as often as the average dish">
-          {!r.slow.length && <p className="text-muted">Every dish sells well.</p>}
+        <Card
+          title={tr('Slow movers')}
+          note={tr('Sold less than half as often as the average dish')}
+        >
+          {!r.slow.length && <p className="text-muted">{tr('Every dish sells well.')}</p>}
           <ul className="num divide-y divide-line text-sm">
             {r.slow.map((d) => (
               <li key={d.id} className="flex justify-between gap-3 py-2.5">
@@ -539,7 +551,7 @@ function Dishes({ r }: { r: Report }) {
                   <b>{d.name}</b> <span className="text-muted">{d.category}</span>
                 </span>
                 <span className={d.quantity ? 'shrink-0' : 'shrink-0 font-bold text-red-600'}>
-                  {d.quantity ? `${d.quantity} sold` : 'never sold'}
+                  {d.quantity ? tr('{0} sold', [d.quantity]) : tr('never sold')}
                 </span>
               </li>
             ))}
@@ -547,25 +559,27 @@ function Dishes({ r }: { r: Report }) {
         </Card>
       </div>
       <Card
-        title="Every dish"
-        note="Food cost is what the recipe's ingredients cost when the dish was cooked, against its price without tax and after discount."
+        title={tr('Every dish')}
+        note={tr(
+          "Food cost is what the recipe's ingredients cost when the dish was cooked, against its price without tax and after discount.",
+        )}
       >
         <div className="overflow-x-auto">
-          <table className="num w-full min-w-[640px] text-right text-sm">
+          <table className="num w-full min-w-[640px] text-end text-sm">
             <thead className="text-xs text-muted">
               <tr>
-                <th className="pb-2 text-left font-semibold">Dish</th>
-                <th className="pb-2 font-semibold">Sold</th>
-                <th className="pb-2 font-semibold">Menu price sales</th>
-                <th className="pb-2 font-semibold">Without tax</th>
-                <th className="pb-2 font-semibold">Food cost</th>
-                <th className="pb-2 font-semibold">Cost %</th>
+                <th className="pb-2 text-start font-semibold">{tr('Dish')}</th>
+                <th className="pb-2 font-semibold">{tr('Sold')}</th>
+                <th className="pb-2 font-semibold">{tr('Menu price sales')}</th>
+                <th className="pb-2 font-semibold">{tr('Without tax')}</th>
+                <th className="pb-2 font-semibold">{tr('Food cost')}</th>
+                <th className="pb-2 font-semibold">{tr('Cost %')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((d) => (
                 <tr key={d.id + (d.size ?? '')}>
-                  <td className="py-2.5 text-left">
+                  <td className="py-2.5 text-start">
                     <b>{d.name}</b>
                     {d.size && ` (${d.size})`}
                     <span className="block text-xs text-muted">{d.category}</span>
@@ -576,7 +590,7 @@ function Dishes({ r }: { r: Report }) {
                   <td>{d.costBp === null ? '' : money(d.cost)}</td>
                   <td>
                     {d.costBp === null ? (
-                      <span className="text-muted">no recipe</span>
+                      <span className="text-muted">{tr('no recipe')}</span>
                     ) : (
                       <CostPill bp={d.costBp} />
                     )}
@@ -591,7 +605,7 @@ function Dishes({ r }: { r: Report }) {
             onClick={() => setAll(!all)}
             className="mt-3 text-sm font-semibold text-brand-600"
           >
-            {all ? 'Show fewer' : `Show all ${r.dishes.length}`}
+            {all ? tr('Show fewer') : tr('Show all {0}', [r.dishes.length])}
           </button>
         )}
       </Card>
@@ -610,7 +624,7 @@ function CostPill({ bp }: { bp: number }) {
   return (
     <span className={`inline-block rounded-full px-2 py-0.5 font-bold ${tone}`}>
       {percent(bp)}
-      {bp > 5000 && ' high'}
+      {bp > 5000 && tr(' high')}
     </span>
   );
 }
@@ -628,25 +642,25 @@ function Hours({ r }: { r: Report }) {
     .slice(0, 5);
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
-      <Card title="When orders come in" note="Plan the roster around the dark squares">
+      <Card title={tr('When orders come in')} note={tr('Plan the roster around the dark squares')}>
         <HourHeatmap cells={r.hours} weekdays={weekdays} format={money} />
       </Card>
-      <Card title="Busiest hours">
+      <Card title={tr('Busiest hours')}>
         <ul className="num divide-y divide-line text-sm">
           {top.map((h) => (
             <li key={`${h.day}-${h.hour}`} className="flex justify-between gap-3 py-2.5">
               <b>
                 {LONG[h.day]} {hourText(h.hour)}
               </b>
-              <span className="text-right">
-                {h.usual.toFixed(1)} orders
+              <span className="text-end">
+                {h.usual.toFixed(1)} {tr('orders')}
                 <span className="block text-xs text-muted">
-                  {money(Math.round(h.total / Math.max(1, weekdays[h.day])))} usually
+                  {money(Math.round(h.total / Math.max(1, weekdays[h.day])))} {tr('usually')}
                 </span>
               </span>
             </li>
           ))}
-          {!top.length && <li className="text-muted">No orders in these days.</li>}
+          {!top.length && <li className="text-muted">{tr('No orders in these days.')}</li>}
         </ul>
       </Card>
     </div>
@@ -660,40 +674,43 @@ function StaffSales({ r }: { r: Report }) {
   const sellers = r.staff.filter((s) => s.sales > 0);
   return (
     <div className="space-y-5">
-      <Card title="Sales by staff member" note="Whoever took the order gets the sale and the tip">
+      <Card
+        title={tr('Sales by staff member')}
+        note={tr('Whoever took the order gets the sale and the tip')}
+      >
         <BarList
-          empty="Nobody sold anything in these days."
+          empty={tr('Nobody sold anything in these days.')}
           format={money}
           rows={sellers.map((s) => ({
             key: s.id,
             label: s.name,
-            note: `${s.orders} order${s.orders === 1 ? '' : 's'}`,
+            note: tr('{0} order{1}', [s.orders, s.orders === 1 ? '' : 's']),
             value: s.sales,
           }))}
         />
       </Card>
-      <Card title="Everyone">
+      <Card title={tr('Everyone')}>
         <div className="overflow-x-auto">
-          <table className="num w-full min-w-[760px] text-right text-sm">
+          <table className="num w-full min-w-[760px] text-end text-sm">
             <thead className="text-xs text-muted">
               <tr>
-                <th className="pb-2 text-left font-semibold">Name</th>
-                <th className="pb-2 font-semibold">Orders served</th>
-                <th className="pb-2 font-semibold">Sales</th>
-                <th className="pb-2 font-semibold">Average bill</th>
-                <th className="pb-2 font-semibold">Tips</th>
-                <th className="pb-2 font-semibold">Delivered</th>
-                <th className="pb-2 font-semibold">Hours</th>
-                <th className="pb-2 font-semibold">Voids</th>
-                <th className="pb-2 font-semibold">Discounts</th>
+                <th className="pb-2 text-start font-semibold">{tr('Name')}</th>
+                <th className="pb-2 font-semibold">{tr('Orders served')}</th>
+                <th className="pb-2 font-semibold">{tr('Sales')}</th>
+                <th className="pb-2 font-semibold">{tr('Average bill')}</th>
+                <th className="pb-2 font-semibold">{tr('Tips')}</th>
+                <th className="pb-2 font-semibold">{tr('Delivered')}</th>
+                <th className="pb-2 font-semibold">{tr('Hours')}</th>
+                <th className="pb-2 font-semibold">{tr('Voids')}</th>
+                <th className="pb-2 font-semibold">{tr('Discounts')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {r.staff.map((s) => (
                 <tr key={s.id}>
-                  <td className="py-2.5 text-left">
+                  <td className="py-2.5 text-start">
                     <b>{s.name}</b>
-                    <span className="block text-xs text-muted">{ROLE_LABEL[s.role]}</span>
+                    <span className="block text-xs text-muted">{tr(ROLE_LABEL[s.role])}</span>
                   </td>
                   <td>{s.orders || ''}</td>
                   <td className="font-bold">{s.sales ? money(s.sales) : ''}</td>

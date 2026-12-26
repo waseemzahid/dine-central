@@ -3,12 +3,17 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { create } from 'zustand';
 import { post } from '../lib/api';
-import { useCan, useHas } from '../lib/me';
+import { useCan, useHas, useMe } from '../lib/me';
+import { Due } from '../pages/SocialPage';
+import { LocationSwitcher } from '../pages/LocationsPage';
 import { useSession } from '../lib/session';
 import { Icon, type IconName } from './icons';
+import { useInstall } from '../lib/pwa';
 import { PlanBanner } from './plan';
+import { LanguagePicker } from './LanguagePicker';
 import { initials } from './ui';
 import { Logo } from './Logo';
+import { tr } from '../lib/i18n';
 
 /** Search box in the top bar of the menu page, which reads it to filter what it shows. */
 export const useSearch = create<{ q: string; setQ: (q: string) => void }>()((set) => ({
@@ -33,34 +38,36 @@ interface Module {
 
 /** The thirteen modules from the overview deck, the floor plan and the QR menu. */
 const MODULES: Module[] = [
-  { label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
-  { label: 'Reservations', icon: 'reservations', to: '/reservations' },
-  { label: 'Floor plan', icon: 'table', to: '/floor' },
-  { label: 'Calendar', icon: 'calendar', to: '/calendar' },
-  { label: 'Guests & Orders', icon: 'guests', to: '/guests' },
-  { label: 'Point of Sale', icon: 'pos', href: POS_URL },
-  { label: 'Billing', icon: 'billing', to: '/billing' },
-  { label: 'Delivery', icon: 'delivery', to: '/delivery' },
-  { label: 'Loyalty', icon: 'loyalty', to: '/loyalty', feature: 'loyalty' },
-  { label: 'Marketing', icon: 'marketing', to: '/marketing', feature: 'whatsapp' },
-  { label: 'QR menu', icon: 'qr', to: '/qr-menu' },
-  { label: 'Menu', icon: 'menu', to: '/menu', needs: ['menu.edit', 'menu.soldOut'] },
+  { label: tr('Dashboard'), icon: 'dashboard', to: '/dashboard' },
+  { label: tr('Reservations'), icon: 'reservations', to: '/reservations' },
+  { label: tr('Floor plan'), icon: 'table', to: '/floor' },
+  { label: tr('Calendar'), icon: 'calendar', to: '/calendar' },
+  { label: tr('Guests & Orders'), icon: 'guests', to: '/guests' },
+  { label: tr('Point of Sale'), icon: 'pos', href: POS_URL },
+  { label: tr('Billing'), icon: 'billing', to: '/billing' },
+  { label: tr('Delivery'), icon: 'delivery', to: '/delivery' },
+  { label: tr('Loyalty'), icon: 'loyalty', to: '/loyalty', feature: 'loyalty' },
+  { label: tr('Marketing'), icon: 'marketing', to: '/marketing', feature: 'whatsapp' },
+  { label: tr('Social planner'), icon: 'megaphone', to: '/social', feature: 'socialPlanner' },
+  { label: tr('QR menu'), icon: 'qr', to: '/qr-menu' },
+  { label: tr('Menu'), icon: 'menu', to: '/menu', needs: ['menu.edit', 'menu.soldOut'] },
   {
-    label: 'Inventory',
+    label: tr('Inventory'),
     icon: 'inventory',
     to: '/inventory',
     needs: ['inventory.manage'],
     feature: 'inventory',
   },
-  { label: 'Staff', icon: 'staff', to: '/staff', needs: ['staff.manage', 'reports.view'] },
+  { label: tr('Staff'), icon: 'staff', to: '/staff', needs: ['staff.manage', 'reports.view'] },
   {
-    label: 'Revenue',
+    label: tr('Revenue'),
     icon: 'revenue',
     to: '/revenue',
     needs: ['reports.view'],
     feature: 'analytics',
   },
-  { label: 'Plan', icon: 'card', to: '/plan' },
+  { label: tr('Locations'), icon: 'layers', to: '/locations', feature: 'multiLocation' },
+  { label: tr('Plan'), icon: 'card', to: '/plan' },
 ];
 
 /** In reach of the thumb on a phone; the rest is behind More. */
@@ -68,11 +75,14 @@ const PHONE_BAR = ['Dashboard', 'Revenue', 'Staff', 'Billing', 'Reservations', '
 
 export function Layout() {
   const { session, clear } = useSession();
+  const { data: me } = useMe();
   const can = useCan();
   const { pathname } = useLocation();
   const [more, setMore] = useState(false);
   const modules = MODULES.filter((m) => can(...(m.needs ?? [])));
-  const bar = PHONE_BAR.flatMap((l) => modules.filter((m) => m.label === l)).slice(0, 4);
+  const bar = PHONE_BAR.map((l) => tr(l))
+    .flatMap((l) => modules.filter((m) => m.label === l))
+    .slice(0, 4);
 
   useEffect(() => setMore(false), [pathname]);
 
@@ -95,7 +105,10 @@ export function Layout() {
         <header className="sticky top-0 z-20 flex items-center gap-4 border-b border-line bg-white/80 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
           <Logo className="h-9 lg:hidden" />
           {pathname === '/menu' && <Search />}
-          <div className="ml-auto flex min-w-0 items-center gap-3">
+          <div className="ms-auto flex min-w-0 items-center gap-3">
+            <InstallButton />
+            <LanguagePicker allowed={me?.access.features.includes('multiLanguage') ?? false} />
+            <LocationSwitcher />
             <span className="hidden truncate text-sm font-semibold text-muted sm:block">
               {session?.restaurant.name}
             </span>
@@ -106,12 +119,13 @@ export function Layout() {
         </header>
         <PlanBanner />
         <main className="px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-7 lg:pb-10">
+          <SocialReminder />
           <Outlet />
         </main>
       </div>
 
       <nav
-        aria-label="Main"
+        aria-label={tr('Main')}
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
         {bar.map((m) => (
@@ -121,7 +135,7 @@ export function Layout() {
             className={({ isActive }) => `${tab} ${isActive ? 'text-brand-600' : 'text-muted'}`}
           >
             <Icon name={m.icon} size={22} />
-            {m.label}
+            {tr(m.label)}
           </NavLink>
         ))}
         <button
@@ -132,7 +146,7 @@ export function Layout() {
           }`}
         >
           <Icon name="layers" size={22} />
-          More
+          {tr('More')}
         </button>
       </nav>
 
@@ -143,13 +157,13 @@ export function Layout() {
         >
           <div
             role="dialog"
-            aria-label="All modules"
+            aria-label={tr('All modules')}
             className="relative flex h-full w-[280px] max-w-[85vw] flex-col bg-espresso px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]"
           >
             <button
               onClick={() => setMore(false)}
-              aria-label="Close"
-              className="absolute top-4 right-3 flex size-11 items-center justify-center rounded-full text-stone-400 hover:bg-espresso-700"
+              aria-label={tr('Close')}
+              className="absolute top-4 end-3 flex size-11 items-center justify-center rounded-full text-stone-400 hover:bg-espresso-700"
             >
               <Icon name="x" />
             </button>
@@ -169,8 +183,8 @@ function Search() {
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search dishes, add-ons, combos…"
-        aria-label="Search"
+        placeholder={tr('Search dishes, add-ons, combos…')}
+        aria-label={tr('Search')}
         className="w-full min-w-0 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
       />
     </label>
@@ -188,7 +202,7 @@ function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void
       <div className="px-2">
         <Logo tone="dark" className="h-12" />
         <p className="mt-1.5 text-[10px] font-semibold tracking-[0.22em] text-stone-500">
-          RESTAURANT ADMIN
+          {tr('RESTAURANT ADMIN')}
         </p>
       </div>
 
@@ -203,9 +217,9 @@ function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void
       </div>
 
       <p className="mt-6 mb-2 px-3 text-[10px] font-semibold tracking-[0.22em] text-stone-500">
-        MAIN MENU
+        {tr('MAIN MENU')}
       </p>
-      <nav className="-mr-2 flex-1 space-y-0.5 overflow-y-auto pr-2">
+      <nav className="-me-2 flex-1 space-y-0.5 overflow-y-auto pe-2">
         {modules.map((m) =>
           m.to ? (
             <NavLink
@@ -220,11 +234,11 @@ function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void
               }
             >
               <Icon name={m.icon} size={18} />
-              {m.label}
+              {tr(m.label)}
               {!has(m.feature) && (
                 <>
-                  <Icon name="lock" size={14} className="ml-auto opacity-60" />
-                  <span className="sr-only">(not in your plan)</span>
+                  <Icon name="lock" size={14} className="ms-auto opacity-60" />
+                  <span className="sr-only">{tr('(not in your plan)')}</span>
                 </>
               )}
             </NavLink>
@@ -235,18 +249,18 @@ function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void
               className={`${item} text-stone-200 hover:bg-espresso-700`}
             >
               <Icon name={m.icon} size={18} />
-              {m.label}
+              {tr(m.label)}
             </a>
           ) : (
             <span
               key={m.label}
               className={`${item} cursor-default text-stone-500`}
-              title="Arrives later in the build plan"
+              title={tr('Arrives later in the build plan')}
             >
               <Icon name={m.icon} size={18} />
-              {m.label}
-              <span className="ml-auto rounded-full bg-espresso-700 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-stone-400">
-                SOON
+              {tr(m.label)}
+              <span className="ms-auto rounded-full bg-espresso-700 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-stone-400">
+                {tr('SOON')}
               </span>
             </span>
           ),
@@ -258,8 +272,35 @@ function Menu({ modules, onSignOut }: { modules: Module[]; onSignOut: () => void
         className={`${item} mt-3 text-stone-400 hover:bg-espresso-700 hover:text-white`}
       >
         <Icon name="logout" size={18} />
-        Sign out
+        {tr('Sign out')}
       </button>
     </>
+  );
+}
+
+/** Offered by the browser when the back office can be installed as an app (PWA). */
+function InstallButton() {
+  const { canInstall, install } = useInstall();
+  if (!canInstall) return null;
+  return (
+    <button
+      onClick={install}
+      className="hidden items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-ink hover:bg-cream sm:flex"
+    >
+      <Icon name="download" size={16} />
+      {tr('Install app')}
+    </button>
+  );
+}
+
+/** The social planner's reminder on every page, so a due post is not missed (not on its own page). */
+function SocialReminder() {
+  const { data: me } = useMe();
+  const { pathname } = useLocation();
+  if (!me?.access.features.includes('socialPlanner') || pathname.startsWith('/social')) return null;
+  return (
+    <div className="mb-6">
+      <Due compact />
+    </div>
   );
 }

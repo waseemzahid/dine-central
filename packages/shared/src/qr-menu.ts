@@ -50,6 +50,4 @@ export type QrOrderInput = z.input<typeof qrOrderSchema>;
 export const QR_ORDER_STATUSES = ['PENDING', 'ACCEPTED', 'REJECTED'] as const;
 export type QrOrderStatus = (typeof QR_ORDER_STATUSES)[number];
 
-export const rejectQrOrderSchema = z
-  .object({ reason: z.string().trim().min(2).max(200) })
-  .strict();
+export const rejectQrOrderSchema = z.object({ reason: z.string().trim().min(2).max(200) }).strict();

@@ -1,5 +1,6 @@
 import { allocate } from '@dine/shared';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { tr } from '../lib/i18n';
 
 /**
  * Charts for the dashboard and the revenue page (Days 28-30), drawn as plain SVG and HTML.
@@ -8,9 +9,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 
 /** Dine-in, takeaway, delivery. Checked for colour-blind readers; a channel keeps its colour. */
 export const CHANNEL_LOOK = {
-  DINE_IN: { label: 'Dine-in', color: '#e8590c' },
-  TAKEAWAY: { label: 'Takeaway', color: '#2563a8' },
-  DELIVERY: { label: 'Delivery', color: '#3f8f5b' },
+  DINE_IN: { label: tr('Dine-in'), color: '#e8590c' },
+  TAKEAWAY: { label: tr('Takeaway'), color: '#2563a8' },
+  DELIVERY: { label: tr('Delivery'), color: '#3f8f5b' },
 } as const;
 
 const EMBER = '#e8590c';
@@ -143,7 +144,7 @@ export function TrendChart(props: {
                   fontSize={11}
                   fill={AXIS}
                 >
-                  {q.label}
+                  {tr(q.label)}
                 </text>
               ),
           )}
@@ -201,8 +202,8 @@ export function TrendChart(props: {
               {m.color && (
                 <span className="h-0.5 w-3 rounded-full" style={{ background: m.color }} />
               )}
-              <span className="text-stone-300">{m.label}</span>
-              <b className="ml-auto pl-3">{m.value}</b>
+              <span className="text-stone-300">{tr(m.label)}</span>
+              <b className="ms-auto ps-3">{m.value}</b>
             </span>
           ))}
         </Tip>
@@ -221,7 +222,7 @@ function Tip(props: { x: number; width: number; title: string; children: ReactNo
       className="pointer-events-none absolute -top-2 z-10 w-max min-w-36 rounded-xl bg-espresso px-3 py-2 text-sm text-white shadow-lift"
       style={side}
     >
-      <span className="text-xs text-stone-300">{props.title}</span>
+      <span className="text-xs text-stone-300">{tr(props.title)}</span>
       {props.children}
     </div>
   );
@@ -260,10 +261,10 @@ export function SplitBar(props: {
           <li key={p.key} className="flex items-center gap-3 py-2.5">
             <span className="size-3 shrink-0 rounded-[4px]" style={{ background: p.color }} />
             <span className="min-w-0 flex-1">
-              <b>{p.label}</b>
+              <b>{tr(p.label)}</b>
               <span className="block text-xs text-muted">{p.note}</span>
             </span>
-            <span className="text-right">
+            <span className="text-end">
               <b>{props.format(p.value)}</b>
               <span className="block text-xs text-muted">{share(p.key)}%</span>
             </span>
@@ -288,14 +289,14 @@ export function BarList(props: {
         <li key={r.key}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 truncate">
-              <b>{r.label}</b>
+              <b>{tr(r.label)}</b>
               {r.note && <span className="text-muted"> · {r.note}</span>}
             </span>
             <b className="shrink-0">{props.format(r.value)}</b>
           </div>
           <div className="mt-1 h-2">
             <span
-              className="block h-full rounded-r bg-brand-600"
+              className="block h-full rounded-e bg-brand-600"
               style={{ width: `${Math.max(r.value > 0 ? 1 : 0, (r.value * 100) / max)}%` }}
             />
           </div>
@@ -322,7 +323,7 @@ export function HourHeatmap(props: {
   format: (v: number) => string;
 }) {
   const { cells } = props;
-  if (!cells.length) return <p className="py-4 text-muted">No orders in these days.</p>;
+  if (!cells.length) return <p className="py-4 text-muted">{tr('No orders in these days.')}</p>;
   const hours = cells.map((c) => c.hour);
   const [from, to] = [Math.min(...hours), Math.max(...hours)];
   const cell = (d: number, hour: number) => {
@@ -350,7 +351,7 @@ export function HourHeatmap(props: {
         <tbody>
           {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((hour) => (
             <tr key={hour}>
-              <th className="pr-2 text-right font-normal whitespace-nowrap text-muted">
+              <th className="pe-2 text-end font-normal whitespace-nowrap text-muted">
                 {hourText(hour)}
               </th>
               {DAYS.map((d, i) => {
@@ -359,7 +360,13 @@ export function HourHeatmap(props: {
                 return (
                   <td
                     key={d}
-                    title={`${LONG[i]} ${hourText(hour)}: ${c.bills} orders in all, usually ${c.usual.toFixed(1)} worth ${props.format(Math.round(c.money))}`}
+                    title={tr('{0} {1}: {2} orders in all, usually {3} worth {4}', [
+                      LONG[i],
+                      hourText(hour),
+                      c.bills,
+                      c.usual.toFixed(1),
+                      props.format(Math.round(c.money)),
+                    ])}
                     className="h-7 rounded font-semibold transition hover:ring-2 hover:ring-ink"
                     style={{
                       background: s < 0 ? '#faf6f1' : RAMP[s],
@@ -375,13 +382,13 @@ export function HourHeatmap(props: {
         </tbody>
       </table>
       <div className="mt-3 flex items-center gap-2 text-xs text-muted">
-        Quiet
+        {tr('Quiet')}
         <span className="flex gap-0.5">
           {RAMP.map((c) => (
             <span key={c} className="h-2.5 w-6 rounded-sm" style={{ background: c }} />
           ))}
         </span>
-        Busy · usual number of orders in that hour
+        {tr('Busy · usual number of orders in that hour')}
       </div>
     </div>
   );

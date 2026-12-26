@@ -326,7 +326,7 @@ function Restaurants(props: { rows: Row[]; onOpen: (id: string) => void; onAdd: 
           <li key={r.id}>
             <button
               onClick={() => onOpen(r.id)}
-              className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-xl py-3 text-left hover:bg-cream sm:grid-cols-[1.6fr_1.4fr_1fr_auto] sm:px-2"
+              className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-xl py-3 text-start hover:bg-cream sm:grid-cols-[1.6fr_1.4fr_1fr_auto] sm:px-2"
             >
               <span className="min-w-0">
                 <b className="block truncate">{r.name}</b>
@@ -346,7 +346,7 @@ function Restaurants(props: { rows: Row[]; onOpen: (id: string) => void; onAdd: 
                 <b className="num">{r.ordersThisWeek}</b> orders this week
                 <span className="block text-muted">last {ago(r.lastOrderAt)}</span>
               </span>
-              <span className="text-right">
+              <span className="text-end">
                 <StateBadge state={r.access.state} />
                 <span className="mt-1 block text-xs text-muted">
                   {r.access.state === 'TRIAL'
@@ -575,7 +575,7 @@ function Detail(props: {
               window.confirm(`Suspend ${r.name}? Its tills cannot start new orders.`) &&
               run(() => props.send('POST', `${path}/suspend`))
             }
-            className="ml-auto rounded-full px-4 py-2.5 font-semibold text-red-600 hover:bg-red-50"
+            className="ms-auto rounded-full px-4 py-2.5 font-semibold text-red-600 hover:bg-red-50"
           >
             Suspend
           </button>

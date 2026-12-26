@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api, post } from './api';
 import { useCart } from './cart';
 import type { Order } from './orders';
+import { dateLocale } from './i18n';
 
 /** GET /api/reservations (Day 17) */
 export interface Reservation {
@@ -94,7 +95,7 @@ export const shiftDay = (day: string, by: number) => {
   return localDay(d);
 };
 export const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' });
 
 export const STATUS_LOOK: Record<ReservationStatus, { label: string; cls: string }> = {
   PENDING: { label: 'Pending', cls: 'bg-amber-50 text-amber-800 ring-amber-200' },

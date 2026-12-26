@@ -26,18 +26,19 @@ import { CashDrawerSheet } from './CashDrawerSheet';
 import { AllergyNote } from './GuestPanel';
 import { MoneyPad, typedPaisa } from './MoneyPad';
 import { toast } from './Toasts';
+import { tr, dateLocale } from '../../lib/i18n';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
 const STATUS_FILTERS = [
-  { id: '', label: 'All' },
-  { id: 'PENDING,CONFIRMED', label: 'Upcoming' },
-  { id: 'SEATED', label: 'Seated' },
-  { id: 'COMPLETED', label: 'Completed' },
-  { id: 'NO_SHOW,CANCELLED', label: 'No-show / cancelled' },
+  { id: '', label: tr('All') },
+  { id: 'PENDING,CONFIRMED', label: tr('Upcoming') },
+  { id: 'SEATED', label: tr('Seated') },
+  { id: 'COMPLETED', label: tr('Completed') },
+  { id: 'NO_SHOW,CANCELLED', label: tr('No-show / cancelled') },
 ] as const;
 const PARTY_FILTERS = [
-  { label: 'Any size' },
+  { label: tr('Any size') },
   { label: '1–2', min: 1, max: 2 },
   { label: '3–4', min: 3, max: 4 },
   { label: '5–8', min: 5, max: 8 },
@@ -67,11 +68,11 @@ export function BookingsView({ onOpened }: { onOpened: () => void }) {
   const today = localDay();
 
   return (
-    <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pt-4 pr-2 pb-8">
+    <div className="-me-2 min-h-0 flex-1 overflow-y-auto pt-4 pe-2 pb-8">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center rounded-full border border-line bg-white p-1">
           <button
-            aria-label="Previous day"
+            aria-label={tr('Previous day')}
             onClick={() => setDay((d) => shiftDay(d, -1))}
             className="rounded-full p-2 hover:bg-sand"
           >
@@ -81,11 +82,11 @@ export function BookingsView({ onOpened }: { onOpened: () => void }) {
             type="date"
             value={day}
             onChange={(e) => e.target.value && setDay(e.target.value)}
-            aria-label="Day"
+            aria-label={tr('Day')}
             className="bg-transparent px-1 text-sm font-semibold outline-none"
           />
           <button
-            aria-label="Next day"
+            aria-label={tr('Next day')}
             onClick={() => setDay((d) => shiftDay(d, 1))}
             className="rounded-full p-2 hover:bg-sand"
           >
@@ -97,7 +98,7 @@ export function BookingsView({ onOpened }: { onOpened: () => void }) {
             onClick={() => setDay(today)}
             className="rounded-full px-3 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50"
           >
-            Today
+            {tr('Today')}
           </button>
         )}
         <label className="flex min-h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full bg-sand px-4 text-muted focus-within:ring-4 focus-within:ring-brand-100">
@@ -105,8 +106,8 @@ export function BookingsView({ onOpened }: { onOpened: () => void }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Name, phone or R-0042"
-            aria-label="Search bookings"
+            placeholder={tr('Name, phone or R-0042')}
+            aria-label={tr('Search bookings')}
             className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted"
           />
         </label>
@@ -114,26 +115,26 @@ export function BookingsView({ onOpened }: { onOpened: () => void }) {
           onClick={() => setForm({ walkIn: true })}
           className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-ink/85 px-4 text-sm font-bold hover:bg-ink hover:text-white"
         >
-          <Icon name="guests" size={16} /> Walk-in
+          <Icon name="guests" size={16} /> {tr('Walk-in')}
         </button>
         <button
           onClick={() => setForm({})}
           className="flex min-h-10 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-sm font-bold text-white shadow-ember hover:bg-brand-700"
         >
-          <Icon name="plus" size={16} /> New booking
+          <Icon name="plus" size={16} /> {tr('New booking')}
         </button>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
         {STATUS_FILTERS.map((f) => (
           <Chip key={f.label} on={status === f.id} onClick={() => setStatus(f.id)}>
-            {f.label}
+            {tr(f.label)}
           </Chip>
         ))}
         <span className="mx-1 w-px bg-line" />
         {PARTY_FILTERS.map((f, i) => (
           <Chip key={f.label} on={party === i} onClick={() => setParty(i)}>
-            {f.label}
+            {tr(f.label)}
           </Chip>
         ))}
       </div>
@@ -144,9 +145,10 @@ export function BookingsView({ onOpened }: { onOpened: () => void }) {
           <li className="py-14 text-center text-muted">
             <Icon name="reservations" size={30} className="mx-auto opacity-50" />
             <p className="mt-2 font-semibold text-ink">
-              No bookings{q || status || party ? ' match' : ' on this day'}
+              {tr('No bookings')}
+              {q || status || party ? tr(' match') : tr(' on this day')}
             </p>
-            <p className="text-sm">Take a phone booking with New booking.</p>
+            <p className="text-sm">{tr('Take a phone booking with New booking.')}</p>
           </li>
         )}
         {rows.map((r) => (
@@ -210,7 +212,10 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
         reason,
       });
       if (res.tableLost)
-        toast({ text: `${r.guestName} needs a new table. ${res.tableLost}`, tone: 'error' });
+        toast({
+          text: tr('{0} needs a new table. {1}', [r.guestName, res.tableLost]),
+          tone: 'error',
+        });
       void qc.invalidateQueries({ queryKey: ['reservations'] });
       void qc.invalidateQueries({ queryKey: ['floor'] });
     } catch (e) {
@@ -225,7 +230,11 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
     try {
       const res = await seat(r, tableId);
       toast({
-        text: `${r.guestName} seated at ${res.order.table?.label} · order #${res.order.orderNo} open`,
+        text: tr('{0} seated at {1} · order #{2} open', [
+          r.guestName,
+          res.order.table?.label,
+          res.order.orderNo,
+        ]),
         tone: 'success',
       });
       setSheet(null);
@@ -258,18 +267,20 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
           <p className="flex flex-wrap items-center gap-2">
             <span className="text-[17px] font-extrabold">{r.guestName}</span>
             <span className={`rounded-full px-2 py-0.5 text-xs font-bold ring-1 ${look.cls}`}>
-              {look.label}
+              {tr(look.label)}
             </span>
             {late && (
               <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">
-                Late
+                {tr('Late')}
               </span>
             )}
           </p>
           <p className="mt-0.5 text-sm text-muted">
-            <span className="font-semibold text-ink">{r.partySize} guests</span> ·{' '}
-            {r.table ? `Table ${r.table.label}` : 'No table yet'} · {r.ref} ·{' '}
-            {SOURCE_LABEL[r.source]}
+            <span className="font-semibold text-ink">
+              {r.partySize} {tr('guests')}
+            </span>{' '}
+            · {r.table ? tr('Table {0}', [r.table.label]) : tr('No table yet')} · {r.ref} ·{' '}
+            {tr(SOURCE_LABEL[r.source])}
             {r.guestPhone ? ` · ${r.guestPhone}` : ''}
           </p>
           {r.notes && (
@@ -282,16 +293,21 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
           )}
           {r.deposit.paid > 0 && (
             <p className="mt-1 text-sm font-semibold text-emerald-700">
-              Deposit {money(r.deposit.held)}
-              {r.deposit.refunded > 0 && ' (refunded)'}
-              {r.deposit.onBill && ' · on the bill'}
+              {tr('Deposit')} {money(r.deposit.held)}
+              {r.deposit.refunded > 0 && tr(' (refunded)')}
+              {r.deposit.onBill && tr(' · on the bill')}
             </p>
           )}
           {r.status === 'CANCELLED' && r.cancelReason && (
-            <p className="mt-1 text-sm text-stone-500">Cancelled: {r.cancelReason}</p>
+            <p className="mt-1 text-sm text-stone-500">
+              {tr('Cancelled:')} {r.cancelReason}
+            </p>
           )}
           {r.order && r.status === 'SEATED' && (
-            <p className="mt-1 text-sm text-emerald-800">Seated · order #{r.order.orderNo}</p>
+            <p className="mt-1 text-sm text-emerald-800">
+              {tr('Seated · order #')}
+              {r.order.orderNo}
+            </p>
           )}
         </div>
       </div>
@@ -303,47 +319,48 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
             onClick={() => seatNow()}
             className="flex min-h-11 items-center gap-1.5 rounded-full bg-brand-600 px-5 text-sm font-bold text-white shadow-ember hover:bg-brand-700 disabled:opacity-50"
           >
-            <Icon name="check" size={16} /> Seat{r.table ? ` at ${r.table.label}` : ''}
+            <Icon name="check" size={16} /> {tr('Seat')}
+            {r.table ? tr(' at {0}', [r.table.label]) : ''}
           </button>
         )}
         {r.status === 'PENDING' && (
           <Small disabled={busy} onClick={() => move('CONFIRMED')}>
-            Confirm
+            {tr('Confirm')}
           </Small>
         )}
         {open && canPay && (
           <Small disabled={busy} onClick={() => setSheet('deposit')}>
-            Deposit
+            {tr('Deposit')}
           </Small>
         )}
         {open && (
           <Small disabled={busy} onClick={props.onEdit}>
-            Edit
+            {tr('Edit')}
           </Small>
         )}
         {open && (
           <Small disabled={busy} onClick={() => move('NO_SHOW')}>
-            No-show
+            {tr('No-show')}
           </Small>
         )}
         {open && (
           <Small disabled={busy} danger onClick={() => setSheet('cancel')}>
-            Cancel
+            {tr('Cancel')}
           </Small>
         )}
         {r.status === 'SEATED' && (
           <Small disabled={busy} onClick={() => move('COMPLETED')}>
-            Mark completed
+            {tr('Mark completed')}
           </Small>
         )}
         {(r.status === 'NO_SHOW' || r.status === 'CANCELLED') && (
           <Small disabled={busy} onClick={() => move('CONFIRMED')}>
-            Bring back
+            {tr('Bring back')}
           </Small>
         )}
         {(r.status === 'NO_SHOW' || r.status === 'CANCELLED') && canPay && r.deposit.held > 0 && (
           <Small disabled={busy} danger onClick={() => setSheet('refund')}>
-            Refund deposit
+            {tr('Refund deposit')}
           </Small>
         )}
       </div>
@@ -361,7 +378,7 @@ function BookingCard(props: { booking: Reservation; onOpened: () => void; onEdit
       {sheet === 'drawer' && <CashDrawerSheet onClose={() => setSheet('deposit')} />}
       {sheet === 'cancel' && (
         <ReasonSheet
-          title={`Cancel ${r.guestName}'s booking?`}
+          title={tr("Cancel {0}'s booking?", [r.guestName])}
           reasons={['Guest cancelled', 'Changed date', 'Restaurant closed']}
           action="Cancel booking"
           onClose={() => setSheet(null)}
@@ -409,8 +426,8 @@ function SeatSheet(props: {
   const r = props.booking;
   return (
     <Modal
-      title={`Seat ${r.guestName}`}
-      subtitle={`${r.partySize} guests. Pick a free table: seating opens their order.`}
+      title={tr('Seat {0}', [r.guestName])}
+      subtitle={tr('{0} guests. Pick a free table: seating opens their order.', [r.partySize])}
       onClose={props.onClose}
       width="max-w-2xl"
     >
@@ -432,15 +449,16 @@ function SeatSheet(props: {
                       : 'border-emerald-200 bg-emerald-50 hover:border-emerald-500'
                   }`}
                 >
-                  <span className="block text-lg font-extrabold">{t.label}</span>
+                  <span className="block text-lg font-extrabold">{tr(t.label)}</span>
                   <span
                     className={`block text-xs font-semibold ${small ? 'text-red-600' : 'text-muted'}`}
                   >
-                    {t.capacity} seats{small ? ' · small' : ''}
+                    {t.capacity} {tr('seats')}
+                    {small ? tr(' · small') : ''}
                   </span>
                   {t.reservation && t.reservation.id !== r.id && (
                     <span className="block text-[11px] text-blue-700">
-                      {timeOf(t.reservation.startsAt)} booked
+                      {timeOf(t.reservation.startsAt)} {tr('booked')}
                     </span>
                   )}
                 </button>
@@ -519,7 +537,7 @@ function BookingForm(props: {
       };
       if (b) {
         await patch(`/reservations/${b.id}`, { ...body, source: f.source });
-        toast({ text: 'Booking updated', tone: 'success' });
+        toast({ text: tr('Booking updated'), tone: 'success' });
         props.onClose();
       } else {
         const created = await post<Reservation>('/reservations', {
@@ -531,12 +549,18 @@ function BookingForm(props: {
           // Walk-ins sit down straight away: seat them, which opens the order.
           const res = await seat(created, f.tableId || undefined);
           toast({
-            text: `Walk-in seated at ${res.order.table?.label} · order #${res.order.orderNo}`,
+            text: tr('Walk-in seated at {0} · order #{1}', [
+              res.order.table?.label,
+              res.order.orderNo,
+            ]),
             tone: 'success',
           });
           props.onOpened();
         } else {
-          toast({ text: `Booked ${created.ref} for ${created.guestName}`, tone: 'success' });
+          toast({
+            text: tr('Booked {0} for {1}', [created.ref, created.guestName]),
+            tone: 'success',
+          });
           props.onClose();
         }
       }
@@ -553,9 +577,9 @@ function BookingForm(props: {
     f.guestName.trim().length >= 2 && validTime && !taken && (!props.walkIn || f.tableId);
   return (
     <Modal
-      title={b ? `Edit ${b.ref}` : props.walkIn ? 'Seat a walk-in' : 'New booking'}
+      title={b ? tr('Edit {0}', [b.ref]) : props.walkIn ? tr('Seat a walk-in') : tr('New booking')}
       subtitle={
-        props.walkIn ? 'Guests at the door: pick a table and they are seated now.' : undefined
+        props.walkIn ? tr('Guests at the door: pick a table and they are seated now.') : undefined
       }
       onClose={props.onClose}
       width="max-w-xl"
@@ -566,14 +590,14 @@ function BookingForm(props: {
           className="min-h-13 w-full rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300 disabled:shadow-none"
         >
           {busy
-            ? 'Saving…'
+            ? tr('Saving…')
             : `${b ? 'Save changes' : props.walkIn ? 'Seat now' : 'Book table'}${tooSmall ? ' anyway' : ''}`}
         </button>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
-          Guest name
+          {tr('Guest name')}
           <input
             value={f.guestName}
             onChange={(e) => setF({ ...f, guestName: e.target.value })}
@@ -582,7 +606,7 @@ function BookingForm(props: {
           />
         </label>
         <label className="block text-sm font-semibold">
-          Mobile
+          {tr('Mobile')}
           <input
             value={f.guestPhone}
             onChange={(e) => setF({ ...f, guestPhone: e.target.value })}
@@ -594,18 +618,20 @@ function BookingForm(props: {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <span className="text-sm font-semibold">Party</span>
+        <span className="text-sm font-semibold">{tr('Party')}</span>
         <div className="flex items-center rounded-full bg-white p-1 ring-1 ring-line">
           <button
-            aria-label="Fewer guests"
+            aria-label={tr('Fewer guests')}
             onClick={() => setF({ ...f, partySize: Math.max(1, f.partySize - 1) })}
             className="flex size-10 items-center justify-center rounded-full hover:bg-sand"
           >
             <Icon name="minus" />
           </button>
-          <span className="num w-20 text-center font-bold">{f.partySize} guests</span>
+          <span className="num w-20 text-center font-bold">
+            {f.partySize} {tr('guests')}
+          </span>
           <button
-            aria-label="More guests"
+            aria-label={tr('More guests')}
             onClick={() => setF({ ...f, partySize: Math.min(200, f.partySize + 1) })}
             className="flex size-10 items-center justify-center rounded-full hover:bg-sand"
           >
@@ -618,7 +644,7 @@ function BookingForm(props: {
               type="date"
               value={f.date}
               onChange={(e) => setF({ ...f, date: e.target.value })}
-              aria-label="Date"
+              aria-label={tr('Date')}
               className={`${inputCls} w-auto`}
             />
             <input
@@ -626,21 +652,23 @@ function BookingForm(props: {
               value={f.time}
               step={900}
               onChange={(e) => setF({ ...f, time: e.target.value })}
-              aria-label="Time"
+              aria-label={tr('Time')}
               className={`${inputCls} w-auto`}
             />
           </>
         )}
       </div>
 
-      <p className="mt-4 mb-2 text-sm font-semibold">Table {props.walkIn ? '' : '(optional)'}</p>
+      <p className="mt-4 mb-2 text-sm font-semibold">
+        {tr('Table')} {props.walkIn ? '' : tr('(optional)')}
+      </p>
       <div className="flex flex-wrap gap-1.5">
         {!props.walkIn && (
           <button
             onClick={() => setF({ ...f, tableId: '' })}
             className={`min-h-10 rounded-full px-3 text-sm font-semibold ${f.tableId === '' ? 'bg-ink text-white' : 'border border-line'}`}
           >
-            Decide later
+            {tr('Decide later')}
           </button>
         )}
         {tables.map((t) => {
@@ -651,7 +679,7 @@ function BookingForm(props: {
               key={t.id}
               disabled={busyNow && f.tableId !== t.id}
               onClick={() => setF({ ...f, tableId: t.id })}
-              title={takenBy.get(t.id) ?? `${t.area} · ${t.capacity} seats`}
+              title={takenBy.get(t.id) ?? tr('{0} · {1} seats', [t.area, t.capacity])}
               className={`min-h-10 rounded-full px-3 text-sm font-semibold disabled:opacity-30 ${
                 f.tableId === t.id
                   ? taken
@@ -662,7 +690,7 @@ function BookingForm(props: {
                     : 'border border-line'
               }`}
             >
-              {t.label} <span className="text-xs opacity-75">· {t.capacity}</span>
+              {tr(t.label)} <span className="text-xs opacity-75">· {t.capacity}</span>
             </button>
           );
         })}
@@ -675,18 +703,22 @@ function BookingForm(props: {
         >
           <Icon name="alert" size={18} className="shrink-0" />
           {taken
-            ? `${taken}. Pick another table or time.`
-            : `Table ${picked.label} seats ${picked.capacity}, but the party is ${f.partySize}.`}
+            ? tr('{0}. Pick another table or time.', [taken])
+            : tr('Table {0} seats {1}, but the party is {2}.', [
+                picked.label,
+                picked.capacity,
+                f.partySize,
+              ])}
         </p>
       )}
 
       {!props.walkIn && (
         <>
-          <p className="mt-4 mb-2 text-sm font-semibold">Booked by</p>
+          <p className="mt-4 mb-2 text-sm font-semibold">{tr('Booked by')}</p>
           <div className="flex gap-2">
             {RESERVATION_SOURCES.filter((s) => s !== 'WALK_IN').map((s) => (
               <Chip key={s} on={f.source === s} onClick={() => setF({ ...f, source: s })}>
-                {SOURCE_LABEL[s]}
+                {tr(SOURCE_LABEL[s])}
               </Chip>
             ))}
           </div>
@@ -695,8 +727,8 @@ function BookingForm(props: {
       <input
         value={f.notes}
         onChange={(e) => setF({ ...f, notes: e.target.value })}
-        placeholder="Notes: birthday, high chair, window seat…"
-        aria-label="Notes"
+        placeholder={tr('Notes: birthday, high chair, window seat…')}
+        aria-label={tr('Notes')}
         className={`${inputCls} mt-4`}
       />
       {!b && !props.walkIn && (
@@ -707,7 +739,7 @@ function BookingForm(props: {
             onChange={(e) => setF({ ...f, confirmed: e.target.checked })}
             className="size-4 accent-brand-600"
           />
-          Confirmed with the guest
+          {tr('Confirmed with the guest')}
         </label>
       )}
     </Modal>
@@ -737,13 +769,13 @@ function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoSh
       void qc.invalidateQueries({ queryKey: ['reservations'] });
       void qc.invalidateQueries({ queryKey: ['shift'] });
       toast({
-        text: `Deposit of ${money(amount)} taken for ${props.booking.guestName}`,
+        text: tr('Deposit of {0} taken for {1}', [money(amount), props.booking.guestName]),
         tone: 'success',
       });
       props.onClose();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'NO_SHIFT') {
-        toast({ text: 'Open the cash drawer first', tone: 'error' });
+        toast({ text: tr('Open the cash drawer first'), tone: 'error' });
         props.onNoShift();
       } else toast({ text: errorText(e), tone: 'error' });
     } finally {
@@ -753,8 +785,8 @@ function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoSh
 
   return (
     <Modal
-      title={`Deposit for ${props.booking.guestName}`}
-      subtitle="Taken into the cash drawer now, and taken off their bill when they eat."
+      title={tr('Deposit for {0}', [props.booking.guestName])}
+      subtitle={tr('Taken into the cash drawer now, and taken off their bill when they eat.')}
       onClose={props.onClose}
       width="max-w-md"
       footer={
@@ -763,26 +795,26 @@ function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoSh
           onClick={take}
           className="min-h-13 w-full rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300 disabled:shadow-none"
         >
-          Take {money(amount)} by {PAYMENT_METHOD_LABEL[method]}
+          {tr('Take')} {money(amount)} {tr('by')} {tr(PAYMENT_METHOD_LABEL[method])}
         </button>
       }
     >
       <div className="mb-3 flex flex-wrap gap-2">
         {methods.map((m) => (
           <Chip key={m} on={method === m} onClick={() => setMethod(m)}>
-            {PAYMENT_METHOD_LABEL[m]}
+            {tr(PAYMENT_METHOD_LABEL[m])}
           </Chip>
         ))}
       </div>
-      <div className="mb-3 rounded-2xl bg-cream px-4 py-3 text-right">
-        <p className="text-xs font-semibold text-muted">Deposit</p>
+      <div className="mb-3 rounded-2xl bg-cream px-4 py-3 text-end">
+        <p className="text-xs font-semibold text-muted">{tr('Deposit')}</p>
         <p className="num text-3xl font-extrabold">{money(amount)}</p>
       </div>
       <MoneyPad
         value={text}
         onChange={setText}
         quick={['20', '50', '100'].map((v) => ({
-          label: Number(v).toLocaleString('en-GB'),
+          label: Number(v).toLocaleString(dateLocale),
           value: v,
         }))}
       />
@@ -790,8 +822,8 @@ function DepositSheet(props: { booking: Reservation; onClose: () => void; onNoSh
         <input
           value={reference}
           onChange={(e) => setReference(e.target.value)}
-          placeholder="Transaction ID (optional)"
-          aria-label="Reference"
+          placeholder={tr('Transaction ID (optional)')}
+          aria-label={tr('Reference')}
           className={`${inputCls} mt-3`}
         />
       )}
@@ -808,14 +840,14 @@ function RefundDepositSheet(props: { booking: Reservation; onClose: () => void }
   const [method, setMethod] = useState<TillPaymentMethod>(first);
   return (
     <ReasonSheet
-      title={`Refund ${money(props.booking.deposit.held)} deposit?`}
+      title={tr('Refund {0} deposit?', [money(props.booking.deposit.held)])}
       reasons={['Cancelled in time', 'Restaurant cancelled', 'Goodwill']}
       action={`Refund by ${PAYMENT_METHOD_LABEL[method]}`}
       extra={
         <div className="mb-4 flex flex-wrap gap-2">
           {methods.map((m) => (
             <Chip key={m} on={method === m} onClick={() => setMethod(m)}>
-              {PAYMENT_METHOD_LABEL[m]}
+              {tr(PAYMENT_METHOD_LABEL[m])}
             </Chip>
           ))}
         </div>
@@ -826,7 +858,7 @@ function RefundDepositSheet(props: { booking: Reservation; onClose: () => void }
           post(`/reservations/${props.booking.id}/deposit-refund`, { method, reason, approvalPin }),
         );
         if (done) {
-          toast({ text: 'Deposit refunded', tone: 'success' });
+          toast({ text: tr('Deposit refunded'), tone: 'success' });
           void qc.invalidateQueries({ queryKey: ['reservations'] });
           void qc.invalidateQueries({ queryKey: ['shift'] });
           props.onClose();
@@ -881,8 +913,8 @@ function ReasonSheet(props: {
       <input
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Or type a reason"
-        aria-label="Reason"
+        placeholder={tr('Or type a reason')}
+        aria-label={tr('Reason')}
         className={`${inputCls} mt-3`}
       />
     </Modal>

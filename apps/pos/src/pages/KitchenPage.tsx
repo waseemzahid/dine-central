@@ -16,6 +16,8 @@ import { onLive, upsertKot, useLive } from '../lib/realtime';
 import { useSession } from '../lib/session';
 import { chimeNewTicket, soundReady, unlockSound } from '../lib/sound';
 import { Logo } from '../components/Logo';
+import { tr, dateLocale } from '../lib/i18n';
+import { LanguagePicker } from '../components/LanguagePicker';
 
 /** Minutes after which a ticket counts as running late (amber at WARN, red at LATE). */
 const WARN_MIN = 10;
@@ -23,19 +25,19 @@ const LATE_MIN = 15;
 
 type Filter = 'ALL' | 'NEW' | 'PREPARING' | 'READY' | 'DONE';
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'ALL', label: 'All' },
-  { id: 'NEW', label: 'New' },
-  { id: 'PREPARING', label: 'Cooking' },
-  { id: 'READY', label: 'Ready' },
-  { id: 'DONE', label: 'Done' },
+  { id: 'ALL', label: tr('All') },
+  { id: 'NEW', label: tr('New') },
+  { id: 'PREPARING', label: tr('Cooking') },
+  { id: 'READY', label: tr('Ready') },
+  { id: 'DONE', label: tr('Done') },
 ];
 
 const BAND: Record<string, { cls: string; label: string; icon: IconName }> = {
-  NEW: { cls: 'bg-brand-600', label: 'New', icon: 'bell' },
-  PREPARING: { cls: 'bg-amber-500', label: 'Cooking', icon: 'flame' },
-  READY: { cls: 'bg-emerald-600', label: 'Ready', icon: 'check' },
-  SERVED: { cls: 'bg-stone-500', label: 'Served', icon: 'check' },
-  VOIDED: { cls: 'bg-red-700', label: 'Voided', icon: 'ban' },
+  NEW: { cls: 'bg-brand-600', label: tr('New'), icon: 'bell' },
+  PREPARING: { cls: 'bg-amber-500', label: tr('Cooking'), icon: 'flame' },
+  READY: { cls: 'bg-emerald-600', label: tr('Ready'), icon: 'check' },
+  SERVED: { cls: 'bg-stone-500', label: tr('Served'), icon: 'check' },
+  VOIDED: { cls: 'bg-red-700', label: tr('Voided'), icon: 'ban' },
 };
 
 function useNow(ms: number) {
@@ -55,7 +57,7 @@ const clock = (sec: number) => {
     : `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' });
 
 /**
  * Day 10: the Kitchen Display. Tickets arrive live with a chime, oldest first, with a timer
@@ -139,7 +141,11 @@ export function KitchenPage() {
   }
 
   if (session && !(KITCHEN_ROLES as readonly string[]).includes(session.user.role)) {
-    return <p className="p-10 text-center">The kitchen display is for kitchen and floor staff.</p>;
+    return (
+      <p className="p-10 text-center">
+        {tr('The kitchen display is for kitchen and floor staff.')}
+      </p>
+    );
   }
 
   return (
@@ -153,12 +159,12 @@ export function KitchenPage() {
           <div className="leading-tight">
             <Logo tone="dark" className="h-8" />
             <p className="text-[10px] font-semibold tracking-[0.22em] text-stone-400">
-              KITCHEN DISPLAY
+              {tr('KITCHEN DISPLAY')}
             </p>
           </div>
         </div>
 
-        <nav className="flex gap-1.5 rounded-full bg-white/5 p-1" aria-label="Filter tickets">
+        <nav className="flex gap-1.5 rounded-full bg-white/5 p-1" aria-label={tr('Filter tickets')}>
           {FILTERS.map((f) => (
             <button
               key={f.id}
@@ -167,7 +173,7 @@ export function KitchenPage() {
                 filter === f.id ? 'bg-white text-ink' : 'text-stone-300 hover:bg-white/10'
               }`}
             >
-              {f.label}
+              {tr(f.label)}
               <span
                 className={`num rounded-full px-1.5 text-xs ${
                   filter === f.id
@@ -183,11 +189,15 @@ export function KitchenPage() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2.5">
-          <Stat icon="clock" label="Avg to ready" value={avgMin === null ? '–' : `${avgMin} min`} />
-          <Stat icon="alert" label="Late" value={String(late)} hot={late > 0} />
+        <div className="ms-auto flex items-center gap-2.5">
+          <Stat
+            icon="clock"
+            label={tr('Avg to ready')}
+            value={avgMin === null ? '–' : `${avgMin} min`}
+          />
+          <Stat icon="alert" label={tr('Late')} value={String(late)} hot={late > 0} />
           <span className="num hidden rounded-2xl bg-white/5 px-3.5 py-2 text-lg font-extrabold tracking-tight md:block">
-            {new Date(now).toLocaleTimeString('en-GB', {
+            {new Date(now).toLocaleTimeString(dateLocale, {
               hour: 'numeric',
               minute: '2-digit',
               second: '2-digit',
@@ -195,7 +205,7 @@ export function KitchenPage() {
           </span>
           <button
             onClick={toggleSound}
-            aria-label={sound ? 'Mute new-ticket chime' : 'Turn on new-ticket chime'}
+            aria-label={sound ? tr('Mute new-ticket chime') : tr('Turn on new-ticket chime')}
             className={`flex size-11 items-center justify-center rounded-2xl transition ${
               sound ? 'bg-white/10 text-white' : 'bg-red-500/20 text-red-300'
             }`}
@@ -210,14 +220,14 @@ export function KitchenPage() {
             <span
               className={`size-1.5 rounded-full ${online ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`}
             />
-            {online ? 'Live' : 'Offline'}
+            {online ? tr('Live') : tr('Offline')}
           </span>
           {canSoldOut && (
             <button
               onClick={() => setSoldOut(true)}
               className="flex min-h-11 items-center gap-1.5 rounded-2xl bg-white/10 px-3.5 text-sm font-bold hover:bg-white/15"
             >
-              <Icon name="ban" size={16} /> Sold out
+              <Icon name="ban" size={16} /> {tr('Sold out')}
             </button>
           )}
           {session?.user.role !== 'CHEF' && (
@@ -225,9 +235,10 @@ export function KitchenPage() {
               to="/"
               className="flex min-h-11 items-center gap-1.5 rounded-2xl bg-white/10 px-3.5 text-sm font-bold hover:bg-white/15"
             >
-              <Icon name="arrowLeft" size={16} /> POS
+              <Icon name="arrowLeft" size={16} /> {tr('POS')}
             </Link>
           )}
+          <LanguagePicker dark />
           <SwitchStaff name={session?.user.name ?? ''} />
         </div>
       </header>
@@ -249,12 +260,12 @@ export function KitchenPage() {
                 <Icon name="chef" size={44} />
               </span>
               <p className="mt-5 text-2xl font-extrabold text-white">
-                {filter === 'DONE' ? 'Nothing served yet' : 'All caught up'}
+                {filter === 'DONE' ? tr('Nothing served yet') : tr('All caught up')}
               </p>
               <p className="mt-1">
                 {filter === 'DONE'
-                  ? 'Served tickets from the last 3 hours show here.'
-                  : 'New tickets appear here the moment a waiter taps Send to kitchen.'}
+                  ? tr('Served tickets from the last 3 hours show here.')
+                  : tr('New tickets appear here the moment a waiter taps Send to kitchen.')}
               </p>
             </div>
           )}
@@ -283,9 +294,13 @@ export function KitchenPage() {
             <span className="mx-auto flex size-24 items-center justify-center rounded-[28px] bg-brand-600 text-white shadow-ember">
               <Icon name="chef" size={46} />
             </span>
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight">Ready for service?</h1>
+            <h1 className="mt-6 text-4xl font-extrabold tracking-tight">
+              {tr('Ready for service?')}
+            </h1>
             <p className="mt-2 text-stone-300">
-              Tickets arrive here live. Start the screen so it can chime when a new one comes in.
+              {tr(
+                'Tickets arrive here live. Start the screen so it can chime when a new one comes in.',
+              )}
             </p>
             <button
               onClick={() => {
@@ -294,7 +309,7 @@ export function KitchenPage() {
               }}
               className="mt-7 min-h-16 w-full rounded-2xl bg-brand-600 text-xl font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99]"
             >
-              Start kitchen screen
+              {tr('Start kitchen screen')}
             </button>
             <button
               onClick={() => {
@@ -304,7 +319,7 @@ export function KitchenPage() {
               }}
               className="mt-3 text-sm font-semibold text-stone-400 hover:text-white"
             >
-              Start without sound
+              {tr('Start without sound')}
             </button>
           </div>
         </div>
@@ -324,7 +339,7 @@ function Stat(props: { icon: IconName; label: string; value: string; hot?: boole
       <Icon name={props.icon} size={16} />
       <span className="leading-tight">
         <span className="block text-[10px] font-semibold tracking-wider uppercase opacity-70">
-          {props.label}
+          {tr(props.label)}
         </span>
         <span className="num text-sm font-extrabold text-white">{props.value}</span>
       </span>
@@ -341,8 +356,8 @@ function SwitchStaff({ name }: { name: string }) {
           await post('/auth/logout', { refreshToken: session.refreshToken }).catch(() => {});
         clear();
       }}
-      title="Sign out / switch staff"
-      className="flex items-center gap-2 rounded-2xl py-1 pr-2 pl-1 hover:bg-white/10"
+      title={tr('Sign out / switch staff')}
+      className="flex items-center gap-2 rounded-2xl py-1 pe-2 ps-1 hover:bg-white/10"
     >
       <span className="flex size-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold">
         {initials(name)}
@@ -375,7 +390,7 @@ function Ticket(props: {
 
   return (
     <article
-      aria-label={`KOT ${k.kotNo}`}
+      aria-label={tr('KOT {0}', [k.kotNo])}
       className={`flex flex-col overflow-hidden rounded-[22px] bg-white text-ink shadow-[0_18px_40px_-14px_rgb(0_0_0/0.6)] transition ${
         props.fresh ? 'animate-pop ring-4 ring-brand-400' : late ? 'ring-4 ring-red-500' : ''
       } ${finished ? 'opacity-75 grayscale-[0.4]' : ''}`}
@@ -387,7 +402,7 @@ function Ticket(props: {
               #{k.kotNo}
             </span>
             <span className="flex items-center gap-1 rounded-full bg-black/15 px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase">
-              <Icon name={band.icon} size={12} /> {band.label}
+              <Icon name={band.icon} size={12} /> {tr(band.label)}
             </span>
           </span>
           <span
@@ -406,16 +421,20 @@ function Ticket(props: {
         <p className="mt-1.5 text-[17px] leading-tight font-extrabold">
           {orderPlace(k)}
           {k.type === 'DINE_IN' && k.guests ? (
-            <span className="font-semibold opacity-80"> · {k.guests} guests</span>
+            <span className="font-semibold opacity-80">
+              {' '}
+              · {k.guests} {tr('guests')}
+            </span>
           ) : null}
         </p>
         <p className="text-xs font-medium opacity-85">
-          Order #{k.orderNo} · {k.sentBy.split(' ')[0]} · {time(k.createdAt)}
+          {tr('Order #')}
+          {k.orderNo} · {k.sentBy.split(' ')[0]} · {time(k.createdAt)}
         </p>
       </header>
       {k.dueAt && k.type !== 'DINE_IN' && (
         <p className="flex items-center gap-1.5 bg-sand px-4 py-1.5 text-sm font-bold">
-          <Icon name="clock" size={15} /> {k.type === 'TAKEAWAY' ? 'Pickup' : 'Deliver by'}{' '}
+          <Icon name="clock" size={15} /> {k.type === 'TAKEAWAY' ? tr('Pickup') : tr('Deliver by')}{' '}
           {timeOfDay(k.dueAt)}
         </p>
       )}
@@ -440,7 +459,7 @@ function Ticket(props: {
                 disabled={voided || finished || props.busy === i.id}
                 onClick={() => props.onLine(i.id, done ? 'PREPARING' : 'READY')}
                 aria-label={`${i.name} ${done ? 'ready' : 'not ready'}`}
-                className="flex w-full items-start gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-cream disabled:hover:bg-transparent"
+                className="flex w-full items-start gap-3 rounded-xl px-2 py-2.5 text-start transition hover:bg-cream disabled:hover:bg-transparent"
               >
                 <span
                   className={`num flex size-9 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold ${
@@ -480,7 +499,7 @@ function Ticket(props: {
                   )}
                   {voided && (
                     <span className="mt-0.5 block text-xs font-bold text-red-600 uppercase">
-                      Void · {i.voidReason}
+                      {tr('Void ·')} {i.voidReason}
                     </span>
                   )}
                 </span>
@@ -508,7 +527,7 @@ function Ticket(props: {
             onClick={() => props.onTicket('PREPARING')}
             className="flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-amber-500 text-[17px] font-extrabold text-white transition hover:bg-amber-600 active:scale-[.98] disabled:opacity-50"
           >
-            <Icon name="flame" size={19} /> Start cooking
+            <Icon name="flame" size={19} /> {tr('Start cooking')}
           </button>
         )}
         {k.status === 'PREPARING' && (
@@ -517,7 +536,7 @@ function Ticket(props: {
             onClick={() => props.onTicket('READY')}
             className="flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-[17px] font-extrabold text-white transition hover:bg-emerald-700 active:scale-[.98] disabled:opacity-50"
           >
-            <Icon name="check" size={19} strokeWidth={2.6} /> Mark ready
+            <Icon name="check" size={19} strokeWidth={2.6} /> {tr('Mark ready')}
           </button>
         )}
         {k.status === 'READY' && (
@@ -525,7 +544,7 @@ function Ticket(props: {
             <button
               disabled={busy}
               onClick={() => props.onTicket('PREPARING')}
-              aria-label="Undo ready"
+              aria-label={tr('Undo ready')}
               className="flex min-h-13 items-center justify-center rounded-2xl bg-sand px-4 text-stone-600 hover:bg-line disabled:opacity-50"
             >
               <Icon name="undo" size={18} />
@@ -535,7 +554,7 @@ function Ticket(props: {
               onClick={() => props.onTicket('SERVED')}
               className="flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-ink text-[17px] font-extrabold text-white transition hover:bg-espresso-700 active:scale-[.98] disabled:opacity-50"
             >
-              Served · clear
+              {tr('Served · clear')}
             </button>
           </>
         )}
@@ -545,12 +564,12 @@ function Ticket(props: {
             onClick={() => props.onTicket('READY')}
             className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-sand font-bold text-stone-700 hover:bg-line"
           >
-            <Icon name="undo" size={16} /> Bring back
+            <Icon name="undo" size={16} /> {tr('Bring back')}
           </button>
         )}
         <button
           onClick={() => printKot(k.id)}
-          aria-label={`Print KOT ${k.kotNo}`}
+          aria-label={tr('Print KOT {0}', [k.kotNo])}
           className="flex min-h-12 items-center justify-center rounded-2xl bg-sand px-4 text-stone-600 hover:bg-line"
         >
           <Icon name="printer" size={18} />
@@ -575,16 +594,16 @@ function AllDay({ tickets }: { tickets: Kot[] }) {
   const total = rows.reduce((a, [, n]) => a + n, 0);
 
   return (
-    <aside className="hidden w-[270px] shrink-0 flex-col border-l border-white/10 bg-black/15 xl:flex">
+    <aside className="hidden w-[270px] shrink-0 flex-col border-s border-white/10 bg-black/15 xl:flex">
       <div className="px-5 pt-5 pb-3">
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-stone-400">ALL DAY</p>
+        <p className="text-[11px] font-semibold tracking-[0.2em] text-stone-400">{tr('ALL DAY')}</p>
         <p className="mt-1 text-2xl font-extrabold">
-          <span className="num text-brand-500">{total}</span> to cook
+          <span className="num text-brand-500">{total}</span> {tr('to cook')}
         </p>
       </div>
       <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-5">
         {rows.length === 0 && (
-          <li className="px-2 text-sm text-stone-400">Nothing waiting. Nice work.</li>
+          <li className="px-2 text-sm text-stone-400">{tr('Nothing waiting. Nice work.')}</li>
         )}
         {rows.map(([name, n]) => (
           <li key={name} className="flex items-center gap-3 rounded-2xl bg-white/5 px-3 py-2.5">

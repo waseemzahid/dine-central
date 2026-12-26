@@ -19,6 +19,7 @@ import { MoneyPad, paisaText, typedPaisa } from './MoneyPad';
 import { RefundSheet } from './RefundSheet';
 import { SplitSheet } from './SplitSheet';
 import { toast } from './Toasts';
+import { tr, dateLocale } from '../../lib/i18n';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
@@ -87,7 +88,7 @@ export function BillSheet(props: {
 
   if (!inv)
     return (
-      <Modal title="Bill" onClose={props.onClose} width="max-w-3xl">
+      <Modal title={tr('Bill')} onClose={props.onClose} width="max-w-3xl">
         <div className="h-64 animate-pulse rounded-3xl bg-sand" />
       </Modal>
     );
@@ -133,21 +134,21 @@ export function BillSheet(props: {
   return (
     <Modal
       title={`${inv.status === 'PAID' ? 'Receipt' : 'Bill'} ${inv.number}`}
-      subtitle={`Order #${inv.orderNo} · ${place} · billed by ${inv.billedBy}`}
+      subtitle={tr('Order #{0} · {1} · billed by {2}', [inv.orderNo, place, inv.billedBy])}
       onClose={props.onClose}
       width="max-w-3xl"
     >
       <div className="grid gap-6 md:grid-cols-[1fr_1.15fr]">
         {/* ── Left: the bill ── */}
-        <section aria-label="Bill breakdown">
+        <section aria-label={tr('Bill breakdown')}>
           <div className="rounded-3xl bg-espresso p-5 text-white">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
                 {inv.status === 'PAID'
-                  ? 'Paid in full'
+                  ? tr('Paid in full')
                   : inv.status === 'CANCELLED'
-                    ? 'Cancelled'
-                    : 'To pay'}
+                    ? tr('Cancelled')
+                    : tr('To pay')}
               </span>
               <StatusPill inv={inv} />
             </div>
@@ -159,35 +160,37 @@ export function BillSheet(props: {
             </p>
             {inv.paid > 0 && inv.status === 'ISSUED' && (
               <p className="num mt-1 text-sm text-stone-300">
-                {money(inv.paid)} paid of {money(inv.total)}
+                {money(inv.paid)} {tr('paid of')} {money(inv.total)}
               </p>
             )}
           </div>
 
           <dl className="num mt-4 space-y-1.5 text-sm">
             <Row
-              label={`Subtotal · ${inv.itemCount} item${inv.itemCount === 1 ? '' : 's'}`}
+              label={tr('Subtotal · {0} item{1}', [inv.itemCount, inv.itemCount === 1 ? '' : 's'])}
               value={money(inv.subtotal)}
             />
             {inv.discount > 0 && (
               <Row
-                label={inv.discountLabel ?? 'Discount'}
+                label={inv.discountLabel ?? tr('Discount')}
                 value={<span className="text-emerald-700">− {money(inv.discount)}</span>}
               />
             )}
             {inv.serviceCharge > 0 && (
               <Row
-                label={`Service charge (${pct(inv.serviceChargeBp)})`}
+                label={tr('Service charge ({0})', [pct(inv.serviceChargeBp)])}
                 value={money(inv.serviceCharge)}
               />
             )}
             <Row
-              label={`${inv.taxLabel} (${pct(inv.taxRateBp)})${inv.pricesIncludeTax ? ' incl.' : ''}`}
+              label={`${inv.taxLabel} (${pct(inv.taxRateBp)})${inv.pricesIncludeTax ? ` ${tr('incl.')}` : ''}`}
               value={money(inv.tax)}
             />
-            {inv.deliveryCharge > 0 && <Row label="Delivery" value={money(inv.deliveryCharge)} />}
+            {inv.deliveryCharge > 0 && (
+              <Row label={tr('Delivery')} value={money(inv.deliveryCharge)} />
+            )}
             <div className="flex justify-between border-t border-dashed border-line pt-2 text-base">
-              <dt className="font-extrabold">Total</dt>
+              <dt className="font-extrabold">{tr('Total')}</dt>
               <dd className="font-extrabold" data-testid="bill-total">
                 {money(inv.total)}
               </dd>
@@ -196,7 +199,7 @@ export function BillSheet(props: {
 
           {inv.payments.length > 0 && (
             <>
-              <p className="mt-5 mb-2 text-sm font-bold">Payments</p>
+              <p className="mt-5 mb-2 text-sm font-bold">{tr('Payments')}</p>
               <ul className="space-y-1.5 text-sm">
                 {inv.payments.map((p) => (
                   <li
@@ -205,8 +208,8 @@ export function BillSheet(props: {
                   >
                     <span className="flex items-center gap-2 font-semibold">
                       <Icon name={METHOD_ICON[p.method]} size={16} className="text-brand-600" />
-                      {p.kind === 'REFUND' ? 'Refund · ' : ''}
-                      {PAYMENT_METHOD_LABEL[p.method]}
+                      {p.kind === 'REFUND' ? tr('Refund · ') : ''}
+                      {tr(PAYMENT_METHOD_LABEL[p.method])}
                       {p.splitId && (
                         <span className="text-xs font-normal text-muted">
                           · {inv.splits.find((s) => s.id === p.splitId)?.label}
@@ -226,7 +229,7 @@ export function BillSheet(props: {
           {inv.splits.length > 0 && (
             <>
               <p className="mt-5 mb-2 flex items-center justify-between text-sm font-bold">
-                Split {inv.splits.length} ways
+                {tr('Split')} {inv.splits.length} {tr('ways')}
                 {inv.paid === 0 && inv.status === 'ISSUED' && (
                   <button
                     onClick={async () => {
@@ -241,7 +244,7 @@ export function BillSheet(props: {
                     }}
                     className="text-xs font-semibold text-brand-600"
                   >
-                    Undo split
+                    {tr('Undo split')}
                   </button>
                 )}
               </p>
@@ -256,30 +259,30 @@ export function BillSheet(props: {
                       <button
                         disabled={s.balance <= 0 || inv.status !== 'ISSUED'}
                         onClick={() => setShareId(s.id)}
-                        className="min-w-0 flex-1 text-left"
+                        className="min-w-0 flex-1 text-start"
                       >
-                        <span className="block truncate font-bold">{s.label}</span>
+                        <span className="block truncate font-bold">{tr(s.label)}</span>
                         {s.lines.length > 0 && (
                           <span className="block truncate text-xs text-muted">
                             {s.lines.map((l) => `${l.quantity}× ${l.name}`).join(', ')}
                           </span>
                         )}
                       </button>
-                      <span className="num text-right">
+                      <span className="num text-end">
                         <span className="block font-extrabold">{money(s.amount)}</span>
                         <span
                           className={`block text-xs font-bold ${s.balance <= 0 ? 'text-emerald-700' : 'text-muted'}`}
                         >
                           {s.balance <= 0
-                            ? 'Paid'
+                            ? tr('Paid')
                             : s.paid > 0
-                              ? `${money(s.balance)} left`
-                              : 'Unpaid'}
+                              ? tr('{0} left', [money(s.balance)])
+                              : tr('Unpaid')}
                         </span>
                       </span>
                       <button
                         onClick={() => printBill(inv.id, { splitId: s.id })}
-                        aria-label={`Print ${s.label}`}
+                        aria-label={tr('Print {0}', [s.label])}
                         className="rounded-full p-2 text-muted hover:bg-sand hover:text-ink"
                       >
                         <Icon name="printer" size={16} />
@@ -293,28 +296,29 @@ export function BillSheet(props: {
 
           {inv.status === 'ISSUED' && (
             <div className="mt-5 flex flex-wrap gap-2">
-              <Chip icon="printer" label="Print bill" onClick={() => printBill(inv.id)} />
+              <Chip icon="printer" label={tr('Print bill')} onClick={() => printBill(inv.id)} />
               {inv.paid === 0 && (
                 <Chip
                   icon="split"
-                  label={inv.splits.length ? 'Split again' : 'Split bill'}
+                  label={inv.splits.length ? tr('Split again') : tr('Split bill')}
                   onClick={() => setSheet('split')}
                 />
               )}
               {inv.paid === 0 && (
-                <Chip icon="undo" label="Reopen bill" onClick={() => setSheet('reopen')} />
+                <Chip icon="undo" label={tr('Reopen bill')} onClick={() => setSheet('reopen')} />
               )}
             </div>
           )}
           {inv.status === 'CANCELLED' && (
             <p className="mt-4 rounded-2xl bg-red-50 p-3 text-sm text-red-800">
-              Reopened by {inv.cancelledBy}: {inv.cancelReason}. This number stays in the series.
+              {tr('Reopened by')} {inv.cancelledBy}: {inv.cancelReason}
+              {tr('. This number stays in the series.')}
             </p>
           )}
         </section>
 
         {/* ── Right: pay, or what to do after ── */}
-        <section aria-label={inv.status === 'PAID' ? 'Receipt' : 'Take payment'}>
+        <section aria-label={inv.status === 'PAID' ? tr('Receipt') : tr('Take payment')}>
           {inv.status === 'ISSUED' &&
             (canPay ? (
               <PaymentPanel
@@ -331,9 +335,11 @@ export function BillSheet(props: {
             ) : (
               <div className="flex h-full flex-col items-center justify-center rounded-3xl bg-cream p-8 text-center">
                 <Icon name="cash" size={34} className="text-brand-500" />
-                <p className="mt-3 font-bold">A cashier takes the payment</p>
+                <p className="mt-3 font-bold">{tr('A cashier takes the payment')}</p>
                 <p className="text-sm text-muted">
-                  The bill is printed. Hand it to the guest; the cashier settles it from Orders.
+                  {tr(
+                    'The bill is printed. Hand it to the guest; the cashier settles it from Orders.',
+                  )}
                 </p>
               </div>
             ))}
@@ -365,7 +371,7 @@ function StatusPill({ inv }: { inv: Invoice }) {
         : inv.paid > 0
           ? ['Part paid', 'bg-amber-400/20 text-amber-200']
           : ['Unpaid', 'bg-white/10 text-stone-200'];
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${s[1]}`}>{s[0]}</span>;
+  return <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${s[1]}`}>{tr(s[0])}</span>;
 }
 
 // ───────────────────────── Take payment (Day 12) ─────────────────────────
@@ -424,7 +430,7 @@ function PaymentPanel(props: {
       });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'NO_SHIFT') {
-        toast({ text: 'Open the cash drawer first', tone: 'error' });
+        toast({ text: tr('Open the cash drawer first'), tone: 'error' });
         props.onNoShift();
       } else toast({ text: errorText(e), tone: 'error' });
     } finally {
@@ -435,11 +441,11 @@ function PaymentPanel(props: {
   return (
     <div>
       <p className="mb-2 text-sm font-bold">
-        {props.share ? `${props.share.label} pays` : 'How is the guest paying?'}
+        {props.share ? tr('{0} pays', [props.share.label]) : tr('How is the guest paying?')}
       </p>
       <div
         role="radiogroup"
-        aria-label="Payment method"
+        aria-label={tr('Payment method')}
         className={`grid gap-1.5 ${methods.length > 5 ? 'grid-cols-4' : 'grid-cols-5'}`}
       >
         {methods.map((m) => (
@@ -458,7 +464,7 @@ function PaymentPanel(props: {
             }`}
           >
             <Icon name={METHOD_ICON[m]} size={20} />
-            {m === 'BANK_TRANSFER' ? 'Bank' : PAYMENT_METHOD_LABEL[m]}
+            {m === 'BANK_TRANSFER' ? tr('Bank') : PAYMENT_METHOD_LABEL[m]}
           </button>
         ))}
       </div>
@@ -466,28 +472,32 @@ function PaymentPanel(props: {
       <div className="mt-3 rounded-2xl bg-cream px-4 py-3">
         <div className="flex items-baseline justify-between">
           <span className="text-xs font-semibold text-muted">
-            {cash ? 'Cash received' : 'Amount'}
+            {cash ? tr('Cash received') : tr('Amount')}
           </span>
-          <span className="num text-3xl font-extrabold" aria-label="Amount entered">
+          <span className="num text-3xl font-extrabold" aria-label={tr('Amount entered')}>
             {money(typed)}
           </span>
         </div>
         <div className="num mt-1 flex justify-between text-sm">
-          <span className="text-muted">Due {money(owed)}</span>
+          <span className="text-muted">
+            {tr('Due')} {money(owed)}
+          </span>
           {cash && change > 0 && (
             <span className="font-extrabold text-emerald-700" data-testid="change-due">
-              Change {money(change)}
+              {tr('Change')} {money(change)}
             </span>
           )}
           {cash && typed > 0 && typed < owed && (
             <span className="font-semibold text-amber-700">
-              Part payment · {money(owed - typed)} left
+              {tr('Part payment ·')} {money(owed - typed)} {tr('left')}
             </span>
           )}
-          {tooMuch && <span className="font-semibold text-red-600">More than what is due</span>}
+          {tooMuch && (
+            <span className="font-semibold text-red-600">{tr('More than what is due')}</span>
+          )}
           {tipShort && (
             <span className="font-semibold text-red-600">
-              Needs {money(owed + tipNow)} with the tip
+              {tr('Needs')} {money(owed + tipNow)} {tr('with the tip')}
             </span>
           )}
         </div>
@@ -508,7 +518,7 @@ function PaymentPanel(props: {
           value={text}
           onChange={setText}
           quick={(cash ? notes : [owed]).map((v, i) => ({
-            label: i === 0 ? 'Exact' : Number(v / 100).toLocaleString('en-GB'),
+            label: i === 0 ? 'Exact' : Number(v / 100).toLocaleString(dateLocale),
             value: paisaText(v),
           }))}
         />
@@ -519,12 +529,12 @@ function PaymentPanel(props: {
           onChange={(e) => setReference(e.target.value)}
           placeholder={
             ON_TERMINAL.has(method)
-              ? 'Card slip number (optional)'
+              ? tr('Card slip number (optional)')
               : method === 'GIFT_CARD'
-                ? 'Gift card or voucher number (optional)'
-                : 'Transaction ID (optional)'
+                ? tr('Gift card or voucher number (optional)')
+                : tr('Transaction ID (optional)')
           }
-          aria-label="Reference"
+          aria-label={tr('Reference')}
           className={`${inputCls} mt-3`}
         />
       )}
@@ -534,14 +544,18 @@ function PaymentPanel(props: {
         className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99] disabled:bg-stone-300 disabled:shadow-none"
       >
         {busy ? (
-          'Taking payment…'
+          tr('Taking payment…')
         ) : cash && change > 0 ? (
           <span className="flex flex-col leading-tight">
-            <span>Take {money(owed + tipNow)}</span>
-            <span className="text-sm font-bold text-white/85">give {money(change)} change</span>
+            <span>
+              {tr('Take')} {money(owed + tipNow)}
+            </span>
+            <span className="text-sm font-bold text-white/85">
+              {tr('give')} {money(change)} {tr('change')}
+            </span>
           </span>
         ) : (
-          `Take ${money(applied + tipNow)} by ${PAYMENT_METHOD_LABEL[method]}`
+          tr('Take {0} by {1}', [money(applied + tipNow), PAYMENT_METHOD_LABEL[method]])
         )}
       </button>
     </div>
@@ -564,8 +578,8 @@ function TipPicker(props: {
     }`;
   const other = props.tip > 0 && !presets.includes(props.tip) && props.tip !== props.change;
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Tip">
-      <span className="mr-1 text-xs font-semibold text-muted">Tip</span>
+    <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={tr('Tip')}>
+      <span className="me-1 text-xs font-semibold text-muted">{tr('Tip')}</span>
       <button
         disabled={props.disabled}
         onClick={() => {
@@ -574,7 +588,7 @@ function TipPicker(props: {
         }}
         className={chip(props.tip === 0 && !typing)}
       >
-        None
+        {tr('None')}
       </button>
       {presets.map((p) => (
         <button
@@ -598,14 +612,14 @@ function TipPicker(props: {
           }}
           className={chip(props.tip === props.change && !typing)}
         >
-          Keep the change {money(props.change)}
+          {tr('Keep the change')} {money(props.change)}
         </button>
       )}
       {typing || other ? (
         <input
           autoFocus={typing}
           inputMode="decimal"
-          aria-label="Tip amount"
+          aria-label={tr('Tip amount')}
           placeholder="£"
           defaultValue={other ? paisaText(props.tip) : ''}
           onChange={(e) => props.onTip(typedPaisa(e.target.value) ?? 0)}
@@ -613,7 +627,7 @@ function TipPicker(props: {
         />
       ) : (
         <button disabled={props.disabled} onClick={() => setTyping(true)} className={chip(false)}>
-          Other
+          {tr('Other')}
         </button>
       )}
     </div>
@@ -641,17 +655,21 @@ function PaidPanel(props: {
         <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-600 text-white">
           <Icon name="check" size={26} />
         </span>
-        <p className="mt-2 text-lg font-extrabold text-emerald-900">Paid {money(inv.total)}</p>
+        <p className="mt-2 text-lg font-extrabold text-emerald-900">
+          {tr('Paid')} {money(inv.total)}
+        </p>
         {props.change ? (
           <p
             className="num mt-1 text-3xl font-extrabold text-emerald-800"
             data-testid="final-change"
           >
-            Give {money(props.change)} change
+            {tr('Give')} {money(props.change)} {tr('change')}
           </p>
         ) : null}
         {inv.refunded > 0 && (
-          <p className="mt-1 text-sm font-semibold text-red-700">{money(inv.refunded)} refunded</p>
+          <p className="mt-1 text-sm font-semibold text-red-700">
+            {money(inv.refunded)} {tr('refunded')}
+          </p>
         )}
       </div>
 
@@ -659,16 +677,17 @@ function PaidPanel(props: {
         onClick={() => printBill(inv.id, { paid: true })}
         className="mt-4 flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-ink font-bold text-white hover:bg-espresso-700"
       >
-        <Icon name="printer" size={18} /> {inv.printCount > 0 ? 'Reprint receipt' : 'Print receipt'}
+        <Icon name="printer" size={18} />{' '}
+        {inv.printCount > 0 ? tr('Reprint receipt') : tr('Print receipt')}
       </button>
 
-      <p className="mt-5 mb-2 text-sm font-bold">Send the receipt</p>
+      <p className="mt-5 mb-2 text-sm font-bold">{tr('Send the receipt')}</p>
       <input
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
-        placeholder="Guest's mobile, e.g. 07700 900123"
+        placeholder={tr("Guest's mobile, e.g. 07700 900123")}
         inputMode="tel"
-        aria-label="Guest's mobile"
+        aria-label={tr("Guest's mobile")}
         className={inputCls}
       />
       <div className="mt-2 grid grid-cols-3 gap-2">
@@ -678,24 +697,24 @@ function PaidPanel(props: {
           rel="noreferrer"
           className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-[#25D366] text-sm font-bold text-white"
         >
-          <Icon name="message" size={16} /> WhatsApp
+          <Icon name="message" size={16} /> {tr('WhatsApp')}
         </a>
         <a
           href={`sms:${phone.replace(/\s/g, '')}?&body=${encodeURIComponent(message)}`}
           className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-2 border-line text-sm font-bold"
         >
-          <Icon name="message" size={16} /> SMS
+          <Icon name="message" size={16} /> {tr('SMS')}
         </a>
         <button
           onClick={() =>
             navigator.clipboard
               .writeText(link)
-              .then(() => toast({ text: 'Receipt link copied', tone: 'success' }))
+              .then(() => toast({ text: tr('Receipt link copied'), tone: 'success' }))
               .catch(() => toast({ text: link }))
           }
           className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-2 border-line text-sm font-bold"
         >
-          <Icon name="share" size={16} /> Copy link
+          <Icon name="share" size={16} /> {tr('Copy link')}
         </button>
       </div>
       <a
@@ -704,7 +723,7 @@ function PaidPanel(props: {
         rel="noreferrer"
         className="mt-2 text-center text-xs font-semibold text-brand-600"
       >
-        Open the PDF receipt
+        {tr('Open the PDF receipt')}
       </a>
 
       <div className="mt-auto flex gap-2 pt-5">
@@ -713,14 +732,14 @@ function PaidPanel(props: {
             onClick={props.onRefund}
             className="rounded-2xl px-4 py-3 font-semibold text-red-600 hover:bg-red-50"
           >
-            Refund
+            {tr('Refund')}
           </button>
         )}
         <button
           onClick={props.onDone}
           className="min-h-13 flex-1 rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember"
         >
-          Done
+          {tr('Done')}
         </button>
       </div>
     </div>
@@ -740,7 +759,7 @@ function ReopenSheet(props: { invoice: Invoice; onClose: () => void; onDone: () 
       );
       if (done) {
         toast({
-          text: `Bill ${props.invoice.number} reopened: the order can change again`,
+          text: tr('Bill {0} reopened: the order can change again', [props.invoice.number]),
           tone: 'success',
         });
         props.onDone();
@@ -753,8 +772,10 @@ function ReopenSheet(props: { invoice: Invoice; onClose: () => void; onDone: () 
   }
   return (
     <Modal
-      title={`Reopen bill ${props.invoice.number}?`}
-      subtitle="The bill is cancelled (its number stays in the series) and the order can take more items. Needs a manager."
+      title={tr('Reopen bill {0}?', [props.invoice.number])}
+      subtitle={tr(
+        'The bill is cancelled (its number stays in the series) and the order can take more items. Needs a manager.',
+      )}
       onClose={props.onClose}
       width="max-w-md"
       footer={
@@ -763,7 +784,7 @@ function ReopenSheet(props: { invoice: Invoice; onClose: () => void; onDone: () 
           onClick={reopen}
           className="min-h-13 w-full rounded-2xl bg-ink text-lg font-bold text-white disabled:bg-stone-300"
         >
-          Reopen bill
+          {tr('Reopen bill')}
         </button>
       }
     >
@@ -783,8 +804,8 @@ function ReopenSheet(props: { invoice: Invoice; onClose: () => void; onDone: () 
       <input
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Or type a reason"
-        aria-label="Reason"
+        placeholder={tr('Or type a reason')}
+        aria-label={tr('Reason')}
         className={`${inputCls} mt-3`}
       />
     </Modal>
@@ -806,7 +827,7 @@ function Chip(props: { icon: IconName; label: string; onClick: () => void }) {
       onClick={props.onClick}
       className="flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-semibold text-stone-700 hover:bg-sand"
     >
-      <Icon name={props.icon} size={15} /> {props.label}
+      <Icon name={props.icon} size={15} /> {tr(props.label)}
     </button>
   );
 }

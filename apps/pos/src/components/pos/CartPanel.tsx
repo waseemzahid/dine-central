@@ -20,14 +20,15 @@ import { BillSheet } from './BillSheet';
 import { GuestAllergy, GuestButton, GuestFields } from './GuestPanel';
 import { PointsRow, useLoyalty } from './Loyalty';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 /** Orders this till settled itself, so it does not announce them as done elsewhere. */
 const settledHere = new Set<string>();
 
 const TYPES: { id: OrderType; label: string }[] = [
-  { id: 'DINE_IN', label: 'Dine-in' },
-  { id: 'TAKEAWAY', label: 'Takeaway' },
-  { id: 'DELIVERY', label: 'Delivery' },
+  { id: 'DINE_IN', label: tr('Dine-in') },
+  { id: 'TAKEAWAY', label: tr('Takeaway') },
+  { id: 'DELIVERY', label: tr('Delivery') },
 ];
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
@@ -144,7 +145,10 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
 
       if (action === 'hold') {
         c.clear();
-        toast({ text: `Order #${o.orderNo} is on hold. Find it under Orders.`, tone: 'success' });
+        toast({
+          text: tr('Order #{0} is on hold. Find it under Orders.', [o.orderNo]),
+          tone: 'success',
+        });
         return o;
       }
       c.clearDrafts();
@@ -156,7 +160,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
           ? `Added to ${o.table ? `table ${o.table.label}'s` : 'the'} open order #${o.orderNo} · KOT #${kotNo} sent`
           : `KOT #${kotNo} sent to the kitchen`,
         tone: 'success',
-        action: o.kotId ? { label: 'Print KOT', onClick: () => printKot(o.kotId!) } : undefined,
+        action: o.kotId ? { label: tr('Print KOT'), onClick: () => printKot(o.kotId!) } : undefined,
       });
       return o;
     } catch (e) {
@@ -217,7 +221,10 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
   }
 
   function newOrder() {
-    if (drafts && !confirm(`Discard ${drafts} new item${drafts === 1 ? '' : 's'} not yet sent?`))
+    if (
+      drafts &&
+      !confirm(tr('Discard {0} new item{1} not yet sent?', [drafts, drafts === 1 ? '' : 's']))
+    )
       return;
     cart.clear();
   }
@@ -231,28 +238,30 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
 
   return (
     <section
-      aria-label="Current order"
+      aria-label={tr('Current order')}
       className="flex h-full flex-col rounded-[28px] border border-line bg-white shadow-card"
     >
       <header className="px-5 pt-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl font-extrabold tracking-tight">
-            {cart.orderNo ? `Order #${cart.orderNo}` : 'Current order'}
+            {cart.orderNo ? tr('Order #{0}', [cart.orderNo]) : tr('Current order')}
           </h2>
           {order?.status === 'HELD' && (
             <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">
-              On hold
+              {tr('On hold')}
             </span>
           )}
-          <span className="ml-auto rounded-full bg-sand px-2.5 py-1 text-xs font-semibold text-muted">
-            {empty ? 'New' : `${totals.itemCount} item${totals.itemCount === 1 ? '' : 's'}`}
+          <span className="ms-auto rounded-full bg-sand px-2.5 py-1 text-xs font-semibold text-muted">
+            {empty
+              ? tr('New')
+              : tr('{0} item{1}', [totals.itemCount, totals.itemCount === 1 ? '' : 's'])}
           </span>
           {cart.orderId && (
             <button
               onClick={newOrder}
               className="flex min-h-9 items-center gap-1 rounded-full bg-ink px-3 text-xs font-bold text-white hover:bg-espresso-700"
             >
-              <Icon name="plus" size={14} /> New
+              <Icon name="plus" size={14} /> {tr('New')}
             </button>
           )}
         </div>
@@ -271,7 +280,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
                   : 'text-muted hover:text-ink'
               }`}
             >
-              {t.label}
+              {tr(t.label)}
             </button>
           ))}
         </div>
@@ -280,10 +289,12 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
           {cart.orderType === 'DINE_IN' ? (
             <button
               onClick={() => setSheet('table')}
-              className="-ml-2 flex min-h-10 items-center gap-2 rounded-xl px-2 font-bold hover:bg-sand"
+              className="-ms-2 flex min-h-10 items-center gap-2 rounded-xl px-2 font-bold hover:bg-sand"
             >
               <Icon name="table" size={18} className="text-brand-600" />
-              {cart.table ? `Table ${cart.table.label} · ${cart.guests} guests` : 'Choose a table'}
+              {cart.table
+                ? tr('Table {0} · {1} guests', [cart.table.label, cart.guests])
+                : tr('Choose a table')}
               <Icon name="chevronDown" size={16} className="text-muted" />
             </button>
           ) : (
@@ -300,8 +311,8 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
             <span className="flex size-16 items-center justify-center rounded-full bg-sand text-brand-400">
               <Icon name="bag" size={28} />
             </span>
-            <p className="mt-3 font-semibold text-ink">No items yet</p>
-            <p className="text-sm">Tap a dish to start the order.</p>
+            <p className="mt-3 font-semibold text-ink">{tr('No items yet')}</p>
+            <p className="text-sm">{tr('Tap a dish to start the order.')}</p>
           </div>
         )}
 
@@ -311,17 +322,17 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               {title}
               {lines[0].kotNo && (
                 <span className="font-semibold tracking-normal normal-case">
-                  · {since(lines[0].createdAt)} ago
+                  · {since(lines[0].createdAt)} {tr('ago')}
                 </span>
               )}
               <span className="h-px flex-1 bg-line" />
               {lines[0].kotId && (
                 <button
                   onClick={() => printKot(lines[0].kotId!)}
-                  aria-label={`Print ${title}`}
+                  aria-label={tr('Print {0}', [title])}
                   className="-my-1 flex min-h-8 items-center gap-1 rounded-full px-2 tracking-normal normal-case hover:bg-sand hover:text-ink"
                 >
-                  <Icon name="printer" size={14} /> Print
+                  <Icon name="printer" size={14} /> {tr('Print')}
                 </button>
               )}
             </p>
@@ -337,7 +348,8 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
           <div>
             {saved.length > 0 && (
               <p className="mb-1.5 flex items-center gap-2 text-[11px] font-bold tracking-wider text-brand-600 uppercase">
-                <span className="size-1.5 animate-pulse rounded-full bg-brand-600" /> New items
+                <span className="size-1.5 animate-pulse rounded-full bg-brand-600" />{' '}
+                {tr('New items')}
                 <span className="h-px flex-1 bg-brand-100" />
               </p>
             )}
@@ -357,7 +369,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
 
       <footer className="border-t border-line px-5 pt-3 pb-5">
         <dl className="num space-y-1.5 text-sm">
-          <Row label="Subtotal" value={money(totals.subtotal)} />
+          <Row label={tr('Subtotal')} value={money(totals.subtotal)} />
           {cart.discount ? (
             <Row
               label={
@@ -365,10 +377,15 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
                   onClick={() => setSheet('discount')}
                   className="font-semibold text-emerald-700 underline-offset-2 hover:underline"
                 >
-                  Discount{cart.discount.kind === 'percent' && ` (${pct(cart.discount.bp)})`}
+                  {tr('Discount')}
+                  {cart.discount.kind === 'percent' && ` (${pct(cart.discount.bp)})`}
                 </button>
               }
-              value={<span className="text-emerald-700">− {money(totals.discount - totals.pointsValue)}</span>}
+              value={
+                <span className="text-emerald-700">
+                  − {money(totals.discount - totals.pointsValue)}
+                </span>
+              }
             />
           ) : (
             <div className="flex justify-between">
@@ -377,7 +394,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
                 disabled={empty || billed}
                 className="inline-flex items-center gap-1 font-semibold text-brand-600 disabled:opacity-40"
               >
-                <Icon name="percent" size={14} /> Add discount
+                <Icon name="percent" size={14} /> {tr('Add discount')}
               </button>
             </div>
           )}
@@ -390,22 +407,22 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
           />
           {totals.serviceCharge > 0 && (
             <Row
-              label={`Service charge (${pct(settings?.serviceChargeBp ?? 0)})`}
+              label={tr('Service charge ({0})', [pct(settings?.serviceChargeBp ?? 0)])}
               value={money(totals.serviceCharge)}
             />
           )}
           <Row
-            label={`${settings?.taxLabel ?? 'Tax'} (${pct(settings?.taxRateBp ?? 0)})${
-              settings?.pricesIncludeTax ? ' incl.' : ''
+            label={`${settings?.taxLabel ?? tr('Tax')} (${pct(settings?.taxRateBp ?? 0)})${
+              settings?.pricesIncludeTax ? ` ${tr('incl.')}` : ''
             }`}
             value={money(totals.tax)}
           />
           {cart.orderType === 'DELIVERY' && (
-            <Row label="Delivery" value={money(totals.deliveryCharge)} />
+            <Row label={tr('Delivery')} value={money(totals.deliveryCharge)} />
           )}
         </dl>
         <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-line pt-3">
-          <span className="text-lg font-extrabold">Total</span>
+          <span className="text-lg font-extrabold">{tr('Total')}</span>
           <span className="num text-[26px] font-extrabold tracking-tight" data-testid="cart-total">
             {money(totals.total)}
           </span>
@@ -416,12 +433,12 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
             <div className="mt-4 flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <Icon name="billing" size={18} className="shrink-0" />
               <span className="flex-1">
-                Bill <b>{order.bill.number}</b> printed. The order is locked; reopen the bill to add
-                items.
+                {tr('Bill')} <b>{order.bill.number}</b>{' '}
+                {tr('printed. The order is locked; reopen the bill to add items.')}
               </span>
               <button
                 onClick={() => printBill(order.bill!.id)}
-                aria-label="Reprint bill"
+                aria-label={tr('Reprint bill')}
                 className="rounded-full p-2 hover:bg-amber-100"
               >
                 <Icon name="printer" size={16} />
@@ -431,7 +448,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               onClick={() => setBillId(order.bill!.id)}
               className="mt-2.5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99]"
             >
-              <Icon name="cash" size={20} /> Payment
+              <Icon name="cash" size={20} /> {tr('Payment')}
               <span className="num">{money(order.bill.total)}</span>
             </button>
           </>
@@ -441,10 +458,10 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               <button
                 disabled={empty || !!busy}
                 onClick={() => save('hold')}
-                title="Park this order and start another"
+                title={tr('Park this order and start another')}
                 className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-2 border-line px-4 font-bold text-stone-700 transition hover:bg-sand active:scale-[.98] disabled:text-stone-300"
               >
-                <Icon name="pause" size={16} /> {busy === 'hold' ? 'Holding…' : 'Hold'}
+                <Icon name="pause" size={16} /> {busy === 'hold' ? tr('Holding…') : tr('Hold')}
               </button>
               <button
                 disabled={toSend === 0 || !!busy}
@@ -453,34 +470,36 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
               >
                 <Icon name="chef" size={18} />
                 {busy === 'kot'
-                  ? 'Sending…'
+                  ? tr('Sending…')
                   : toSend === 0 && saved.length
-                    ? 'All sent to kitchen'
-                    : `Send to kitchen${toSend ? ` · ${toSend} new` : ''}`}
+                    ? tr('All sent to kitchen')
+                    : tr('Send to kitchen{0}', [toSend ? ` · ${toSend} new` : ''])}
               </button>
             </div>
             <button
               disabled={empty || !!busy}
               onClick={printTheBill}
-              title={toSend ? 'New items go to the kitchen first, then the bill prints' : undefined}
+              title={
+                toSend ? tr('New items go to the kitchen first, then the bill prints') : undefined
+              }
               className="mt-2.5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-lg font-extrabold text-white shadow-ember transition hover:bg-brand-700 active:scale-[.99] disabled:bg-stone-300 disabled:shadow-none"
             >
               <Icon name="printer" size={20} />
-              {busy === 'bill' ? 'Printing bill…' : 'Print bill'}{' '}
+              {busy === 'bill' ? tr('Printing bill…') : tr('Print bill')}{' '}
               <span className="num">{money(totals.total)}</span>
             </button>
           </>
         )}
         <p className="mt-3 text-center text-xs text-muted">
-          Cash · Card · Apple Pay · Google Pay
+          {tr('Cash · Card · Apple Pay · Google Pay')}
           {!empty && !cart.orderId && (
             <>
               {' · '}
               <button
-                onClick={() => confirm('Clear this order?') && cart.clear()}
+                onClick={() => confirm(tr('Clear this order?')) && cart.clear()}
                 className="font-semibold text-brand-600"
               >
-                Clear order
+                {tr('Clear order')}
               </button>
             </>
           )}
@@ -488,7 +507,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
             <>
               {' · '}
               <button onClick={() => setSheet('void')} className="font-semibold text-red-600">
-                Void order
+                {tr('Void order')}
               </button>
             </>
           )}
@@ -527,7 +546,7 @@ export function CartPanel(props: { onEditLine: (line: CartLine) => void }) {
             took(o);
             cart.clear();
             setSheet(null);
-            toast({ text: `Order #${o.orderNo} voided`, tone: 'success' });
+            toast({ text: tr('Order #{0} voided', [o.orderNo]), tone: 'success' });
           }}
         />
       )}
@@ -567,7 +586,7 @@ function SavedLine({ line: l, onTap }: { line: OrderLine; onTap: () => void }) {
     <li>
       <button
         onClick={onTap}
-        className={`block w-full rounded-2xl border px-3 py-2 text-left transition hover:border-stone-300 ${
+        className={`block w-full rounded-2xl border px-3 py-2 text-start transition hover:border-stone-300 ${
           l.status === 'READY'
             ? 'border-emerald-200 bg-emerald-50/60'
             : voided
@@ -591,7 +610,9 @@ function SavedLine({ line: l, onTap }: { line: OrderLine; onTap: () => void }) {
               </p>
             )}
             {voided && l.voidReason && (
-              <p className="text-xs font-medium text-red-600">Void: {l.voidReason}</p>
+              <p className="text-xs font-medium text-red-600">
+                {tr('Void:')} {l.voidReason}
+              </p>
             )}
           </div>
           <div className="flex flex-col items-end gap-1">
@@ -607,7 +628,7 @@ function SavedLine({ line: l, onTap }: { line: OrderLine; onTap: () => void }) {
                 <span className="size-1.5 animate-ping rounded-full bg-emerald-500" />
               )}
               {l.status === 'PREPARING' && <Icon name="flame" size={11} />}
-              {s.label}
+              {tr(s.label)}
             </span>
           </div>
         </div>
@@ -633,7 +654,7 @@ function DraftLine({
         flash ? 'bg-brand-100' : 'bg-cream'
       }`}
     >
-      <button onClick={onEdit} className="block w-full text-left">
+      <button onClick={onEdit} className="block w-full text-start">
         <div className="flex items-start justify-between gap-3">
           <p className="leading-snug font-bold">
             {l.name}
@@ -655,7 +676,7 @@ function DraftLine({
       <div className="mt-1.5 flex items-center justify-between">
         <div className="flex items-center rounded-full bg-white ring-1 ring-line">
           <button
-            aria-label={`One less ${l.name}`}
+            aria-label={tr('One less {0}', [l.name])}
             onClick={() => setQuantity(l.key, l.quantity - 1)}
             className="flex size-8 items-center justify-center rounded-full text-ink hover:bg-sand active:scale-95"
           >
@@ -663,7 +684,7 @@ function DraftLine({
           </button>
           <span className="num w-7 text-center text-sm font-bold">{l.quantity}</span>
           <button
-            aria-label={`One more ${l.name}`}
+            aria-label={tr('One more {0}', [l.name])}
             onClick={() => setQuantity(l.key, l.quantity + 1)}
             className="flex size-8 items-center justify-center rounded-full text-ink hover:bg-sand active:scale-95"
           >
@@ -671,7 +692,7 @@ function DraftLine({
           </button>
         </div>
         <span className="num text-xs text-muted">
-          {l.quantity > 1 && `${money(l.unitPaisa)} each`}
+          {l.quantity > 1 && tr('{0} each', [money(l.unitPaisa)])}
         </span>
       </div>
     </li>
@@ -712,7 +733,11 @@ function LineSheet(props: {
   return (
     <Modal
       title={`${l.quantity}× ${l.name}${l.variantName ? ` (${l.variantName})` : ''}`}
-      subtitle={`Added by ${l.addedBy} · ${since(l.createdAt)} ago${l.kotNo ? ` · KOT #${l.kotNo}` : ''}`}
+      subtitle={tr('Added by {0} · {1} ago{2}', [
+        l.addedBy,
+        since(l.createdAt),
+        l.kotNo ? ` · KOT #${l.kotNo}` : '',
+      ])}
       onClose={props.onClose}
       width="max-w-md"
       footer={
@@ -726,7 +751,7 @@ function LineSheet(props: {
                 }
                 className="min-h-13 flex-1 rounded-2xl bg-emerald-600 font-bold text-white disabled:opacity-50"
               >
-                Mark served
+                {tr('Mark served')}
               </button>
             )}
             <button
@@ -744,29 +769,31 @@ function LineSheet(props: {
               }
               className="min-h-13 flex-1 rounded-2xl bg-red-600 font-bold text-white disabled:bg-stone-300"
             >
-              Void {qty} × {l.name.length > 16 ? 'item' : l.name}
+              {tr('Void')} {qty} × {l.name.length > 16 ? tr('item') : l.name}
             </button>
           </div>
         )
       }
     >
       <div className="flex items-center justify-between rounded-2xl bg-cream px-4 py-3">
-        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${s.cls}`}>{s.label}</span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${s.cls}`}>{tr(s.label)}</span>
         <span className="num font-bold">{money(l.unitPaisa * l.quantity)}</span>
       </div>
       {voided ? (
         <p className="mt-4 text-sm text-red-700">
-          Voided by {l.voidedBy}: {l.voidReason}
+          {tr('Voided by')} {l.voidedBy}: {l.voidReason}
         </p>
       ) : (
         <>
           {needsPin && (
             <p className="mt-4 flex gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
               <Icon name="lock" size={18} className="shrink-0" />
-              The kitchen already has this, so someone who may void food approves it with their PIN.
+              {tr(
+                'The kitchen already has this, so someone who may void food approves it with their PIN.',
+              )}
             </p>
           )}
-          <p className="mt-5 text-sm font-bold">Why is it being voided?</p>
+          <p className="mt-5 text-sm font-bold">{tr('Why is it being voided?')}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {VOID_REASONS.map((r) => (
               <button
@@ -783,26 +810,26 @@ function LineSheet(props: {
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Or type a reason"
-            aria-label="Void reason"
+            placeholder={tr('Or type a reason')}
+            aria-label={tr('Void reason')}
             className={`${inputCls} mt-3`}
           />
           {l.quantity > 1 && (
             <div className="mt-4 flex items-center justify-between">
-              <span className="text-sm font-bold">How many?</span>
+              <span className="text-sm font-bold">{tr('How many?')}</span>
               <div className="flex items-center rounded-full bg-white p-1 ring-1 ring-line">
                 <button
-                  aria-label="Void fewer"
+                  aria-label={tr('Void fewer')}
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
                   className="flex size-10 items-center justify-center rounded-full hover:bg-sand"
                 >
                   <Icon name="minus" />
                 </button>
                 <span className="num w-16 text-center font-bold">
-                  {qty} of {l.quantity}
+                  {qty} {tr('of')} {l.quantity}
                 </span>
                 <button
-                  aria-label="Void more"
+                  aria-label={tr('Void more')}
                   onClick={() => setQty((q) => Math.min(l.quantity, q + 1))}
                   className="flex size-10 items-center justify-center rounded-full hover:bg-sand"
                 >
@@ -822,8 +849,8 @@ function VoidOrderSheet(props: { order: Order; onClose: () => void; onDone: (o: 
   const [busy, setBusy] = useState(false);
   return (
     <Modal
-      title={`Void order #${props.order.orderNo}?`}
-      subtitle="Every line is cancelled, the kitchen is told and the table is freed."
+      title={tr('Void order #{0}?', [props.order.orderNo])}
+      subtitle={tr('Every line is cancelled, the kitchen is told and the table is freed.')}
       onClose={props.onClose}
       width="max-w-md"
       footer={
@@ -847,7 +874,7 @@ function VoidOrderSheet(props: { order: Order; onClose: () => void; onDone: (o: 
           }}
           className="min-h-13 w-full rounded-2xl bg-red-600 text-lg font-bold text-white disabled:bg-stone-300"
         >
-          Void the whole order
+          {tr('Void the whole order')}
         </button>
       }
     >
@@ -867,8 +894,8 @@ function VoidOrderSheet(props: { order: Order; onClose: () => void; onDone: (o: 
       <input
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Or type a reason"
-        aria-label="Void reason"
+        placeholder={tr('Or type a reason')}
+        aria-label={tr('Void reason')}
         className={`${inputCls} mt-3`}
       />
     </Modal>
@@ -915,11 +942,11 @@ function DiscountSheet(props: {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   return (
     <Modal
-      title="Discount"
+      title={tr('Discount')}
       subtitle={
         mayDiscount
-          ? 'Given under your name.'
-          : 'Someone who may give discounts approves it with their PIN on this till.'
+          ? tr('Given under your name.')
+          : tr('Someone who may give discounts approves it with their PIN on this till.')
       }
       onClose={props.onClose}
       width="max-w-md"
@@ -930,7 +957,7 @@ function DiscountSheet(props: {
               onClick={() => props.onApply(null)}
               className="rounded-2xl px-4 font-semibold text-red-600 hover:bg-red-50"
             >
-              Remove
+              {tr('Remove')}
             </button>
           )}
           <button
@@ -938,7 +965,7 @@ function DiscountSheet(props: {
             onClick={() => props.onApply(discount)}
             className="min-h-13 flex-1 rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300 disabled:shadow-none"
           >
-            Apply discount
+            {tr('Apply discount')}
           </button>
         </div>
       }
@@ -953,7 +980,7 @@ function DiscountSheet(props: {
             }}
             className={`min-h-10 rounded-full text-sm font-bold ${kind === k ? 'bg-ink text-white' : 'text-muted'}`}
           >
-            {k === 'percent' ? 'Percent %' : 'Amount'}
+            {k === 'percent' ? tr('Percent %') : tr('Amount')}
           </button>
         ))}
       </div>
@@ -970,10 +997,10 @@ function DiscountSheet(props: {
           ))}
         </div>
       )}
-      <div className="mt-4 rounded-2xl bg-cream px-4 py-3 text-right">
-        <p className="num text-3xl font-extrabold" aria-label="Discount entered">
+      <div className="mt-4 rounded-2xl bg-cream px-4 py-3 text-end">
+        <p className="num text-3xl font-extrabold" aria-label={tr('Discount entered')}>
           {kind === 'flat' && (
-            <span className="mr-1 text-lg text-muted">{money(0).split(' ')[0]}</span>
+            <span className="me-1 text-lg text-muted">{money(0).split(' ')[0]}</span>
           )}
           {text || '0'}
           {kind === 'percent' && '%'}
@@ -981,11 +1008,13 @@ function DiscountSheet(props: {
         <p className={`text-sm ${problem ? 'text-red-600' : 'text-emerald-700'}`}>
           {problem ??
             (discount
-              ? `Saves ${money(
-                  discount.kind === 'flat'
-                    ? discount.paisa
-                    : Math.round((props.subtotal * discount.bp) / 10000),
-                )}`
+              ? tr('Saves {0}', [
+                  money(
+                    discount.kind === 'flat'
+                      ? discount.paisa
+                      : Math.round((props.subtotal * discount.bp) / 10000),
+                  ),
+                ])
               : ' ')}
         </p>
       </div>
@@ -1008,10 +1037,10 @@ function DiscountSheet(props: {
 
 // Same colours as the live table map (components/pos/FloorView.tsx).
 const STATUS = {
-  FREE: { label: 'Free', cls: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
-  OCCUPIED: { label: 'Occupied', cls: 'border-red-300 bg-red-50 text-red-700' },
-  RESERVED: { label: 'Reserved', cls: 'border-blue-300 bg-blue-50 text-blue-800' },
-  BILL_PRINTED: { label: 'Bill out', cls: 'border-amber-300 bg-amber-50 text-amber-800' },
+  FREE: { label: tr('Free'), cls: 'border-emerald-300 bg-emerald-50 text-emerald-800' },
+  OCCUPIED: { label: tr('Occupied'), cls: 'border-red-300 bg-red-50 text-red-700' },
+  RESERVED: { label: tr('Reserved'), cls: 'border-blue-300 bg-blue-50 text-blue-800' },
+  BILL_PRINTED: { label: tr('Bill out'), cls: 'border-amber-300 bg-amber-50 text-amber-800' },
 } as const;
 
 /**
@@ -1041,7 +1070,7 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
           guests: count,
         });
         onSaved(o);
-        if (moving) toast({ text: `Moved to table ${pick.label}`, tone: 'success' });
+        if (moving) toast({ text: tr('Moved to table {0}', [pick.label]), tone: 'success' });
       } else if (picked?.order) {
         const o = await api<Order>(`/orders/${picked.order.id}`);
         onSaved(o);
@@ -1057,8 +1086,8 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
 
   return (
     <Modal
-      title={orderId ? 'Table and guests' : 'Choose a table'}
-      subtitle={orderId ? 'Pick a free table to move this order.' : undefined}
+      title={orderId ? tr('Table and guests') : tr('Choose a table')}
+      subtitle={orderId ? tr('Pick a free table to move this order.') : undefined}
       onClose={onClose}
       width="max-w-2xl"
       footer={
@@ -1066,15 +1095,17 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
           {!joining && (
             <div className="flex items-center rounded-full bg-white p-1 ring-1 ring-line">
               <button
-                aria-label="Fewer guests"
+                aria-label={tr('Fewer guests')}
                 onClick={() => setCount((c) => Math.max(1, c - 1))}
                 className="flex size-11 items-center justify-center rounded-full hover:bg-sand"
               >
                 <Icon name="minus" />
               </button>
-              <span className="num w-20 text-center font-bold">{count} guests</span>
+              <span className="num w-20 text-center font-bold">
+                {count} {tr('guests')}
+              </span>
               <button
-                aria-label="More guests"
+                aria-label={tr('More guests')}
                 onClick={() => setCount((c) => Math.min(50, c + 1))}
                 className="flex size-11 items-center justify-center rounded-full hover:bg-sand"
               >
@@ -1088,14 +1119,14 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
             className="min-h-13 flex-1 rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300 disabled:shadow-none"
           >
             {!pick
-              ? 'Pick a table'
+              ? tr('Pick a table')
               : joining
-                ? `Open ${pick.label}'s order #${picked!.order!.orderNo}`
+                ? tr("Open {0}'s order #{1}", [pick.label, picked!.order!.orderNo])
                 : moving
-                  ? `Move to ${pick.label}`
+                  ? tr('Move to {0}', [pick.label])
                   : orderId
-                    ? 'Save'
-                    : `Seat at ${pick.label}`}
+                    ? tr('Save')
+                    : tr('Seat at {0}', [pick.label])}
           </button>
         </div>
       }
@@ -1110,9 +1141,9 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
             {a.name}
           </button>
         ))}
-        <span className="ml-auto hidden items-center gap-3 text-xs font-semibold text-muted sm:flex">
-          <Dot cls="bg-emerald-400" /> Free <Dot cls="bg-red-400" /> Occupied
-          <Dot cls="bg-blue-400" /> Reserved <Dot cls="bg-amber-400" /> Bill out
+        <span className="ms-auto hidden items-center gap-3 text-xs font-semibold text-muted sm:flex">
+          <Dot cls="bg-emerald-400" /> {tr('Free')} <Dot cls="bg-red-400" /> {tr('Occupied')}
+          <Dot cls="bg-blue-400" /> {tr('Reserved')} <Dot cls="bg-amber-400" /> {tr('Bill out')}
         </span>
       </div>
       <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -1131,11 +1162,11 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
                 on ? 'ring-4 ring-ink/80 ring-offset-2' : ''
               }`}
             >
-              <span className="text-lg font-extrabold">{t.label}</span>
+              <span className="text-lg font-extrabold">{tr(t.label)}</span>
               {t.order ? (
                 <>
                   <span className="text-xs font-bold">
-                    #{t.order.orderNo} · {t.order.guests ?? '–'} guests
+                    #{t.order.orderNo} · {t.order.guests ?? '–'} {tr('guests')}
                   </span>
                   <span className="text-[11px] font-medium opacity-80">
                     {t.order.waiter.split(' ')[0]} · {since(t.order.since)}
@@ -1143,12 +1174,12 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
                 </>
               ) : (
                 <span className="text-xs font-semibold">
-                  {s.label} · {t.capacity} seats
+                  {tr(s.label)} · {t.capacity} {tr('seats')}
                 </span>
               )}
               {t.order && t.order.readyCount > 0 && (
-                <span className="absolute -top-2 -right-2 flex h-6 animate-pop items-center gap-1 rounded-full bg-emerald-600 px-2 text-[11px] font-bold text-white shadow">
-                  <Icon name="bell" size={11} /> {t.order.readyCount} ready
+                <span className="absolute -top-2 -end-2 flex h-6 animate-pop items-center gap-1 rounded-full bg-emerald-600 px-2 text-[11px] font-bold text-white shadow">
+                  <Icon name="bell" size={11} /> {t.order.readyCount} {tr('ready')}
                 </span>
               )}
             </button>
@@ -1157,11 +1188,12 @@ function TableSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (o: Or
       </div>
       {joining && (
         <p className="mt-4 rounded-2xl bg-brand-50 p-3 text-sm text-brand-800">
-          {pick!.label} already has order #{picked!.order!.orderNo} from {picked!.order!.waiter}.
-          Opening it keeps the items on your till: send them and they join that order.
+          {pick!.label} {tr('already has order #')}
+          {picked!.order!.orderNo} {tr('from')} {picked!.order!.waiter}
+          {tr('. Opening it keeps the items on your till: send them and they join that order.')}
         </p>
       )}
-      {floor.data?.length === 0 && <p className="text-muted">No tables set up yet.</p>}
+      {floor.data?.length === 0 && <p className="text-muted">{tr('No tables set up yet.')}</p>}
     </Modal>
   );
 }

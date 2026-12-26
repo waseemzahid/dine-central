@@ -8,6 +8,7 @@ import { Icon } from '../icons';
 import { btn, Field, inputCls, Modal } from '../ui';
 import { parsePrice } from './DishForm';
 import { PhotoPicker } from './PhotoPicker';
+import { tr } from '../../lib/i18n';
 
 interface Row {
   menuItemId: string;
@@ -93,8 +94,8 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
 
   return (
     <Modal
-      title={combo ? `Edit ${combo.name}` : 'New combo'}
-      subtitle="Dishes sold together at one price."
+      title={combo ? tr('Edit {0}', [combo.name]) : tr('New combo')}
+      subtitle={tr('Dishes sold together at one price.')}
       onClose={props.onClose}
       width="max-w-2xl"
       footer={
@@ -102,22 +103,22 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
           {combo && (
             <button
               type="button"
-              onClick={() => confirm(`Remove “${combo.name}”?`) && remove.mutate()}
+              onClick={() => confirm(tr('Remove “{0}”?', [combo.name])) && remove.mutate()}
               className={`${btn.ghost} text-red-600 hover:bg-red-50`}
             >
-              <Icon name="trash" size={16} /> Remove
+              <Icon name="trash" size={16} /> {tr('Remove')}
             </button>
           )}
-          <button type="button" onClick={props.onClose} className={`${btn.ghost} ml-auto`}>
-            Cancel
+          <button type="button" onClick={props.onClose} className={`${btn.ghost} ms-auto`}>
+            {tr('Cancel')}
           </button>
           <button form="combo-form" disabled={save.isPending || busy} className={btn.primary}>
-            {save.isPending ? 'Saving…' : 'Save combo'}
+            {save.isPending ? tr('Saving…') : tr('Save combo')}
           </button>
         </div>
       }
     >
-      <form id="combo-form" onSubmit={submit} className="space-y-5" aria-label="Combo">
+      <form id="combo-form" onSubmit={submit} className="space-y-5" aria-label={tr('Combo')}>
         <PhotoPicker
           name={name}
           imageUrl={imageUrl}
@@ -125,37 +126,37 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
           onError={setError}
           onBusy={setBusy}
         />
-        <Field label="Combo name">
+        <Field label={tr('Combo name')}>
           <input
             required
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             className={inputCls}
-            placeholder="Zinger Meal"
+            placeholder={tr('Zinger Meal')}
           />
         </Field>
-        <Field label="Description" hint="optional">
+        <Field label={tr('Description')} hint={tr('optional')}>
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className={inputCls}
-            placeholder="Burger, fries and a drink"
+            placeholder={tr('Burger, fries and a drink')}
           />
         </Field>
 
         <div className="rounded-2xl bg-cream p-4">
-          <p className="text-sm font-semibold text-stone-700">What’s inside</p>
+          <p className="text-sm font-semibold text-stone-700">{tr('What’s inside')}</p>
           {rows.map((r, i) => {
             const d = dish(r.menuItemId);
             return (
-              <div key={i} className="mt-2.5 flex items-center gap-2 rounded-xl bg-white p-2 pl-3">
+              <div key={i} className="mt-2.5 flex items-center gap-2 rounded-xl bg-white p-2 ps-3">
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                  {d?.name ?? 'Removed dish'}
+                  {d?.name ?? tr('Removed dish')}
                 </span>
                 {d && d.variants.length > 0 && (
                   <select
-                    aria-label={`${d.name} size`}
+                    aria-label={tr('{0} size', [d.name])}
                     value={r.variantId ?? ''}
                     onChange={(e) =>
                       setRows(
@@ -175,7 +176,7 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
                   type="number"
                   min={1}
                   max={20}
-                  aria-label="Quantity"
+                  aria-label={tr('Quantity')}
                   value={r.quantity}
                   onChange={(e) =>
                     setRows(
@@ -186,12 +187,12 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
                   }
                   className="num w-16 rounded-lg border border-line px-2 py-1.5 text-sm"
                 />
-                <span className="num w-24 text-right text-sm text-muted">
+                <span className="num w-24 text-end text-sm text-muted">
                   {money(unit(r) * r.quantity)}
                 </span>
                 <button
                   type="button"
-                  aria-label="Remove from combo"
+                  aria-label={tr('Remove from combo')}
                   onClick={() => setRows(rows.filter((_, j) => j !== i))}
                   className="rounded-full p-1.5 text-muted hover:text-red-600"
                 >
@@ -203,10 +204,10 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
           <select
             value={picking}
             onChange={(e) => addDish(e.target.value)}
-            aria-label="Add a dish to the combo"
+            aria-label={tr('Add a dish to the combo')}
             className={`${inputCls} mt-3`}
           >
-            <option value="">+ Add a dish…</option>
+            <option value="">{tr('+ Add a dish…')}</option>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
@@ -216,7 +217,7 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
         </div>
 
         <div className="grid items-end gap-4 sm:grid-cols-2">
-          <Field label={`Combo price (${symbol})`}>
+          <Field label={tr('Combo price ({0})', [symbol])}>
             <input
               required
               inputMode="decimal"
@@ -228,7 +229,7 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
           </Field>
           <div className="rounded-xl bg-sand px-4 py-2.5 text-sm">
             <p className="text-muted">
-              Dishes on their own:{' '}
+              {tr('Dishes on their own:')}{' '}
               <span className="num font-semibold text-ink">{money(partsTotal)}</span>
             </p>
             {pricePaisa !== null && partsTotal > 0 && (
@@ -240,8 +241,8 @@ export function ComboForm(props: { combo: Combo | null; onClose: () => void }) {
                 }
               >
                 {pricePaisa < partsTotal
-                  ? `Guest saves ${money(partsTotal - pricePaisa)}`
-                  : 'The combo costs more than the dishes alone'}
+                  ? tr('Guest saves {0}', [money(partsTotal - pricePaisa)])
+                  : tr('The combo costs more than the dishes alone')}
               </p>
             )}
           </div>

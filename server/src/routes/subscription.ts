@@ -1,6 +1,7 @@
 import { planFeatures, submitPaymentSchema } from '@dine/shared';
 import { Router } from 'express';
 import { conflict, notFound } from '../lib/errors.js';
+import { rootOf } from '../lib/locations.js';
 import { ensurePlans } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
 import { accessFor, paymentShape, platformSettings } from '../lib/subscription.js';
@@ -16,7 +17,8 @@ export const subscriptionRouter = Router();
 subscriptionRouter.use(requireAuth, requireRole('OWNER', 'MANAGER'));
 
 subscriptionRouter.get('/', async (req, res) => {
-  const { restaurantId } = tenant(req);
+  // Every location of a group shows (and pays for) the first location's plan.
+  const restaurantId = await rootOf(tenant(req).restaurantId);
   await ensurePlans();
   const [access, plans, payments, settings] = await Promise.all([
     accessFor(restaurantId),
@@ -44,7 +46,8 @@ subscriptionRouter.get('/', async (req, res) => {
 });
 
 subscriptionRouter.post('/payments', requireRole('OWNER'), async (req, res) => {
-  const { restaurantId, userId } = tenant(req);
+  const { userId } = tenant(req);
+  const restaurantId = await rootOf(tenant(req).restaurantId);
   const input = submitPaymentSchema.parse(req.body);
   const plan = await prisma.plan.findFirst({ where: { id: input.planId, isActive: true } });
   if (!plan) throw notFound('That plan is no longer offered');

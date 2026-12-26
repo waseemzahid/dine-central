@@ -23,6 +23,8 @@ import { useSession } from '../lib/session';
 import { printKot } from '../lib/print';
 import { chimeNewTicket, chimeReady, unlockSound } from '../lib/sound';
 import { Logo } from '../components/Logo';
+import { local, tr, dateLocale } from '../lib/i18n';
+import { LanguagePicker } from '../components/LanguagePicker';
 
 type View = 'menu' | 'tables' | 'board';
 
@@ -94,15 +96,19 @@ export function PosPage() {
       if (k.type !== 'DINE_IN') {
         toast({
           tone: 'ready',
-          text: `${orderPlace(k)} · order #${k.orderNo} is ready ${k.type === 'TAKEAWAY' ? 'for pickup' : 'for the rider'}`,
-          action: { label: 'Open board', onClick: () => setView('board') },
+          text: tr('{0} · order #{1} is ready {2}', [
+            orderPlace(k),
+            k.orderNo,
+            k.type === 'TAKEAWAY' ? 'for pickup' : 'for the rider',
+          ]),
+          action: { label: tr('Open board'), onClick: () => setView('board') },
         });
         return;
       }
       toast({
         tone: 'ready',
-        text: `${orderPlace(k)} · KOT #${k.kotNo} is ready to serve`,
-        action: mine ? undefined : { label: 'Orders', onClick: () => setOrdersOpen(true) },
+        text: tr('{0} · KOT #{1} is ready to serve', [orderPlace(k), k.kotNo]),
+        action: mine ? undefined : { label: tr('Orders'), onClick: () => setOrdersOpen(true) },
       });
     });
     const offMenu = onLive('menu:changed', () => toast('Menu updated: sold-out dishes refreshed'));
@@ -111,8 +117,8 @@ export function PosPage() {
       chimeNewTicket();
       toast({
         tone: 'ready',
-        text: `Table ${q.table.label} sent an order from the QR menu`,
-        action: { label: 'Review', onClick: () => setQrOpen(true) },
+        text: tr('Table {0} sent an order from the QR menu', [q.table.label]),
+        action: { label: tr('Review'), onClick: () => setQrOpen(true) },
       });
     });
     return () => {
@@ -206,7 +212,7 @@ export function PosPage() {
 
   /** A new takeaway or phone order from the board: an empty order of that kind. */
   function startOrder(type: 'DELIVERY' | 'TAKEAWAY') {
-    if (cart.lines.length && !confirm('Discard the items on the till that are not sent yet?'))
+    if (cart.lines.length && !confirm(tr('Discard the items on the till that are not sent yet?')))
       return;
     cart.clear();
     cart.setOrderType(type);
@@ -272,14 +278,14 @@ export function PosPage() {
                 </span>
                 <div>
                   <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
-                    Point of Sale
+                    {tr('Point of Sale')}
                   </h1>
                   <Subtitle />
                 </div>
               </div>
 
               <nav
-                aria-label="Categories"
+                aria-label={tr('Categories')}
                 className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
               >
                 {tabs.map((t) => {
@@ -297,7 +303,7 @@ export function PosPage() {
                           : 'border border-line bg-white text-stone-700 hover:border-stone-300'
                       }`}
                     >
-                      {t.name}
+                      {tr(local(t))}
                     </button>
                   );
                 })}
@@ -307,11 +313,14 @@ export function PosPage() {
                 {menu.isLoading && <SkeletonGrid />}
                 {menu.isError && (
                   <p className="mt-10 text-center text-red-600">
-                    Could not load the menu. Check the connection.
+                    {tr('Could not load the menu. Check the connection.')}
                   </p>
                 )}
                 {needle && !items.length && !combos.length && (
-                  <p className="mt-16 text-center text-muted">Nothing on the menu matches “{q}”.</p>
+                  <p className="mt-16 text-center text-muted">
+                    {tr('Nothing on the menu matches “')}
+                    {q}”.
+                  </p>
                 )}
 
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-3.5">
@@ -330,7 +339,7 @@ export function PosPage() {
                         }
                         badge={
                           <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm">
-                            Deal
+                            {tr('Deal')}
                           </span>
                         }
                         name={c.name}
@@ -355,7 +364,7 @@ export function PosPage() {
                           onTap={() => tapItem(item)}
                           art={
                             <DishArt
-                              name={item.name}
+                              name={local(item)}
                               imageUrl={item.imageUrl}
                               className="aspect-[4/3] rounded-2xl"
                               plate="h-[66%] w-auto"
@@ -364,9 +373,17 @@ export function PosPage() {
                           badge={item.tags.slice(0, 2).map((t) => (
                             <TagPill key={t} tag={t} className="shadow-sm" />
                           ))}
-                          name={item.name}
-                          sub={sub.length ? `Tap to choose · ${sub.join(' · ')}` : 'Tap to add'}
-                          price={`${item.variants.length > 1 ? 'from ' : ''}${money(item.pricePaisa)}`}
+                          name={local(item)}
+                          sub={
+                            sub.length
+                              ? tr('Tap to choose · {0}', [sub.join(' · ')])
+                              : tr('Tap to add')
+                          }
+                          price={
+                            item.variants.length > 1
+                              ? tr('from {0}', [money(item.pricePaisa)])
+                              : money(item.pricePaisa)
+                          }
                           count={qty}
                           hint={groups.length ? groups.map(ruleLabel).join(' · ') : undefined}
                         />
@@ -396,7 +413,7 @@ export function PosPage() {
           <span className="num flex size-8 items-center justify-center rounded-full bg-brand-600 text-sm">
             {totals.itemCount}
           </span>
-          View order
+          {tr('View order')}
         </span>
         <span className="num text-lg font-extrabold">{money(totals.total)}</span>
       </button>
@@ -454,15 +471,15 @@ function Card(props: {
   return (
     <button
       onClick={props.onTap}
-      className={`group relative flex h-full w-full flex-col rounded-3xl border bg-white p-2 text-left shadow-card transition duration-150 select-none hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97] ${
+      className={`group relative flex h-full w-full flex-col rounded-3xl border bg-white p-2 text-start shadow-card transition duration-150 select-none hover:-translate-y-0.5 hover:shadow-lift active:scale-[.97] ${
         props.bumped ? 'scale-[.97] border-brand-400 ring-4 ring-brand-100' : 'border-line'
       }`}
     >
       <div className="relative">
         {props.art}
-        <div className="absolute top-2 left-2 flex flex-wrap gap-1">{props.badge}</div>
+        <div className="absolute top-2 start-2 flex flex-wrap gap-1">{props.badge}</div>
         {props.count ? (
-          <span className="num absolute top-2 right-2 flex size-7 animate-pop items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white shadow-ember">
+          <span className="num absolute top-2 end-2 flex size-7 animate-pop items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white shadow-ember">
             {props.count}
           </span>
         ) : null}
@@ -500,7 +517,7 @@ function Subtitle() {
   return (
     <p className="text-sm text-muted">
       {session?.restaurant.name} · {orderNo ? `#${orderNo} · ` : ''}
-      {where} · {now.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}
+      {where} · {now.toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' })}
     </p>
   );
 }
@@ -512,13 +529,15 @@ function Paused() {
   if (!access || access.canOrder) return null;
   return (
     <p role="alert" className="bg-red-600 px-5 py-2.5 text-sm font-semibold text-white lg:px-6">
-      New orders are paused because the DineLume plan has ended. Open orders can still be billed.{' '}
+      {tr(
+        'New orders are paused because the DineLume plan has ended. Open orders can still be billed.',
+      )}{' '}
       {role === 'OWNER' || role === 'MANAGER' ? (
         <a href="/manage/plan" className="underline underline-offset-4">
-          See plans
+          {tr('See plans')}
         </a>
       ) : (
-        'Please tell the owner.'
+        tr('Please tell the owner.')
       )}
     </p>
   );
@@ -548,22 +567,22 @@ function TopBar(props: {
           value={props.q}
           onChange={(e) => props.setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && props.setQ('')}
-          placeholder="Search dishes…"
-          aria-label="Search dishes"
+          placeholder={tr('Search dishes…')}
+          aria-label={tr('Search dishes')}
           className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
         />
         <kbd className="hidden rounded-md border border-line bg-white px-1.5 text-xs sm:block">
           /
         </kbd>
       </label>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ms-auto flex items-center gap-3">
         {qrWaiting > 0 && (
           <button
             onClick={props.onQr}
             className="relative flex min-h-11 animate-pop items-center gap-2 rounded-full bg-brand-600 px-4 text-sm font-bold text-white shadow-ember"
           >
             <Icon name="bell" size={18} />
-            QR orders
+            {tr('QR orders')}
             <span className="num rounded-full bg-white px-1.5 text-xs text-brand-700">
               {qrWaiting}
             </span>
@@ -574,10 +593,10 @@ function TopBar(props: {
           className="relative flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-bold hover:border-stone-300"
         >
           <Icon name="list" size={18} className="text-brand-600" />
-          Orders
+          {tr('Orders')}
           <span className="num rounded-full bg-ink px-1.5 text-xs text-white">{orders.length}</span>
           {ready > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 animate-pop items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white ring-2 ring-white">
+            <span className="absolute -top-1.5 -end-1.5 flex h-5 min-w-5 animate-pop items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white ring-2 ring-white">
               {ready}
             </span>
           )}
@@ -585,17 +604,21 @@ function TopBar(props: {
         {runsDrawer && !shift.isLoading && (
           <button
             onClick={props.onDrawer}
-            title={shift.data ? 'Cash drawer is open' : 'Open the cash drawer before taking money'}
+            title={
+              shift.data
+                ? tr('Cash drawer is open')
+                : tr('Open the cash drawer before taking money')
+            }
             className={`hidden min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold sm:flex ${
               shift.data ? 'bg-sand text-stone-700' : 'bg-amber-100 text-amber-900'
             }`}
           >
             <Icon name="drawer" size={14} />
-            {shift.data ? 'Drawer open' : 'Drawer closed'}
+            {shift.data ? tr('Drawer open') : tr('Drawer closed')}
           </button>
         )}
         <span
-          title={online ? 'Connected: kitchen updates arrive instantly' : 'Reconnecting…'}
+          title={online ? tr('Connected: kitchen updates arrive instantly') : tr('Reconnecting…')}
           className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold sm:flex ${
             online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
           }`}
@@ -603,7 +626,7 @@ function TopBar(props: {
           <span
             className={`size-1.5 rounded-full ${online ? 'animate-pulse bg-emerald-500' : 'bg-amber-500'}`}
           />
-          {online ? 'Live' : 'Offline'}
+          {online ? tr('Live') : tr('Offline')}
         </span>
         <span className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
@@ -650,7 +673,7 @@ function Rail(props: {
       <Logo kind="mark" tone="dark" className="mx-auto h-12 xl:hidden" />
       <Logo tone="dark" className="hidden h-12 xl:block" />
       <p className="mt-1.5 hidden px-2 text-[10px] font-semibold tracking-[0.22em] text-stone-500 xl:block">
-        RESTAURANT POS
+        {tr('RESTAURANT POS')}
       </p>
 
       <nav className="mt-8 space-y-1">
@@ -659,26 +682,26 @@ function Rail(props: {
           className={`${row} w-full ${nav(props.view === 'menu')}`}
         >
           <Icon name="pos" size={20} />
-          <span className="hidden xl:inline">Point of Sale</span>
+          <span className="hidden xl:inline">{tr('Point of Sale')}</span>
         </button>
         <button
           onClick={() => props.onView('tables')}
           className={`${row} w-full ${nav(props.view === 'tables')}`}
         >
           <Icon name="table" size={20} />
-          <span className="hidden xl:inline">Tables</span>
+          <span className="hidden xl:inline">{tr('Tables')}</span>
         </button>
         <button
           onClick={() => props.onView('board')}
-          aria-label="Takeaway and delivery"
+          aria-label={tr('Takeaway and delivery')}
           className={`${row} relative w-full ${nav(props.view === 'board')}`}
         >
           <Icon name="delivery" size={20} />
-          <span className="hidden xl:inline">Takeaway &amp; delivery</span>
+          <span className="hidden xl:inline">{tr('Takeaway & delivery')}</span>
           {ready > 0 && (
             <span
-              title={`${ready} ready`}
-              className="num absolute top-1 left-8 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white ring-2 ring-espresso xl:left-6"
+              title={tr('{0} ready', [ready])}
+              className="num absolute top-1 start-8 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white ring-2 ring-espresso xl:start-6"
             >
               {ready}
             </span>
@@ -686,7 +709,7 @@ function Rail(props: {
         </button>
         <button onClick={onOrders} className={`${row} w-full text-stone-200 hover:bg-espresso-700`}>
           <Icon name="billing" size={20} />
-          <span className="hidden xl:inline">Orders</span>
+          <span className="hidden xl:inline">{tr('Orders')}</span>
         </button>
         {runsDrawer && (
           <button
@@ -694,38 +717,39 @@ function Rail(props: {
             className={`${row} w-full text-stone-200 hover:bg-espresso-700`}
           >
             <Icon name="drawer" size={20} />
-            <span className="hidden xl:inline">Cash drawer</span>
+            <span className="hidden xl:inline">{tr('Cash drawer')}</span>
           </button>
         )}
         {canSoldOut && (
           <button
             onClick={props.onSoldOut}
-            aria-label="Sold out"
+            aria-label={tr('Sold out')}
             className={`${row} w-full text-stone-200 hover:bg-espresso-700`}
           >
             <Icon name="ban" size={20} />
-            <span className="hidden xl:inline">Sold out</span>
+            <span className="hidden xl:inline">{tr('Sold out')}</span>
           </button>
         )}
         <Link to="/kitchen" className={`${row} text-stone-200 hover:bg-espresso-700`}>
           <Icon name="chef" size={20} />
-          <span className="hidden xl:inline">Kitchen display</span>
+          <span className="hidden xl:inline">{tr('Kitchen display')}</span>
         </Link>
         {canAdmin && (
           <a href={ADMIN_URL} className={`${row} text-stone-200 hover:bg-espresso-700`}>
             <Icon name="menu" size={20} />
-            <span className="hidden xl:inline">Back office</span>
+            <span className="hidden xl:inline">{tr('Back office')}</span>
           </a>
         )}
       </nav>
 
+      <LanguagePicker dark className="mt-auto w-full px-1 text-xs" />
       <button
         onClick={signOut}
-        className={`${row} mt-auto text-stone-400 hover:bg-espresso-700 hover:text-white`}
-        title="Sign out / switch staff"
+        className={`${row} mt-2 text-stone-400 hover:bg-espresso-700 hover:text-white`}
+        title={tr('Sign out / switch staff')}
       >
         <Icon name="logout" size={20} />
-        <span className="hidden xl:inline">Switch staff</span>
+        <span className="hidden xl:inline">{tr('Switch staff')}</span>
       </button>
     </aside>
   );

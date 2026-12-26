@@ -19,6 +19,8 @@ export interface PosVariant {
 }
 export interface PosItem {
   id: string;
+  /** Names typed in other languages (Premium). */
+  translations?: unknown;
   categoryId: string;
   name: string;
   description: string | null;
@@ -62,7 +64,7 @@ export interface PosSettings {
 }
 export interface PosMenu {
   settings: PosSettings;
-  categories: { id: string; name: string; items: PosItem[] }[];
+  categories: { id: string; name: string; translations?: unknown; items: PosItem[] }[];
   modifierGroups: PosModifierGroup[];
   combos: PosCombo[];
 }

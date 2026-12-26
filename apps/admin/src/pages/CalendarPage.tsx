@@ -18,6 +18,7 @@ import { DragOverlay, justDragged, startDrag, type Target } from '../components/
 import { Icon } from '../components/icons';
 import { Modal, btn, inputCls } from '../components/ui';
 import { ApiError, api, patch, post } from '../lib/api';
+import { tr, dateLocale } from '../lib/i18n';
 
 type View = 'day' | 'week' | 'month';
 interface Row extends TableRef {
@@ -33,7 +34,7 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 /** Weeks start on Monday. */
 const monday = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
 const days = (from: Date, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
-const label = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', o);
+const label = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(dateLocale, o);
 
 /**
  * The booking calendar (Day 18): a day as a timeline with a row per table, a week by time slot
@@ -131,7 +132,10 @@ export function CalendarPage() {
         if (e instanceof ApiError && e.code === 'TABLE_TOO_SMALL')
           setTight({ b, t, message: e.message });
         else
-          setNotice({ text: `${b.guestName} was not moved. ${(e as Error).message}`, bad: true });
+          setNotice({
+            text: tr('{0} was not moved. {1}', [b.guestName, (e as Error).message]),
+            bad: true,
+          });
       } finally {
         refreshBookings(qc);
       }
@@ -173,17 +177,18 @@ export function CalendarPage() {
     <div className="select-none">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-brand-600">Booking calendar</p>
+          <p className="text-sm font-semibold text-brand-600">{tr('Booking calendar')}</p>
           <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
           <p className="num mt-1 text-sm text-muted" data-testid="calendar-count">
-            {expected.length} booking{expected.length === 1 ? '' : 's'} ·{' '}
-            {expected.reduce((a, b) => a + b.partySize, 0)} guests
+            {expected.length} {tr('booking')}
+            {expected.length === 1 ? '' : 's'} · {expected.reduce((a, b) => a + b.partySize, 0)}{' '}
+            {tr('guests')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-full border border-line bg-white p-1">
             <button
-              aria-label="Previous"
+              aria-label={tr('Previous')}
               onClick={() => step(-1)}
               className="rounded-full p-2 hover:bg-sand"
             >
@@ -193,10 +198,10 @@ export function CalendarPage() {
               onClick={() => setCursor(addDays(new Date(), 0))}
               className="rounded-full px-3 py-1.5 text-sm font-bold hover:bg-sand"
             >
-              Today
+              {tr('Today')}
             </button>
             <button
-              aria-label="Next"
+              aria-label={tr('Next')}
               onClick={() => step(1)}
               className="rounded-full p-2 hover:bg-sand"
             >
@@ -220,7 +225,7 @@ export function CalendarPage() {
             }}
             className={`${btn.primary} whitespace-nowrap`}
           >
-            <Icon name="plus" size={16} /> New booking
+            <Icon name="plus" size={16} /> {tr('New booking')}
           </button>
         </div>
       </div>
@@ -239,17 +244,17 @@ export function CalendarPage() {
         <select
           value={tableId}
           onChange={(e) => setTableId(e.target.value)}
-          aria-label="Table"
+          aria-label={tr('Table')}
           className="rounded-full border border-line bg-white px-3 py-2 font-semibold"
         >
-          <option value="">All tables</option>
+          <option value="">{tr('All tables')}</option>
           {setup.data?.map((a) => (
             <optgroup key={a.id} label={a.name}>
               {a.tables
                 .filter((t) => t.isActive)
                 .map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.label}
+                    {tr(t.label)}
                   </option>
                 ))}
             </optgroup>
@@ -262,15 +267,15 @@ export function CalendarPage() {
             onChange={(e) => setClosed(e.target.checked)}
             className="size-4 accent-brand-600"
           />
-          Show cancelled and no-shows
+          {tr('Show cancelled and no-shows')}
         </label>
-        <span className="ml-auto flex flex-wrap gap-3 text-xs font-semibold text-muted">
+        <span className="ms-auto flex flex-wrap gap-3 text-xs font-semibold text-muted">
           {(Object.keys(STATUS) as ReservationStatus[])
             .filter((s) => closed || (s !== 'CANCELLED' && s !== 'NO_SHOW'))
             .map((s) => (
               <span key={s} className="flex items-center gap-1.5">
-                <span className={`size-3 rounded border-l-4 ${STATUS[s].block}`} />
-                {STATUS[s].label}
+                <span className={`size-3 rounded border-s-4 ${STATUS[s].block}`} />
+                {tr(STATUS[s].label)}
               </span>
             ))}
         </span>
@@ -309,8 +314,9 @@ export function CalendarPage() {
         )}
       </div>
       <p className="mt-3 text-sm text-muted">
-        Drag a pending or confirmed booking to move it, or click an empty space to book there. On a
-        touch screen, tap a booking and press Edit.
+        {tr(
+          'Drag a pending or confirmed booking to move it, or click an empty space to book there. On a touch screen, tap a booking and press Edit.',
+        )}
       </p>
 
       <DragOverlay bookings={all} />
@@ -334,13 +340,13 @@ export function CalendarPage() {
       )}
       {tight && (
         <Modal
-          title="That table is too small"
+          title={tr('That table is too small')}
           onClose={() => setTight(null)}
           width="max-w-md"
           footer={
             <div className="flex justify-end gap-3">
               <button onClick={() => setTight(null)} className={btn.ghost}>
-                Leave it where it was
+                {tr('Leave it where it was')}
               </button>
               <button
                 onClick={() => {
@@ -349,12 +355,15 @@ export function CalendarPage() {
                 }}
                 className={btn.primary}
               >
-                Move anyway
+                {tr('Move anyway')}
               </button>
             </div>
           }
         >
-          <p>{tight.message}. Move them anyway if you will add chairs.</p>
+          <p>
+            {tight.message}
+            {tr('. Move them anyway if you will add chairs.')}
+          </p>
         </Modal>
       )}
       {notice && (
@@ -368,10 +377,10 @@ export function CalendarPage() {
               onClick={notice.undo}
               className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"
             >
-              Undo
+              {tr('Undo')}
             </button>
           )}
-          <button aria-label="Dismiss" onClick={() => setNotice(null)} className="opacity-70">
+          <button aria-label={tr('Dismiss')} onClick={() => setNotice(null)} className="opacity-70">
             <Icon name="x" size={14} />
           </button>
         </div>
@@ -412,14 +421,14 @@ function DayView(props: {
     <div ref={scroller} className="max-h-[68vh] overflow-auto" data-testid="day-view">
       <div style={{ width: 120 + 24 * PX }}>
         <div className="sticky top-0 z-20 flex border-b border-line bg-white">
-          <span className="sticky left-0 z-10 w-[120px] shrink-0 bg-white px-4 py-2 text-xs font-bold text-muted">
-            Table
+          <span className="sticky start-0 z-10 w-[120px] shrink-0 bg-white px-4 py-2 text-xs font-bold text-muted">
+            {tr('Table')}
           </span>
           {Array.from({ length: 24 }, (_, h) => (
             <span
               key={h}
               style={{ width: PX }}
-              className="num shrink-0 border-l border-line px-1.5 py-2 text-xs font-semibold text-muted"
+              className="num shrink-0 border-s border-line px-1.5 py-2 text-xs font-semibold text-muted"
             >
               {hourLabel(h)}
             </span>
@@ -434,9 +443,9 @@ function DayView(props: {
               key={t?.id ?? 'none'}
               className={`flex ${newArea ? 'border-t-2 border-t-line' : 'border-t border-line'}`}
             >
-              <div className="sticky left-0 z-10 w-[120px] shrink-0 bg-white px-4 py-2">
-                <p className="font-extrabold">{t?.label ?? 'No table'}</p>
-                <p className="text-xs text-muted">{t ? `${t.area} · ${t.capacity}` : 'yet'}</p>
+              <div className="sticky start-0 z-10 w-[120px] shrink-0 bg-white px-4 py-2">
+                <p className="font-extrabold">{t?.label ?? tr('No table')}</p>
+                <p className="text-xs text-muted">{t ? `${t.area} · ${t.capacity}` : tr('yet')}</p>
               </div>
               <div
                 data-drop={key}
@@ -524,7 +533,7 @@ function BookingBlock(props: {
       onClick={() => props.actions.open(b)}
       title={describe(b)}
       style={props.style}
-      className={`overflow-hidden rounded-lg border-l-4 px-2 text-left text-xs leading-tight hover:brightness-95 ${STATUS[b.status].block} ${movable ? 'cursor-grab' : ''}`}
+      className={`overflow-hidden rounded-lg border-s-4 px-2 text-start text-xs leading-tight hover:brightness-95 ${STATUS[b.status].block} ${movable ? 'cursor-grab' : ''}`}
     >
       <span className="block truncate font-bold">
         {b.guestName} · {b.partySize}
@@ -590,24 +599,26 @@ function WeekView(props: {
   return (
     <div className="max-h-[68vh] overflow-auto" data-testid="week-view">
       <div className="grid min-w-[1060px] grid-cols-[92px_repeat(7,minmax(0,1fr))]">
-        <span className="sticky top-0 left-0 z-20 border-b border-line bg-white" />
+        <span className="sticky top-0 start-0 z-20 border-b border-line bg-white" />
         {week.map((d) => {
           const key = localDay(d);
           return (
             <div
               key={key}
-              className={`sticky top-0 z-10 border-b border-l border-line px-2 py-2 ${key === today ? 'bg-brand-50' : 'bg-white'}`}
+              className={`sticky top-0 z-10 border-b border-s border-line px-2 py-2 ${key === today ? 'bg-brand-50' : 'bg-white'}`}
             >
               <p className={`font-extrabold ${key === today ? 'text-brand-700' : ''}`}>
                 {label(d, { weekday: 'short' })} {d.getDate()}
               </p>
-              <p className="num text-xs text-muted">{perDay.get(key) ?? 0} guests</p>
+              <p className="num text-xs text-muted">
+                {perDay.get(key) ?? 0} {tr('guests')}
+              </p>
             </div>
           );
         })}
         {rows.map((r) => (
           <WeekRow key={r.key}>
-            <div className="sticky left-0 z-[5] border-b border-line bg-white px-3 py-2">
+            <div className="sticky start-0 z-[5] border-b border-line bg-white px-3 py-2">
               <p className="num text-sm font-bold">{r.head}</p>
               {r.sub && <p className="truncate text-xs text-muted">{r.sub}</p>}
             </div>
@@ -631,7 +642,7 @@ function WeekView(props: {
                       r.table?.id,
                     )
                   }
-                  className={`min-h-12 cursor-copy space-y-1 border-b border-l border-line p-1 ${key === today ? 'bg-brand-50/40' : ''}`}
+                  className={`min-h-12 cursor-copy space-y-1 border-b border-s border-line p-1 ${key === today ? 'bg-brand-50/40' : ''}`}
                 >
                   {cells.get(`${key}|${r.key}`)?.map((b) => (
                     <Chip key={b.id} booking={b} actions={actions} showTable={rowsBy === 'time'} />
@@ -673,7 +684,7 @@ function MonthView(props: {
         {days(props.from, 7).map((d) => (
           <span
             key={d.getDay()}
-            className="border-b border-l border-line px-3 py-2 text-xs font-bold text-muted first:border-l-0"
+            className="border-b border-s border-line px-3 py-2 text-xs font-bold text-muted first:border-s-0"
           >
             {label(d, { weekday: 'long' })}
           </span>
@@ -692,11 +703,11 @@ function MonthView(props: {
                 e.target === e.currentTarget &&
                 props.actions.add(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 20))
               }
-              className={`min-h-[124px] cursor-copy space-y-1 border-b border-line p-1.5 ${i % 7 ? 'border-l' : ''} ${d.getMonth() === props.month ? '' : 'bg-cream/70 opacity-60'}`}
+              className={`min-h-[124px] cursor-copy space-y-1 border-b border-line p-1.5 ${i % 7 ? 'border-s' : ''} ${d.getMonth() === props.month ? '' : 'bg-cream/70 opacity-60'}`}
             >
               <button
                 onClick={() => props.onDay(d)}
-                aria-label={`Open ${label(d, { day: 'numeric', month: 'long' })}`}
+                aria-label={tr('Open {0}', [label(d, { day: 'numeric', month: 'long' })])}
                 className="flex w-full items-center justify-between rounded-lg px-1 hover:bg-sand"
               >
                 <span
@@ -704,7 +715,11 @@ function MonthView(props: {
                 >
                   {d.getDate()}
                 </span>
-                {guests > 0 && <span className="num text-xs text-muted">{guests} guests</span>}
+                {guests > 0 && (
+                  <span className="num text-xs text-muted">
+                    {guests} {tr('guests')}
+                  </span>
+                )}
               </button>
               {list.slice(0, PER_DAY).map((b) => (
                 <Chip key={b.id} booking={b} actions={props.actions} oneLine />
@@ -714,7 +729,7 @@ function MonthView(props: {
                   onClick={() => props.onDay(d)}
                   className="px-1.5 text-xs font-bold text-brand-600 hover:underline"
                 >
-                  +{list.length - PER_DAY} more
+                  +{list.length - PER_DAY} {tr('more')}
                 </button>
               )}
             </div>
@@ -750,7 +765,7 @@ const Chip = memo(function Chip(props: {
       onPointerDown={(e) => startDrag(e, b, props.actions.drop)}
       onClick={() => props.actions.open(b)}
       title={describe(b)}
-      className={`w-full rounded-md border-l-4 px-1.5 py-1 text-left text-xs leading-tight hover:brightness-95 ${props.oneLine ? 'flex items-baseline gap-1.5' : 'block'} ${STATUS[b.status].block} ${isUpcoming(b) ? 'cursor-grab' : ''}`}
+      className={`w-full rounded-md border-s-4 px-1.5 py-1 text-start text-xs leading-tight hover:brightness-95 ${props.oneLine ? 'flex items-baseline gap-1.5' : 'block'} ${STATUS[b.status].block} ${isUpcoming(b) ? 'cursor-grab' : ''}`}
     >
       {props.oneLine ? (
         <>
@@ -762,7 +777,8 @@ const Chip = memo(function Chip(props: {
         <>
           {name}
           <span className="num block truncate opacity-80">
-            {at} · {b.partySize} guests{props.showTable && b.table ? ` · ${b.table.label}` : ''}
+            {at} · {b.partySize} {tr('guests')}
+            {props.showTable && b.table ? ` · ${b.table.label}` : ''}
           </span>
         </>
       )}
@@ -841,47 +857,52 @@ function BookingDetail(props: {
                   className={`rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-50 ${s === 'CANCELLED' ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-line hover:bg-sand'}`}
                 >
                   {s === 'CANCELLED'
-                    ? 'Cancel booking'
+                    ? tr('Cancel booking')
                     : s === 'CONFIRMED' && !isUpcoming(b)
-                      ? 'Bring back'
+                      ? tr('Bring back')
                       : ACTION[s]}
                 </button>
               ),
           )}
           {isUpcoming(b) && (
-            <button onClick={props.onEdit} className={`${btn.primary} ml-auto`}>
-              Edit
+            <button onClick={props.onEdit} className={`${btn.primary} ms-auto`}>
+              {tr('Edit')}
             </button>
           )}
         </div>
       }
     >
       <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS[b.status].pill}`}>
-        {STATUS[b.status].label}
+        {tr(STATUS[b.status].label)}
       </span>
       <p className="mt-3 text-lg font-bold">
         {label(new Date(b.startsAt), { weekday: 'long', day: 'numeric', month: 'long' })},{' '}
         {time(b.startsAt)}
       </p>
       <p className="text-sm text-muted">
-        {b.partySize} guests · {b.table ? `Table ${b.table.label}` : 'No table yet'} · held for{' '}
+        {b.partySize} {tr('guests ·')}{' '}
+        {b.table ? tr('Table {0}', [b.table.label]) : tr('No table yet')} {tr('· held for')}{' '}
         {length(b.durationMin)}
-        {b.order ? ` · order #${b.order.orderNo}` : ''}
+        {b.order ? tr(' · order #{0}', [b.order.orderNo]) : ''}
       </p>
       {b.guest?.allergies && (
         <p className="mt-3 rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white">
-          Allergy: {b.guest.allergies}
+          {tr('Allergy:')} {b.guest.allergies}
         </p>
       )}
       {b.notes && <p className="mt-2 text-sm font-medium text-brand-700">{b.notes}</p>}
-      {b.cancelReason && <p className="mt-2 text-sm text-muted">Cancelled: {b.cancelReason}</p>}
+      {b.cancelReason && (
+        <p className="mt-2 text-sm text-muted">
+          {tr('Cancelled:')} {b.cancelReason}
+        </p>
+      )}
       {reason !== null && (
         <input
           autoFocus
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Why? Then press Cancel booking again"
-          aria-label="Reason"
+          placeholder={tr('Why? Then press Cancel booking again')}
+          aria-label={tr('Reason')}
           className={`${inputCls} mt-4`}
         />
       )}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, patch } from '../../lib/api';
 import { Modal, Toggle, inputCls } from '../ui';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 interface Dish {
   id: string;
@@ -38,7 +39,10 @@ export function SoldOutSheet({ onClose }: { onClose: () => void }) {
   async function set(d: Dish & { path: string }, isAvailable: boolean) {
     try {
       await patch(d.path, { isAvailable });
-      toast({ text: `${d.name} is ${isAvailable ? 'back on sale' : 'sold out'}`, tone: 'success' });
+      toast({
+        text: tr('{0} is {1}', [d.name, isAvailable ? 'back on sale' : 'sold out']),
+        tone: 'success',
+      });
     } catch (e) {
       toast({ text: (e as Error).message, tone: 'error' });
     }
@@ -48,9 +52,11 @@ export function SoldOutSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Sold out today"
+      title={tr('Sold out today')}
       subtitle={
-        out ? `${out} off the till. Switch on what is back.` : 'Switch off what has run out.'
+        out
+          ? tr('{0} off the till. Switch on what is back.', [out])
+          : tr('Switch off what has run out.')
       }
       onClose={onClose}
       width="max-w-md"
@@ -58,8 +64,8 @@ export function SoldOutSheet({ onClose }: { onClose: () => void }) {
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Find a dish"
-        aria-label="Find a dish"
+        placeholder={tr('Find a dish')}
+        aria-label={tr('Find a dish')}
         className={inputCls}
       />
       {dishes.error && (
@@ -72,16 +78,18 @@ export function SoldOutSheet({ onClose }: { onClose: () => void }) {
           <li key={d.id} className="flex min-h-13 items-center justify-between gap-3">
             <span className={d.isAvailable ? 'font-semibold' : 'font-semibold text-red-700'}>
               {d.name}
-              {!d.isAvailable && <span className="font-normal"> · sold out</span>}
+              {!d.isAvailable && <span className="font-normal"> {tr('· sold out')}</span>}
             </span>
             <Toggle
               checked={d.isAvailable}
               onChange={(next) => void set(d, next)}
-              label={`${d.name} on sale`}
+              label={tr('{0} on sale', [d.name])}
             />
           </li>
         ))}
-        {shown?.length === 0 && <li className="py-6 text-center text-muted">No dish found.</li>}
+        {shown?.length === 0 && (
+          <li className="py-6 text-center text-muted">{tr('No dish found.')}</li>
+        )}
       </ul>
     </Modal>
   );

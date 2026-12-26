@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../lib/api';
+import { dateLocale } from '../../lib/i18n';
 
 /** Amounts here are in g, ml or pieces; `unit` is how the ingredient is bought. */
 export interface StockItem {
@@ -171,13 +172,13 @@ export function useRun() {
 export const localToday = () => new Date().toLocaleDateString('en-CA');
 /** "2026-12-11" or a time stamp -> "11 Dec 2026". */
 export const showDate = (d: string) =>
-  new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString('en-GB', {
+  new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString(dateLocale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   });
 export const showTime = (d: string) =>
-  new Date(d).toLocaleString('en-GB', {
+  new Date(d).toLocaleString(dateLocale, {
     day: 'numeric',
     month: 'short',
     hour: 'numeric',

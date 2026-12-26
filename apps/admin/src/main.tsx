@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/lexend';
 import './index.css';
+import { registerServiceWorker } from './lib/pwa';
 import { Layout } from './components/Layout';
 import { Gate } from './components/plan';
 import { landingFor } from './lib/landing';
@@ -18,6 +19,7 @@ import { FloorPage } from './pages/FloorPage';
 import { GuestsPage } from './pages/GuestsPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoyaltyPage } from './pages/LoyaltyPage';
+import { LocationsPage } from './pages/LocationsPage';
 import { MarketingPage } from './pages/MarketingPage';
 import { QrMenuPage } from './pages/QrMenuPage';
 import { MenuPage } from './pages/MenuPage';
@@ -26,6 +28,7 @@ import { PlatformPage } from './pages/PlatformPage';
 import { ReservationsPage } from './pages/ReservationsPage';
 import { RevenuePage } from './pages/RevenuePage';
 import { SetupPage } from './pages/SetupPage';
+import { SocialPage } from './pages/SocialPage';
 import { StaffPage } from './pages/StaffPage';
 
 const queryClient = new QueryClient({
@@ -69,6 +72,8 @@ function SuperAdmin() {
   );
 }
 const superAdmin = /^\/admin(\/|$)/.test(window.location.pathname);
+
+registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -135,7 +140,23 @@ createRoot(document.getElementById('root')!).render(
                   </Gate>
                 }
               />
+              <Route
+                path="/social"
+                element={
+                  <Gate feature="socialPlanner">
+                    <SocialPage />
+                  </Gate>
+                }
+              />
               <Route path="/qr-menu" element={<QrMenuPage />} />
+              <Route
+                path="/locations"
+                element={
+                  <Gate feature="multiLocation">
+                    <LocationsPage />
+                  </Gate>
+                }
+              />
               <Route path="/plan" element={<PlanPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

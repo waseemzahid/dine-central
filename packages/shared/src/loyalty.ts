@@ -89,8 +89,10 @@ export function totalsWithPoints(
 ): PointsTotals {
   const base = calculateTotals(input);
   const room = base.subtotal - base.discount;
-  const used = pointValuePaisa > 0 ? Math.max(0, Math.min(points, Math.floor(room / pointValuePaisa))) : 0;
-  if (used === 0) return { totals: base, discount: input.discount ?? null, points: 0, pointsValue: 0 };
+  const used =
+    pointValuePaisa > 0 ? Math.max(0, Math.min(points, Math.floor(room / pointValuePaisa))) : 0;
+  if (used === 0)
+    return { totals: base, discount: input.discount ?? null, points: 0, pointsValue: 0 };
   const pointsValue = used * pointValuePaisa;
   const discount: Discount = { kind: 'flat', paisa: base.discount + pointsValue };
   return { totals: calculateTotals({ ...input, discount }), discount, points: used, pointsValue };
@@ -139,7 +141,12 @@ export const enrolGuestSchema = z
 export const adjustPointsSchema = z
   .object({
     /** Positive adds, negative takes away. */
-    points: z.number().int().min(-1_000_000).max(1_000_000).refine((p) => p !== 0, 'Enter points'),
+    points: z
+      .number()
+      .int()
+      .min(-1_000_000)
+      .max(1_000_000)
+      .refine((p) => p !== 0, 'Enter points'),
     note: z.string().trim().min(3, 'Say why').max(200),
   })
   .strict();

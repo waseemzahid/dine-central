@@ -4,14 +4,17 @@ import { ClockPanel } from '../components/ClockPanel';
 import { Icon } from '../components/icons';
 import { post } from '../lib/api';
 import { landingFor } from '../lib/landing';
+import { useInstall } from '../lib/pwa';
 import { useSession, type Session } from '../lib/session';
 import { Logo } from '../components/Logo';
+import { tr } from '../lib/i18n';
+import { LanguagePicker } from '../components/LanguagePicker';
 
 type Mode = 'pin' | 'clock' | 'email';
 const MODES: { id: Mode; label: string; title: string }[] = [
-  { id: 'pin', label: 'Staff PIN', title: 'Who’s on shift?' },
-  { id: 'clock', label: 'Clock in / out', title: 'Start or end your shift' },
-  { id: 'email', label: 'Manager', title: 'Owner / manager sign in' },
+  { id: 'pin', label: tr('Staff PIN'), title: tr('Who’s on shift?') },
+  { id: 'clock', label: tr('Clock in / out'), title: tr('Start or end your shift') },
+  { id: 'email', label: tr('Manager'), title: tr('Owner / manager sign in') },
 ];
 
 export function LoginPage() {
@@ -108,7 +111,7 @@ export function LoginPage() {
             <div className="mt-6">
               {editSlug ? (
                 <label className="block text-xs font-semibold tracking-wider text-muted uppercase">
-                  Restaurant code
+                  {tr('Restaurant code')}
                   <input
                     value={slug}
                     onChange={(e) => setSlug(e.target.value.trim())}
@@ -121,7 +124,7 @@ export function LoginPage() {
                   onClick={() => setEditSlug(true)}
                   className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-card ring-1 ring-line"
                 >
-                  <span className="size-2 rounded-full bg-emerald-500" /> Till for{' '}
+                  <span className="size-2 rounded-full bg-emerald-500" /> {tr('Till for')}{' '}
                   <span className="text-brand-600">{slug}</span>
                   <Icon name="pencil" size={13} className="text-muted" />
                 </button>
@@ -129,7 +132,7 @@ export function LoginPage() {
 
               <div
                 className={`my-7 flex justify-center gap-4 ${shake ? 'animate-[shake_.35s]' : ''}`}
-                aria-label={`${pin.length} of 4 digits entered`}
+                aria-label={tr('{0} of 4 digits entered', [pin.length])}
               >
                 {[0, 1, 2, 3].map((i) => (
                   <span
@@ -164,7 +167,7 @@ export function LoginPage() {
               <input
                 type="email"
                 required
-                placeholder="Email"
+                placeholder={tr('Email')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-xl border border-line bg-white px-4 py-3.5 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
@@ -172,7 +175,7 @@ export function LoginPage() {
               <input
                 type="password"
                 required
-                placeholder="Password"
+                placeholder={tr('Password')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border border-line bg-white px-4 py-3.5 outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
@@ -181,7 +184,7 @@ export function LoginPage() {
                 disabled={busy}
                 className="min-h-13 w-full rounded-2xl bg-brand-600 font-bold text-white shadow-ember transition hover:bg-brand-700 disabled:opacity-50"
               >
-                {busy ? 'Signing in…' : 'Sign in'}
+                {busy ? tr('Signing in…') : tr('Sign in')}
               </button>
             </form>
           )}
@@ -192,11 +195,15 @@ export function LoginPage() {
             </p>
           )}
           <p className="mt-7 text-center text-sm text-muted">
-            New to DineLume?{' '}
+            {tr('New to DineLume?')}{' '}
             <Link to="/signup" className="font-bold text-brand-600">
-              Start free
+              {tr('Start free')}
             </Link>
           </p>
+          <InstallLink />
+          <div className="mt-4 flex justify-center">
+            <LanguagePicker />
+          </div>
         </div>
       </div>
     </div>
@@ -207,15 +214,15 @@ export function LoginPage() {
 export function BrandPanel() {
   return (
     <div className="relative hidden overflow-hidden bg-espresso p-12 text-white lg:flex lg:flex-col">
-      <div className="pointer-events-none absolute -top-40 -right-40 size-[38rem] rounded-full bg-brand-600/25 blur-3xl" />
-      <div className="pointer-events-none absolute right-16 bottom-24 size-72 rounded-full border border-white/10" />
-      <div className="pointer-events-none absolute right-4 bottom-12 size-[26rem] rounded-full border border-dashed border-white/10" />
+      <div className="pointer-events-none absolute -top-40 -end-40 size-[38rem] rounded-full bg-brand-600/25 blur-3xl" />
+      <div className="pointer-events-none absolute end-16 bottom-24 size-72 rounded-full border border-white/10" />
+      <div className="pointer-events-none absolute end-4 bottom-12 size-[26rem] rounded-full border border-dashed border-white/10" />
       <span className="w-fit rounded-full border border-brand-500/60 px-4 py-1.5 text-xs font-bold tracking-[0.2em] text-brand-400">
-        ✦ RESTAURANT POS
+        {tr('✦ RESTAURANT POS')}
       </span>
       <Logo kind="full" tone="dark" className="relative mt-auto h-auto w-full max-w-[30rem]" />
       <p className="mt-8 max-w-md text-lg text-stone-400">
-        Tap the menu, send to the kitchen, charge the bill — one screen, zero re-keying.
+        {tr('Tap the menu, send to the kitchen, charge the bill — one screen, zero re-keying.')}
       </p>
       <div className="mt-10 flex gap-2 text-sm">
         {['Dine-in', 'Takeaway', 'Delivery'].map((t) => (
@@ -225,5 +232,20 @@ export function BrandPanel() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Offered when this browser can install the till as an app (PWA, every plan). */
+function InstallLink() {
+  const { canInstall, install } = useInstall();
+  if (!canInstall) return null;
+  return (
+    <button
+      onClick={install}
+      className="mx-auto mt-3 flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
+    >
+      <Icon name="download" size={16} />
+      {tr('Install DineLume on this device')}
+    </button>
   );
 }

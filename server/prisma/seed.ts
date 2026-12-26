@@ -593,7 +593,12 @@ async function main() {
       },
     }),
     prisma.supplier.create({
-      data: { restaurantId, name: 'Green Lane Dairy', phone: '07700900202', notes: 'Every morning' },
+      data: {
+        restaurantId,
+        name: 'Green Lane Dairy',
+        phone: '07700900202',
+        notes: 'Every morning',
+      },
     }),
   ]);
   const priced = (name: string, quantity: number) => {

@@ -35,6 +35,7 @@ import { api, del, patch, post } from '../lib/api';
 import { useCan } from '../lib/me';
 import { useMoney } from '../lib/menuData';
 import { useSession } from '../lib/session';
+import { tr } from '../lib/i18n';
 
 interface Person {
   id: string;
@@ -49,11 +50,11 @@ interface Person {
 }
 
 const TABS: { id: string; label: string; needs: Permission }[] = [
-  { id: 'team', label: 'Team', needs: 'staff.manage' },
-  { id: 'roster', label: 'Roster', needs: 'staff.manage' },
-  { id: 'attendance', label: 'Attendance', needs: 'staff.manage' },
-  { id: 'activity', label: 'Activity log', needs: 'reports.view' },
-  { id: 'permissions', label: 'Permissions', needs: 'staff.manage' },
+  { id: 'team', label: tr('Team'), needs: 'staff.manage' },
+  { id: 'roster', label: tr('Roster'), needs: 'staff.manage' },
+  { id: 'attendance', label: tr('Attendance'), needs: 'staff.manage' },
+  { id: 'activity', label: tr('Activity log'), needs: 'reports.view' },
+  { id: 'permissions', label: tr('Permissions'), needs: 'staff.manage' },
 ];
 
 const ROLE_TONE: Record<Role, string> = {
@@ -66,7 +67,7 @@ const ROLE_TONE: Record<Role, string> = {
 };
 const RolePill = ({ role }: { role: Role }) => (
   <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${ROLE_TONE[role]}`}>
-    {ROLE_LABEL[role]}
+    {tr(ROLE_LABEL[role])}
   </span>
 );
 
@@ -80,7 +81,7 @@ export function StaffPage() {
   const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? tabs[0]?.id;
   return (
     <div>
-      <PageHead kicker="Staff" title={tabs.find((t) => t.id === tab)?.label ?? 'Staff'}>
+      <PageHead kicker={tr('Staff')} title={tabs.find((t) => t.id === tab)?.label ?? tr('Staff')}>
         <Tabs
           tabs={tabs.map((t) => [t.id, t.label] as const)}
           value={tab ?? ''}
@@ -113,9 +114,11 @@ function Team() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-muted">{here.length} people work here</p>
+        <p className="text-muted">
+          {here.length} {tr('people work here')}
+        </p>
         <button onClick={() => setEdit('new')} className={btn.primary}>
-          <Icon name="plus" size={18} /> Add person
+          <Icon name="plus" size={18} /> {tr('Add person')}
         </button>
       </div>
       <Failed error={q.error} />
@@ -125,7 +128,7 @@ function Team() {
         ))}
       </ul>
       {left.length > 0 && (
-        <Card title="Left" note="Kept so old bills and voids still show who it was">
+        <Card title={tr('Left')} note={tr('Kept so old bills and voids still show who it was')}>
           <ul className="divide-y divide-line text-sm">
             {left.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-2.5">
@@ -136,7 +139,7 @@ function Team() {
                     onClick={() => setEdit(p)}
                     className="min-h-10 px-2 font-semibold text-brand-600"
                   >
-                    Open
+                    {tr('Open')}
                   </button>
                 )}
               </li>
@@ -161,23 +164,23 @@ function PersonCard({ p, onEdit }: { p: Person; onEdit?: () => void }) {
           <RolePill role={p.role} />
         </p>
         <p className="num mt-2 truncate text-muted">
-          {p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : 'No phone'}
+          {p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : tr('No phone')}
           {p.email && ` · ${p.email}`}
         </p>
         <p className="text-muted">
           {p.hasPassword
             ? PASSWORD_ROLES.includes(p.role)
-              ? 'Signs in with email and password'
-              : 'Signs in with PIN or email'
-            : 'Signs in with a PIN'}
-          {p.lastLoginAt && `, last on ${dayText(p.lastLoginAt.slice(0, 10))}`}
+              ? tr('Signs in with email and password')
+              : tr('Signs in with PIN or email')
+            : tr('Signs in with a PIN')}
+          {p.lastLoginAt && tr(', last on {0}', [dayText(p.lastLoginAt.slice(0, 10))])}
         </p>
       </div>
       {onEdit && (
         <button
           onClick={onEdit}
-          aria-label={`Edit ${p.name}`}
-          className="-mt-1 -mr-1 flex size-10 items-center justify-center rounded-full text-muted hover:bg-sand hover:text-ink"
+          aria-label={tr('Edit {0}', [p.name])}
+          className="-mt-1 -me-1 flex size-10 items-center justify-center rounded-full text-muted hover:bg-sand hover:text-ink"
         >
           <Icon name="pencil" size={18} />
         </button>
@@ -238,8 +241,10 @@ function PersonModal({ person: p, onClose }: { person: Person | null; onClose: (
 
   return (
     <Modal
-      title={p ? p.name : 'Add person'}
-      subtitle={p && !isOwner ? 'A new role, PIN or password signs them out everywhere' : undefined}
+      title={p ? p.name : tr('Add person')}
+      subtitle={
+        p && !isOwner ? tr('A new role, PIN or password signs them out everywhere') : undefined
+      }
       onClose={onClose}
       footer={
         <div className="flex flex-wrap items-center gap-3">
@@ -248,7 +253,7 @@ function PersonModal({ person: p, onClose }: { person: Person | null; onClose: (
             disabled={busy || f.name.trim().length < 2}
             className={btn.primary}
           >
-            {p ? 'Save' : 'Add'}
+            {p ? tr('Save') : tr('Add')}
           </button>
           {p && !isOwner && p.status === 'INACTIVE' && (
             <button
@@ -256,16 +261,18 @@ function PersonModal({ person: p, onClose }: { person: Person | null; onClose: (
               disabled={busy}
               className={btn.secondary}
             >
-              Works here again
+              {tr('Works here again')}
             </button>
           )}
           {p && !isOwner && p.status === 'ACTIVE' && (
             <button
               onClick={() => (leaving ? send({ status: 'INACTIVE' }) : setLeaving(true))}
               disabled={busy}
-              className="ml-auto min-h-10 px-2 font-semibold text-red-600"
+              className="ms-auto min-h-10 px-2 font-semibold text-red-600"
             >
-              {leaving ? `Yes, ${p.name.split(' ')[0]} has left` : 'No longer works here'}
+              {leaving
+                ? tr('Yes, {0} has left', [p.name.split(' ')[0]])
+                : tr('No longer works here')}
             </button>
           )}
         </div>
@@ -279,17 +286,17 @@ function PersonModal({ person: p, onClose }: { person: Person | null; onClose: (
           void save();
         }}
       >
-        <Field label="Name">
+        <Field label={tr('Name')}>
           <input value={f.name} onChange={set('name')} autoFocus={!p} className={inputCls} />
         </Field>
-        <Field label="Phone">
+        <Field label={tr('Phone')}>
           <input value={f.phone} onChange={set('phone')} type="tel" className={inputCls} />
         </Field>
         {!isOwner && (
           <>
             <div className="sm:col-span-2">
-              <p className="mb-1.5 text-sm font-semibold text-stone-700">Role</p>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Role">
+              <p className="mb-1.5 text-sm font-semibold text-stone-700">{tr('Role')}</p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr('Role')}>
                 {roles.map((r) => (
                   <button
                     key={r}
@@ -301,37 +308,37 @@ function PersonModal({ person: p, onClose }: { person: Person | null; onClose: (
                       f.role === r ? 'bg-ink text-white' : 'bg-sand text-muted'
                     }`}
                   >
-                    {ROLE_LABEL[r]}
+                    {tr(ROLE_LABEL[r])}
                   </button>
                 ))}
               </div>
             </div>
             <Field
-              label={p?.hasPin ? 'New PIN' : 'PIN'}
-              hint={manager ? 'Only approves on the till' : '4 digits, to sign in'}
+              label={p?.hasPin ? tr('New PIN') : tr('PIN')}
+              hint={manager ? tr('Only approves on the till') : tr('4 digits, to sign in')}
             >
               <input
                 value={f.pin}
                 onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, '').slice(0, 4) })}
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder={p?.hasPin ? 'Leave empty to keep it' : ''}
+                placeholder={p?.hasPin ? tr('Leave empty to keep it') : ''}
                 className={`num ${inputCls}`}
               />
             </Field>
-            <Field label="Email" hint={manager ? 'To sign in here' : 'Optional'}>
+            <Field label={tr('Email')} hint={manager ? tr('To sign in here') : tr('Optional')}>
               <input value={f.email} onChange={set('email')} type="email" className={inputCls} />
             </Field>
             <Field
-              label={p?.hasPassword ? 'New password' : 'Password'}
-              hint={manager ? 'At least 8 characters' : 'Optional'}
+              label={p?.hasPassword ? tr('New password') : tr('Password')}
+              hint={manager ? tr('At least 8 characters') : tr('Optional')}
             >
               <input
                 value={f.password}
                 onChange={set('password')}
                 type="password"
                 autoComplete="new-password"
-                placeholder={p?.hasPassword ? 'Leave empty to keep it' : ''}
+                placeholder={p?.hasPassword ? tr('Leave empty to keep it') : ''}
                 className={inputCls}
               />
             </Field>
@@ -341,7 +348,9 @@ function PersonModal({ person: p, onClose }: { person: Person | null; onClose: (
       </form>
       {leaving && (
         <p className="mt-4 text-sm text-muted">
-          They are signed out and clocked out, and their planned shifts after today are removed.
+          {tr(
+            'They are signed out and clocked out, and their planned shifts after today are removed.',
+          )}
         </p>
       )}
       {error && (
@@ -438,13 +447,21 @@ function Roster() {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={() => go(addDays(week, -7))} aria-label="Week before" className={round}>
+        <button
+          onClick={() => go(addDays(week, -7))}
+          aria-label={tr('Week before')}
+          className={round}
+        >
           <Icon name="chevronRight" size={18} className="rotate-180" />
         </button>
         <b className="num min-w-36 text-center">
           {dayText(week)} – {dayText(addDays(week, 6))}
         </b>
-        <button onClick={() => go(addDays(week, 7))} aria-label="Week after" className={round}>
+        <button
+          onClick={() => go(addDays(week, 7))}
+          aria-label={tr('Week after')}
+          className={round}
+        >
           <Icon name="chevronRight" size={18} />
         </button>
         {week !== weekStart(today) && (
@@ -452,11 +469,11 @@ function Roster() {
             onClick={() => go(weekStart(today))}
             className="min-h-10 text-sm font-semibold text-brand-600"
           >
-            This week
+            {tr('This week')}
           </button>
         )}
-        <button onClick={copy} className={`${btn.secondary} sm:ml-auto`}>
-          Copy the week before
+        <button onClick={copy} className={`${btn.secondary} sm:ms-auto`}>
+          {tr('Copy the week before')}
         </button>
       </div>
       {msg && (
@@ -480,15 +497,15 @@ function Roster() {
                   {dayText(d, { weekday: 'short' })}
                 </th>
               ))}
-              <th className="w-20 pb-3 font-semibold text-muted">Planned</th>
+              <th className="w-20 pb-3 font-semibold text-muted">{tr('Planned')}</th>
             </tr>
           </thead>
           <tbody>
             {r?.people.map((p) => (
               <tr key={p.id} className="border-t border-line align-top">
-                <td className="py-3 pr-2">
+                <td className="py-3 pe-2">
                   <b className="block truncate">{p.name}</b>
-                  <span className="text-xs text-muted">{ROLE_LABEL[p.role]}</span>
+                  <span className="text-xs text-muted">{tr(ROLE_LABEL[p.role])}</span>
                 </td>
                 {days.map((d) => (
                   <td key={d} className="group space-y-1 px-1 py-2.5">
@@ -500,7 +517,7 @@ function Roster() {
                     ))}
                     <button
                       onClick={() => open(p.id, d)}
-                      aria-label={`Plan ${p.name} on ${dayText(d, { weekday: 'long' })}`}
+                      aria-label={tr('Plan {0} on {1}', [p.name, dayText(d, { weekday: 'long' })])}
                       className={`flex w-full items-center justify-center rounded-xl border border-dashed border-line text-stone-400 hover:border-brand-400 hover:text-brand-600 ${
                         of(p.id, d).length
                           ? 'h-5 opacity-0 group-hover:opacity-100 focus:opacity-100'
@@ -531,13 +548,13 @@ function Roster() {
                 </h2>
                 <button
                   onClick={() => r?.people[0] && open(r.people[0].id, d)}
-                  aria-label={`Plan someone on ${dayText(d, { weekday: 'long' })}`}
+                  aria-label={tr('Plan someone on {0}', [dayText(d, { weekday: 'long' })])}
                   className="flex size-10 items-center justify-center rounded-full bg-sand"
                 >
                   <Icon name="plus" size={18} />
                 </button>
               </div>
-              {!shifts.length && <p className="text-sm text-muted">Nobody planned</p>}
+              {!shifts.length && <p className="text-sm text-muted">{tr('Nobody planned')}</p>}
               <ul className="divide-y divide-line">
                 {shifts.map((s) => {
                   const p = r?.people.find((x) => x.id === s.userId);
@@ -545,7 +562,7 @@ function Roster() {
                     <li key={s.id}>
                       <button
                         onClick={() => open(s.userId, d, s)}
-                        className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-sm"
+                        className="flex min-h-12 w-full items-center justify-between gap-3 text-start text-sm"
                       >
                         <span className="min-w-0 truncate">
                           <b>{p?.name}</b>{' '}
@@ -615,21 +632,21 @@ function ShiftModal(props: {
 
   return (
     <Modal
-      title={d.id ? 'Change shift' : 'Plan a shift'}
+      title={d.id ? tr('Change shift') : tr('Plan a shift')}
       subtitle={dayText(d.date, { weekday: 'long' })}
       width="max-w-md"
       onClose={props.onClose}
       footer={
         <div className="flex items-center gap-3">
           <button onClick={save} disabled={!d.start || !d.end} className={btn.primary}>
-            Save
+            {tr('Save')}
           </button>
           {d.id && (
             <button
               onClick={() => run(() => del(`/staff/roster/${d.id}`))}
-              className="ml-auto min-h-10 px-2 font-semibold text-red-600"
+              className="ms-auto min-h-10 px-2 font-semibold text-red-600"
             >
-              Remove
+              {tr('Remove')}
             </button>
           )}
         </div>
@@ -637,7 +654,7 @@ function ShiftModal(props: {
     >
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2">
-          <Field label="Who">
+          <Field label={tr('Who')}>
             <select
               value={d.userId}
               onChange={(e) => setD({ ...d, userId: e.target.value })}
@@ -645,13 +662,13 @@ function ShiftModal(props: {
             >
               {props.people.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({ROLE_LABEL[p.role]})
+                  {p.name} ({tr(ROLE_LABEL[p.role])})
                 </option>
               ))}
             </select>
           </Field>
         </div>
-        <Field label="From">
+        <Field label={tr('From')}>
           <input
             type="time"
             value={d.start}
@@ -659,7 +676,7 @@ function ShiftModal(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Until">
+        <Field label={tr('Until')}>
           <input
             type="time"
             value={d.end}
@@ -668,12 +685,12 @@ function ShiftModal(props: {
           />
         </Field>
         <div className="col-span-2">
-          <Field label="Note" hint="Optional">
+          <Field label={tr('Note')} hint={tr('Optional')}>
             <input
               value={d.note}
               onChange={(e) => setD({ ...d, note: e.target.value })}
               maxLength={80}
-              placeholder="e.g. opens the kitchen"
+              placeholder={tr('e.g. opens the kitchen')}
               className={inputCls}
             />
           </Field>
@@ -681,7 +698,7 @@ function ShiftModal(props: {
       </div>
       <p className="num mt-4 text-sm text-muted">
         {hoursText(endMin - start)}
-        {overnight && ', ends the next morning'}
+        {overnight && tr(', ends the next morning')}
       </p>
       {error && (
         <p role="alert" className="mt-3 text-sm font-semibold text-red-600">
@@ -756,7 +773,7 @@ function DateRange(props: {
       <span className="flex items-center gap-1.5">
         <input
           type="date"
-          aria-label="From"
+          aria-label={tr('From')}
           value={props.from}
           max={today}
           onChange={(e) => {
@@ -765,10 +782,10 @@ function DateRange(props: {
           }}
           className={date}
         />
-        <span className="text-sm text-muted">to</span>
+        <span className="text-sm text-muted">{tr('to')}</span>
         <input
           type="date"
-          aria-label="To"
+          aria-label={tr('To')}
           value={props.to}
           max={today}
           onChange={(e) => {
@@ -824,21 +841,22 @@ function Attendance() {
           }
           className={btn.secondary}
         >
-          <Icon name="plus" size={18} /> Add a forgotten shift
+          <Icon name="plus" size={18} /> {tr('Add a forgotten shift')}
         </button>
       </div>
       <Failed error={q.error} />
 
       {!!a?.missing.length && (
-        <Card title="Did not clock in" count={a.missing.length}>
+        <Card title={tr('Did not clock in')} count={a.missing.length}>
           <ul className="divide-y divide-line text-sm">
             {a.missing.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
                 <span className="min-w-0 flex-1">
-                  <b>{m.name}</b> <span className="text-muted">{ROLE_LABEL[m.role]}</span>
+                  <b>{m.name}</b> <span className="text-muted">{tr(ROLE_LABEL[m.role])}</span>
                 </span>
                 <span className="num text-muted">
-                  {dayText(m.date, { weekday: 'short' })}, planned {shiftText(m)}
+                  {dayText(m.date, { weekday: 'short' })}
+                  {tr(', planned')} {shiftText(m)}
                 </span>
                 <button
                   onClick={() =>
@@ -851,7 +869,7 @@ function Attendance() {
                   }
                   className="min-h-10 font-semibold text-brand-600"
                 >
-                  They were here
+                  {tr('They were here')}
                 </button>
               </li>
             ))}
@@ -860,11 +878,12 @@ function Attendance() {
       )}
 
       <div className="grid items-start gap-5 xl:grid-cols-[1.9fr_1fr]">
-        <Card title="Clocked in and out">
+        <Card title={tr('Clocked in and out')}>
           {a && !a.rows.length && (
             <p className="text-muted">
-              Nobody clocked in. Staff do it with their PIN on the sign-in page, under Clock in /
-              out.
+              {tr(
+                'Nobody clocked in. Staff do it with their PIN on the sign-in page, under Clock in / out.',
+              )}
             </p>
           )}
           <ul className="divide-y divide-line text-sm" data-testid="attendance">
@@ -877,12 +896,16 @@ function Attendance() {
                   </p>
                   <p className="num text-muted">
                     {timeText(r.clockIn)} –{' '}
-                    {r.clockOut ? timeText(r.clockOut) : r.forgot ? '?' : 'still at work'}
+                    {r.clockOut ? timeText(r.clockOut) : r.forgot ? '?' : tr('still at work')}
                   </p>
                   <p className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
-                    {r.forgot && <Flag tone="bad">Forgot to clock out</Flag>}
-                    {(r.lateMin ?? 0) > GRACE_MIN && <Flag tone="warn">{r.lateMin} min late</Flag>}
-                    {r.corrected && <Flag>Corrected</Flag>}
+                    {r.forgot && <Flag tone="bad">{tr('Forgot to clock out')}</Flag>}
+                    {(r.lateMin ?? 0) > GRACE_MIN && (
+                      <Flag tone="warn">
+                        {r.lateMin} {tr('min late')}
+                      </Flag>
+                    )}
+                    {r.corrected && <Flag>{tr('Corrected')}</Flag>}
                   </p>
                 </div>
                 <b className="num">{r.forgot ? '' : hoursText(r.minutes)}</b>
@@ -900,7 +923,7 @@ function Attendance() {
                           : '',
                     })
                   }
-                  aria-label={`Correct ${r.name}, ${dayText(r.date)}`}
+                  aria-label={tr('Correct {0}, {1}', [r.name, dayText(r.date)])}
                   className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sand hover:text-ink"
                 >
                   <Icon name="pencil" size={16} />
@@ -909,7 +932,7 @@ function Attendance() {
             ))}
           </ul>
         </Card>
-        <Card title="Hours per person">
+        <Card title={tr('Hours per person')}>
           <ul className="num divide-y divide-line text-sm">
             {[...totals.entries()]
               .sort((x, y) => y[1].minutes - x[1].minutes)
@@ -918,14 +941,15 @@ function Attendance() {
                   <span className="min-w-0">
                     <b className="block truncate">{t.name}</b>
                     <span className="text-xs text-muted">
-                      {t.shifts} shift{t.shifts === 1 ? '' : 's'}
-                      {t.late > 0 && `, late ${t.late}×`}
+                      {t.shifts} {tr('shift')}
+                      {t.shifts === 1 ? '' : 's'}
+                      {t.late > 0 && tr(', late {0}×', [t.late])}
                     </span>
                   </span>
                   <b>{hoursText(t.minutes)}</b>
                 </li>
               ))}
-            {!totals.size && <li className="text-muted">No hours yet.</li>}
+            {!totals.size && <li className="text-muted">{tr('No hours yet.')}</li>}
           </ul>
         </Card>
       </div>
@@ -983,21 +1007,21 @@ function CorrectionModal(props: {
     });
   return (
     <Modal
-      title={f.id ? 'Correct the times' : 'Add a shift'}
-      subtitle="Corrections are marked, and kept in the activity log with your name"
+      title={f.id ? tr('Correct the times') : tr('Add a shift')}
+      subtitle={tr('Corrections are marked, and kept in the activity log with your name')}
       width="max-w-md"
       onClose={props.onClose}
       footer={
         <div className="flex items-center gap-3">
           <button onClick={save} disabled={!f.in || !f.userId} className={btn.primary}>
-            Save
+            {tr('Save')}
           </button>
           {f.id && (
             <button
               onClick={() => run(() => del(`/attendance/${f.id}`))}
-              className="ml-auto min-h-10 px-2 font-semibold text-red-600"
+              className="ms-auto min-h-10 px-2 font-semibold text-red-600"
             >
-              Remove
+              {tr('Remove')}
             </button>
           )}
         </div>
@@ -1005,7 +1029,7 @@ function CorrectionModal(props: {
     >
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2">
-          <Field label="Who">
+          <Field label={tr('Who')}>
             <select
               value={f.userId}
               disabled={!!f.id}
@@ -1014,14 +1038,14 @@ function CorrectionModal(props: {
             >
               {props.people.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({ROLE_LABEL[p.role]})
+                  {p.name} ({tr(ROLE_LABEL[p.role])})
                 </option>
               ))}
             </select>
           </Field>
         </div>
         <div className="col-span-2">
-          <Field label="Day">
+          <Field label={tr('Day')}>
             <input
               type="date"
               value={f.date}
@@ -1031,7 +1055,7 @@ function CorrectionModal(props: {
             />
           </Field>
         </div>
-        <Field label="Came">
+        <Field label={tr('Came')}>
           <input
             type="time"
             value={f.in}
@@ -1039,7 +1063,7 @@ function CorrectionModal(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Left" hint="Empty: still here">
+        <Field label={tr('Left')} hint={tr('Empty: still here')}>
           <input
             type="time"
             value={f.out}
@@ -1048,7 +1072,9 @@ function CorrectionModal(props: {
           />
         </Field>
       </div>
-      {f.out && f.out <= f.in && <p className="mt-3 text-sm text-muted">Ends the next morning.</p>}
+      {f.out && f.out <= f.in && (
+        <p className="mt-3 text-sm text-muted">{tr('Ends the next morning.')}</p>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-sm font-semibold text-red-600">
           {error}
@@ -1139,10 +1165,10 @@ function Activity() {
           <select
             value={by}
             onChange={(e) => setBy(e.target.value)}
-            aria-label="Who"
+            aria-label={tr('Who')}
             className="h-10 rounded-full border border-line bg-white px-3 text-sm font-semibold"
           >
-            <option value="">Everyone</option>
+            <option value="">{tr('Everyone')}</option>
             {people.data.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -1160,7 +1186,7 @@ function Activity() {
               key={id}
               aria-pressed={on}
               onClick={() => setGroup(on ? '' : id)}
-              className={`num rounded-2xl border px-4 py-2.5 text-left text-sm ${
+              className={`num rounded-2xl border px-4 py-2.5 text-start text-sm ${
                 on ? 'border-brand-600 bg-brand-50' : 'border-line bg-white hover:bg-sand'
               }`}
             >
@@ -1172,8 +1198,8 @@ function Activity() {
         })}
       </div>
       <Failed error={q.error} />
-      <Card title={GROUPS.find(([id]) => id === group)?.[1] ?? 'Everything'}>
-        {q.data && !rows.length && <p className="text-muted">Nothing in these days.</p>}
+      <Card title={GROUPS.find(([id]) => id === group)?.[1] ?? tr('Everything')}>
+        {q.data && !rows.length && <p className="text-muted">{tr('Nothing in these days.')}</p>}
         <ul className="text-sm" data-testid="activity">
           {rows.map((r) => {
             const d = new Date(r.createdAt).toLocaleDateString('en-CA');
@@ -1191,20 +1217,20 @@ function Activity() {
                   <div className="min-w-0 flex-1">
                     <p>
                       <span
-                        className={`mr-2 inline-block rounded-full px-2 py-0.5 text-xs font-bold ${
+                        className={`me-2 inline-block rounded-full px-2 py-0.5 text-xs font-bold ${
                           ACTION_TONE[r.action] ?? 'bg-sand text-stone-600'
                         }`}
                       >
-                        {AUDIT_LABEL[r.action]}
+                        {tr(AUDIT_LABEL[r.action])}
                       </span>
                       <b>{r.summary}</b>
                     </p>
                     <p className="mt-1 text-muted">
                       {r.by.name}
-                      {r.approvedBy && `, approved by ${r.approvedBy.name}`}
-                      {r.orderNo !== null && ` · order #${r.orderNo}`}
-                      {r.table && `, table ${r.table}`}
-                      {r.invoiceNo && ` · bill ${r.invoiceNo}`}
+                      {r.approvedBy && tr(', approved by {0}', [r.approvedBy.name])}
+                      {r.orderNo !== null && tr(' · order #{0}', [r.orderNo])}
+                      {r.table && tr(', table {0}', [r.table])}
+                      {r.invoiceNo && tr(' · bill {0}', [r.invoiceNo])}
                     </p>
                     {r.reason && <p className="text-muted">“{r.reason}”</p>}
                   </div>
@@ -1220,7 +1246,7 @@ function Activity() {
             disabled={q.isFetchingNextPage}
             className={`mt-4 ${btn.secondary}`}
           >
-            Show more
+            {tr('Show more')}
           </button>
         )}
       </Card>
@@ -1279,16 +1305,16 @@ function Permissions() {
         label={`${ROLE_LABEL[r]}: ${p.label}`}
       />
     ) : (
-      <span className="text-stone-400" title={`Never for a ${ROLE_LABEL[r].toLowerCase()}`}>
+      <span className="text-stone-400" title={tr('Never for a {0}', [ROLE_LABEL[r].toLowerCase()])}>
         –
       </span>
     );
   const name = (p: MatrixRow) => (
     <>
-      <b>{p.label}</b>
-      <span className="block text-muted">{p.hint}</span>
+      <b>{tr(p.label)}</b>
+      <span className="block text-muted">{tr(p.hint)}</span>
       {p.kind === 'approve' && (
-        <span className="block text-xs text-muted">Without it: needs an approval PIN</span>
+        <span className="block text-xs text-muted">{tr('Without it: needs an approval PIN')}</span>
       )}
     </>
   );
@@ -1296,10 +1322,10 @@ function Permissions() {
   return (
     <div className="space-y-5">
       <p className="max-w-2xl text-muted">
-        The owner can always do everything.{' '}
+        {tr('The owner can always do everything.')}{' '}
         {owner
-          ? 'A change works at once, on every till.'
-          : 'Only the owner can change what is set here.'}
+          ? tr('A change works at once, on every till.')
+          : tr('Only the owner can change what is set here.')}
       </p>
       <Failed error={error ?? q.error} />
 
@@ -1336,7 +1362,7 @@ function Permissions() {
               <th />
               {roles.map((r) => (
                 <th key={r} className="w-24 pb-3 font-semibold">
-                  {ROLE_LABEL[r]}
+                  {tr(ROLE_LABEL[r])}
                 </th>
               ))}
             </tr>
@@ -1347,7 +1373,7 @@ function Permissions() {
                 <tr>
                   <th
                     colSpan={roles.length + 1}
-                    className="pt-5 pb-1 text-left text-base font-extrabold"
+                    className="pt-5 pb-1 text-start text-base font-extrabold"
                   >
                     {g}
                   </th>
@@ -1356,7 +1382,7 @@ function Permissions() {
                   .filter((p) => p.group === g)
                   .map((p) => (
                     <tr key={p.key} className="border-t border-line">
-                      <td className="py-3 pr-4">{name(p)}</td>
+                      <td className="py-3 pe-4">{name(p)}</td>
                       {roles.map((r) => (
                         <td key={r} className="text-center">
                           {cell(p, r)}

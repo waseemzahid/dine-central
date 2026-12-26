@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/lexend';
 import './index.css';
+import { registerServiceWorker } from './lib/pwa';
 import { landingFor } from './lib/landing';
 import { useRealtime } from './lib/realtime';
 import { useSession } from './lib/session';
@@ -45,6 +46,8 @@ function Till() {
   if (role === 'CHEF' || role === 'RIDER') return <Navigate to={landingFor(role)} replace />;
   return <PosPage />;
 }
+
+registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

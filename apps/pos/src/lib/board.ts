@@ -1,6 +1,7 @@
 import type { BoardStage } from '@dine/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
+import { dateLocale } from './i18n';
 
 /** One takeaway or delivery on the live board (GET /api/delivery/board, Day 21). */
 export interface BoardOrder {
@@ -43,7 +44,7 @@ export const useBoard = () =>
   });
 
 export const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' });
 
 /** "8:30 pm" typed today; a time already past means tomorrow (an order just before midnight). */
 export function dueFrom(hhmm: string): string | null {

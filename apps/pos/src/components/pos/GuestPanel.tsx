@@ -12,6 +12,7 @@ import { Modal, inputCls } from '../ui';
 import { paisaText, typedPaisa } from './MoneyPad';
 import { MemberChip } from './Loyalty';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 const field =
@@ -25,7 +26,7 @@ export function AllergyNote({ text, className = '' }: { text: string; className?
       className={`flex items-center gap-2 rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white ${className}`}
     >
       <Icon name="alert" size={17} className="shrink-0" />
-      Allergy: {text}
+      {tr('Allergy:')} {text}
     </p>
   );
 }
@@ -102,14 +103,14 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
               store();
               setFocus(null);
             }}
-            placeholder="Phone 03xx…"
+            placeholder={tr('Phone 07…')}
             inputMode="tel"
-            aria-label="Phone"
+            aria-label={tr('Phone')}
             autoComplete="off"
             className={field}
           />
           {focus === 'phone' && !guest && suggestions.length > 0 && (
-            <ul className="absolute top-full left-0 z-30 mt-1 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-lift">
+            <ul className="absolute top-full start-0 z-30 mt-1 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-lift">
               {suggestions.map((g) => (
                 <li key={g.id}>
                   {/* mousedown, so the choice lands before the box loses focus */}
@@ -118,10 +119,10 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
                       e.preventDefault();
                       pick(g);
                     }}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-sand"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-start text-sm hover:bg-sand"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-bold">{g.name ?? 'Guest'}</span>
+                      <span className="block truncate font-bold">{g.name ?? tr('Guest')}</span>
                       <span className="num text-xs text-muted">{g.phone}</span>
                     </span>
                     {g.allergies && <Icon name="alert" size={15} className="text-red-600" />}
@@ -136,8 +137,8 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
           disabled={locked}
           onChange={(e) => setCustomer({ name: e.target.value })}
           onBlur={() => store()}
-          placeholder="Guest name"
-          aria-label="Guest name"
+          placeholder={tr('Guest name')}
+          aria-label={tr('Guest name')}
           className={field}
         />
       </div>
@@ -166,13 +167,13 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
               store();
               setFocus(null);
             }}
-            placeholder="Delivery address"
-            aria-label="Delivery address"
+            placeholder={tr('Delivery address')}
+            aria-label={tr('Delivery address')}
             autoComplete="off"
             className={field}
           />
           {others.length > 0 && !locked && (focus === 'address' || !customer.address) && (
-            <ul className="mt-1.5 space-y-1" aria-label="Saved addresses">
+            <ul className="mt-1.5 space-y-1" aria-label={tr('Saved addresses')}>
               {others.slice(0, 3).map((a) => (
                 <li key={a.id}>
                   <button
@@ -182,7 +183,7 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
                       store({ address: a.address });
                       setFocus(null);
                     }}
-                    className="flex w-full items-center gap-2 truncate rounded-xl bg-brand-50 px-3 py-1.5 text-left text-xs font-semibold text-brand-800 hover:bg-brand-100"
+                    className="flex w-full items-center gap-2 truncate rounded-xl bg-brand-50 px-3 py-1.5 text-start text-xs font-semibold text-brand-800 hover:bg-brand-100"
                   >
                     <Icon name="table" size={13} className="shrink-0" />
                     <span className="truncate">
@@ -201,7 +202,7 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
         <div className="flex items-center gap-2 text-xs font-semibold text-muted">
           <label className="flex items-center gap-1.5">
             <Icon name="clock" size={14} />
-            {delivery ? 'Deliver by' : 'Pickup'}
+            {delivery ? tr('Deliver by') : tr('Pickup')}
             <input
               type="time"
               value={timeValue(dueAt)}
@@ -211,14 +212,14 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
                 setDelivery({ dueAt: due });
                 store({ dueAt: due });
               }}
-              aria-label={delivery ? 'Deliver by' : 'Pickup time'}
+              aria-label={delivery ? tr('Deliver by') : tr('Pickup time')}
               className="rounded-lg border border-line px-2 py-1 text-ink outline-none focus:border-brand-400"
             />
           </label>
-          {!dueAt && <span>as soon as possible</span>}
+          {!dueAt && <span>{tr('as soon as possible')}</span>}
           {delivery && (
-            <label className="ml-auto flex items-center gap-1.5">
-              Charge
+            <label className="ms-auto flex items-center gap-1.5">
+              {tr('Charge')}
               <input
                 value={chargeText ?? paisaText(charge)}
                 disabled={locked}
@@ -232,9 +233,9 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
                   setDelivery({ deliveryCharge: p });
                   store({ deliveryCharge: p });
                 }}
-                aria-label="Delivery charge"
-                title={`Usually ${money(usual)}`}
-                className="num w-16 rounded-lg border border-line px-2 py-1 text-right text-ink outline-none focus:border-brand-400"
+                aria-label={tr('Delivery charge')}
+                title={tr('Usually {0}', [money(usual)])}
+                className="num w-16 rounded-lg border border-line px-2 py-1 text-end text-ink outline-none focus:border-brand-400"
               />
             </label>
           )}
@@ -246,20 +247,22 @@ export function GuestFields(props: { order: Order | undefined; onSaved: (o: Orde
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {guest?.tags.map((t) => (
             <span key={t} className={`rounded-full px-2 py-0.5 font-bold ${TAG_LOOK[t]}`}>
-              {GUEST_TAG_LABEL[t]}
+              {tr(GUEST_TAG_LABEL[t])}
             </span>
           ))}
           {guest && (
             <span className="text-muted">
-              {guest.visits} visit{guest.visits === 1 ? '' : 's'}
+              {guest.visits} {tr('visit')}
+              {guest.visits === 1 ? '' : 's'}
               {guest.seatingPreference ? ` · ${guest.seatingPreference}` : ''}
             </span>
           )}
           <button
             onClick={() => setProfile(true)}
-            className="ml-auto flex min-h-8 items-center gap-1 rounded-full px-2 font-bold text-brand-600 hover:bg-brand-50"
+            className="ms-auto flex min-h-8 items-center gap-1 rounded-full px-2 font-bold text-brand-600 hover:bg-brand-50"
           >
-            <Icon name="pencil" size={13} /> {guest?.allergies ? 'Guest notes' : 'Add allergy'}
+            <Icon name="pencil" size={13} />{' '}
+            {guest?.allergies ? tr('Guest notes') : tr('Add allergy')}
           </button>
         </div>
       )}
@@ -290,7 +293,7 @@ function GuestSheet({ guest, onClose }: { guest: Guest | null; onClose: () => vo
     try {
       if (guest) await patch(`/guests/${guest.id}`, body);
       else await post('/guests', { ...body, phone: customer.phone });
-      toast({ text: 'Guest profile saved', tone: 'success' });
+      toast({ text: tr('Guest profile saved'), tone: 'success' });
       onClose();
     } catch (e) {
       toast({ text: errorText(e), tone: 'error' });
@@ -313,7 +316,7 @@ function GuestSheet({ guest, onClose }: { guest: Guest | null; onClose: () => vo
   );
   return (
     <Modal
-      title={guest?.name ?? 'New guest'}
+      title={guest?.name ?? tr('New guest')}
       subtitle={guest?.phone ?? customer.phone}
       onClose={onClose}
       width="max-w-md"
@@ -323,14 +326,16 @@ function GuestSheet({ guest, onClose }: { guest: Guest | null; onClose: () => vo
           onClick={save}
           className="min-h-13 w-full rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300"
         >
-          {busy ? 'Saving…' : 'Save profile'}
+          {busy ? tr('Saving…') : tr('Save profile')}
         </button>
       }
     >
       <div className="space-y-3">
         {row('allergies', 'Allergies', 'Peanuts, shellfish…')}
         <p className="-mt-1 text-xs text-muted">
-          Shown in red on every order of this guest, on the kitchen screen and on the ticket.
+          {tr(
+            'Shown in red on every order of this guest, on the kitchen screen and on the ticket.',
+          )}
         </p>
         {row('name', 'Name')}
         {row('seatingPreference', 'Likes to sit', 'Window, quiet corner…')}
@@ -355,12 +360,12 @@ export function GuestButton(props: { order: Order | undefined; onSaved: (o: Orde
         className="flex min-h-10 max-w-40 items-center gap-1.5 rounded-xl px-2 text-xs font-bold text-brand-600 hover:bg-brand-50"
       >
         <Icon name="guests" size={15} className="shrink-0" />
-        <span className="truncate">{customer.name || customer.phone || 'Add guest'}</span>
+        <span className="truncate">{customer.name || customer.phone || tr('Add guest')}</span>
       </button>
       {open && (
         <Modal
-          title="Who is this table for?"
-          subtitle="Their number brings up their profile, and any allergy for the kitchen."
+          title={tr('Who is this table for?')}
+          subtitle={tr('Their number brings up their profile, and any allergy for the kitchen.')}
           onClose={() => setOpen(false)}
           width="max-w-md"
           footer={
@@ -368,7 +373,7 @@ export function GuestButton(props: { order: Order | undefined; onSaved: (o: Orde
               onClick={() => setOpen(false)}
               className="min-h-13 w-full rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember"
             >
-              Done
+              {tr('Done')}
             </button>
           }
         >

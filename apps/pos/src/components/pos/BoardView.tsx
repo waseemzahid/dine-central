@@ -16,15 +16,16 @@ import { CashDrawerSheet } from './CashDrawerSheet';
 import { AllergyNote, dueLabel } from './GuestPanel';
 import { MoneyPad, paisaText, typedPaisa } from './MoneyPad';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
 const COLUMNS: { stage: BoardStage; label: string; dot: string }[] = [
-  { stage: 'NEW', label: 'New', dot: 'bg-blue-500' },
-  { stage: 'PREPARING', label: 'Preparing', dot: 'bg-amber-500' },
-  { stage: 'READY', label: 'Ready', dot: 'bg-emerald-500' },
-  { stage: 'ON_THE_WAY', label: 'On the way', dot: 'bg-violet-500' },
-  { stage: 'DELIVERED', label: 'Delivered', dot: 'bg-stone-400' },
+  { stage: 'NEW', label: tr('New'), dot: 'bg-blue-500' },
+  { stage: 'PREPARING', label: tr('Preparing'), dot: 'bg-amber-500' },
+  { stage: 'READY', label: tr('Ready'), dot: 'bg-emerald-500' },
+  { stage: 'ON_THE_WAY', label: tr('On the way'), dot: 'bg-violet-500' },
+  { stage: 'DELIVERED', label: tr('Delivered'), dot: 'bg-stone-400' },
 ];
 
 /**
@@ -53,10 +54,10 @@ export function BoardView(props: {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-[26px] font-extrabold tracking-tight">Takeaway &amp; delivery</h1>
-          <p className="text-sm text-muted">Moves by itself as the kitchen works</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight">{tr('Takeaway & delivery')}</h1>
+          <p className="text-sm text-muted">{tr('Moves by itself as the kitchen works')}</p>
         </div>
-        <div role="tablist" className="ml-auto flex rounded-full bg-sand p-1">
+        <div role="tablist" className="ms-auto flex rounded-full bg-sand p-1">
           {(
             [
               ['ALL', 'All'],
@@ -79,13 +80,13 @@ export function BoardView(props: {
           onClick={() => props.onNew('TAKEAWAY')}
           className="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink/85 px-4 text-sm font-bold hover:bg-ink hover:text-white"
         >
-          <Icon name="bag" size={16} /> Takeaway
+          <Icon name="bag" size={16} /> {tr('Takeaway')}
         </button>
         <button
           onClick={() => props.onNew('DELIVERY')}
           className="flex min-h-11 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-sm font-bold text-white shadow-ember hover:bg-brand-700"
         >
-          <Icon name="phone" size={16} /> Phone order
+          <Icon name="phone" size={16} /> {tr('Phone order')}
         </button>
       </div>
 
@@ -104,8 +105,8 @@ export function BoardView(props: {
             >
               <h2 className="flex items-center gap-2 px-1.5 pt-1 pb-2.5 text-sm font-extrabold">
                 <span className={`size-2.5 rounded-full ${c.dot}`} />
-                {c.label}
-                <span className="num ml-auto rounded-full bg-white px-2 text-xs">
+                {tr(c.label)}
+                <span className="num ms-auto rounded-full bg-white px-2 text-xs">
                   {list.length}
                 </span>
               </h2>
@@ -203,9 +204,13 @@ function Card(props: {
         {},
       );
       toast({
-        text: `#${o.orderNo} left with ${r.rider.name}${o.balance ? ` · collects ${money(o.balance)}` : ''}`,
+        text: tr('#{0} left with {1}{2}', [
+          o.orderNo,
+          r.rider.name,
+          o.balance ? ` · collects ${money(o.balance)}` : '',
+        ]),
         tone: 'success',
-        action: { label: 'Print bill', onClick: () => void printBill(r.invoiceId) },
+        action: { label: tr('Print bill'), onClick: () => void printBill(r.invoiceId) },
       });
     });
 
@@ -217,25 +222,25 @@ function Card(props: {
 
   return (
     <li
-      aria-label={`Order ${o.orderNo}`}
+      aria-label={tr('Order {0}', [o.orderNo])}
       className={`rounded-2xl border bg-white p-3 shadow-card ${late ? 'border-red-400 ring-2 ring-red-100' : 'border-line'}`}
     >
-      <button onClick={open} disabled={busy} className="block w-full text-left">
+      <button onClick={open} disabled={busy} className="block w-full text-start">
         <span className="flex items-center gap-1.5">
           <Icon name={delivery ? 'delivery' : 'bag'} size={16} className="text-brand-600" />
           <span className="font-extrabold">#{o.orderNo}</span>
-          <span className={`num ml-auto text-xs font-bold ${late ? 'text-red-600' : 'text-muted'}`}>
+          <span className={`num ms-auto text-xs font-bold ${late ? 'text-red-600' : 'text-muted'}`}>
             {o.stage === 'DELIVERED'
               ? clock(o.deliveredAt ?? o.createdAt)
               : late
-                ? `Late · ${dueLabel(o.dueAt)}`
+                ? tr('Late · {0}', [dueLabel(o.dueAt)])
                 : o.dueAt
-                  ? `By ${dueLabel(o.dueAt)}`
+                  ? tr('By {0}', [dueLabel(o.dueAt)])
                   : since(o.createdAt)}
           </span>
         </span>
         <span className="mt-1 block truncate text-sm font-bold">
-          {o.customerName ?? (delivery ? 'Delivery' : 'Takeaway')}
+          {o.customerName ?? (delivery ? tr('Delivery') : tr('Takeaway'))}
         </span>
         {o.customerPhone && <span className="num block text-xs text-muted">{o.customerPhone}</span>}
         {delivery && <span className="line-clamp-2 text-xs text-muted">{o.customerAddress}</span>}
@@ -245,7 +250,11 @@ function Card(props: {
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${o.balance ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}
           >
-            {o.balance ? (o.balance < o.total ? `${money(o.balance)} due` : 'Not paid') : 'Paid'}
+            {o.balance
+              ? o.balance < o.total
+                ? tr('{0} due', [money(o.balance)])
+                : tr('Not paid')
+              : tr('Paid')}
           </span>
         </span>
       </button>
@@ -257,15 +266,15 @@ function Card(props: {
             <select
               value={o.rider?.id ?? ''}
               disabled={busy}
-              aria-label={`Rider for order ${o.orderNo}`}
+              aria-label={tr('Rider for order {0}', [o.orderNo])}
               onChange={(e) => run(() => act('rider', { riderId: e.target.value || null }))}
               className="min-h-10 w-full rounded-xl border border-line bg-white px-2 text-sm font-semibold"
             >
-              <option value="">Choose a rider</option>
+              <option value="">{tr('Choose a rider')}</option>
               {props.riders.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
-                  {r.out ? ` · ${r.out} out` : ''}
+                  {r.out ? tr(' · {0} out', [r.out]) : ''}
                 </option>
               ))}
             </select>
@@ -274,14 +283,15 @@ function Card(props: {
               onClick={sendOut}
               className={o.stage === 'READY' ? strong : quiet}
             >
-              <Icon name="send" size={15} /> Send out
+              <Icon name="send" size={15} /> {tr('Send out')}
             </button>
           </>
         )}
         {o.stage === 'ON_THE_WAY' && (
           <>
             <p className="text-xs text-muted">
-              <b className="text-ink">{o.rider?.name}</b> left {since(o.dispatchedAt!)} ago
+              <b className="text-ink">{o.rider?.name}</b> {tr('left')} {since(o.dispatchedAt!)}{' '}
+              {tr('ago')}
             </p>
             <button
               disabled={busy}
@@ -289,7 +299,7 @@ function Card(props: {
               className={strong}
             >
               <Icon name="check" size={15} />
-              {o.balance ? `Delivered · ${money(o.balance)} cash` : 'Delivered'}
+              {o.balance ? tr('Delivered · {0} cash', [money(o.balance)]) : tr('Delivered')}
             </button>
           </>
         )}
@@ -298,12 +308,12 @@ function Card(props: {
             {o.balance ? (
               canPay && (
                 <button disabled={busy} onClick={takePayment} className={strong}>
-                  <Icon name="cash" size={15} /> Take payment
+                  <Icon name="cash" size={15} /> {tr('Take payment')}
                 </button>
               )
             ) : (
               <button disabled={busy} onClick={() => run(() => act('deliver'))} className={strong}>
-                <Icon name="check" size={15} /> Handed over
+                <Icon name="check" size={15} /> {tr('Handed over')}
               </button>
             )}
             {o.customerPhone && (
@@ -313,14 +323,15 @@ function Card(props: {
                 rel="noreferrer"
                 className={quiet}
               >
-                <Icon name="message" size={15} /> Tell the guest
+                <Icon name="message" size={15} /> {tr('Tell the guest')}
               </a>
             )}
           </>
         )}
         {o.stage === 'DELIVERED' && o.rider && o.dispatchedAt && o.deliveredAt && (
           <p className="text-xs text-muted">
-            {o.rider.name} · out {clock(o.dispatchedAt)}, there {clock(o.deliveredAt)}
+            {o.rider.name} {tr('· out')} {clock(o.dispatchedAt)}
+            {tr(', there')} {clock(o.deliveredAt)}
           </p>
         )}
         {(o.stage === 'ON_THE_WAY' || o.stage === 'DELIVERED') && (
@@ -330,7 +341,7 @@ function Card(props: {
             className="flex min-h-8 w-full items-center justify-center gap-1 text-xs font-semibold text-muted hover:text-ink"
           >
             <Icon name="undo" size={13} />
-            {o.stage === 'ON_THE_WAY' ? 'It has not left yet' : 'Not delivered after all'}
+            {o.stage === 'ON_THE_WAY' ? tr('It has not left yet') : tr('Not delivered after all')}
           </button>
         )}
       </div>
@@ -346,19 +357,19 @@ function RiderBar({ riders, onSettle }: { riders: Rider[]; onSettle: (id: string
   if (!riders.length)
     return (
       <p className="mt-3 rounded-2xl bg-white px-4 py-2.5 text-sm text-muted">
-        No riders yet. An owner or manager adds them in Back office → Delivery.
+        {tr('No riders yet. An owner or manager adds them in Back office → Delivery.')}
       </p>
     );
   return (
-    <ul className="mt-3 flex flex-wrap gap-2" aria-label="Riders">
+    <ul className="mt-3 flex flex-wrap gap-2" aria-label={tr('Riders')}>
       {riders.map((r) => (
         <li
           key={r.id}
-          className="flex items-center gap-3 rounded-2xl border border-line bg-white py-1.5 pr-1.5 pl-4 text-sm"
+          className="flex items-center gap-3 rounded-2xl border border-line bg-white py-1.5 pe-1.5 ps-4 text-sm"
         >
           <span>
             <b>{r.name}</b>
-            <span className="text-muted"> · {r.out ? `${r.out} out` : 'here'}</span>
+            <span className="text-muted"> · {r.out ? tr('{0} out', [r.out]) : tr('here')}</span>
           </span>
           {r.held > 0 ? (
             <button
@@ -366,11 +377,11 @@ function RiderBar({ riders, onSettle }: { riders: Rider[]; onSettle: (id: string
               onClick={() => onSettle(r.id)}
               className="num min-h-9 rounded-xl bg-amber-100 px-3 font-bold text-amber-900 enabled:hover:bg-amber-200"
             >
-              Holds {money(r.held)}
-              {canPay && ' · settle'}
+              {tr('Holds')} {money(r.held)}
+              {canPay && tr(' · settle')}
             </button>
           ) : (
-            <span className="pr-3 text-xs text-muted">no cash</span>
+            <span className="pe-3 text-xs text-muted">{tr('no cash')}</span>
           )}
         </li>
       ))}
@@ -395,7 +406,7 @@ function SettleSheet({ rider, onClose }: { rider: Rider; onClose: () => void }) 
         post(`/delivery/riders/${rider.id}/settle`, { expected: rider.held, counted, approvalPin }),
       );
       if (done) {
-        toast({ text: `${rider.name} handed in ${money(counted)}`, tone: 'success' });
+        toast({ text: tr('{0} handed in {1}', [rider.name, money(counted)]), tone: 'success' });
         onClose();
       }
     } catch (e) {
@@ -411,8 +422,11 @@ function SettleSheet({ rider, onClose }: { rider: Rider; onClose: () => void }) 
   if (drawer) return <CashDrawerSheet onClose={() => setDrawer(false)} />;
   return (
     <Modal
-      title={`${rider.name} hands in cash`}
-      subtitle={`${rider.heldOrders} deliver${rider.heldOrders === 1 ? 'y' : 'ies'} paid in cash. Count it with them.`}
+      title={tr('{0} hands in cash', [rider.name])}
+      subtitle={tr('{0} deliver{1} paid in cash. Count it with them.', [
+        rider.heldOrders,
+        rider.heldOrders === 1 ? 'y' : 'ies',
+      ])}
       onClose={onClose}
       width="max-w-md"
       footer={
@@ -421,17 +435,17 @@ function SettleSheet({ rider, onClose }: { rider: Rider; onClose: () => void }) 
           onClick={settle}
           className="min-h-13 w-full rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-ember disabled:bg-stone-300 disabled:shadow-none"
         >
-          Put {money(counted ?? 0)} in the drawer
+          {tr('Put')} {money(counted ?? 0)} {tr('in the drawer')}
         </button>
       }
     >
       <div className="mb-3 flex justify-between rounded-2xl bg-cream px-4 py-3">
         <span>
-          <span className="block text-xs font-semibold text-muted">Should be</span>
+          <span className="block text-xs font-semibold text-muted">{tr('Should be')}</span>
           <span className="num text-xl font-extrabold">{money(rider.held)}</span>
         </span>
-        <span className="text-right">
-          <span className="block text-xs font-semibold text-muted">Counted</span>
+        <span className="text-end">
+          <span className="block text-xs font-semibold text-muted">{tr('Counted')}</span>
           <span className="num text-xl font-extrabold">
             {counted === null ? '—' : money(counted)}
           </span>
@@ -440,15 +454,17 @@ function SettleSheet({ rider, onClose }: { rider: Rider; onClose: () => void }) 
       <MoneyPad
         value={text}
         onChange={setText}
-        quick={[{ label: 'Exact', value: paisaText(rider.held) }]}
+        quick={[{ label: tr('Exact'), value: paisaText(rider.held) }]}
       />
       {counted !== null && diff !== 0 && (
         <p
           role="alert"
           className={`mt-3 rounded-2xl p-3 text-sm font-semibold ${diff < 0 ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900'}`}
         >
-          {money(Math.abs(diff))} {diff < 0 ? 'short. A manager must approve it' : 'too much'}. It
-          is written down with {rider.name}&apos;s name.
+          {money(Math.abs(diff))}{' '}
+          {diff < 0 ? tr('short. A manager must approve it') : tr('too much')}
+          {tr('. It is written down with')} {rider.name}
+          {tr("'s name.")}
         </p>
       )}
     </Modal>

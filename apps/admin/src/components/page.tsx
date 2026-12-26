@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { tr, dateLocale } from '../lib/i18n';
 
 /** The parts every newer back office page is built from: heading, tabs, cards and tiles. */
 
@@ -7,7 +8,7 @@ export function PageHead(props: { kicker: string; title: string; children?: Reac
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div>
         <p className="text-sm font-semibold text-brand-600">{props.kicker}</p>
-        <h1 className="text-3xl font-extrabold tracking-tight">{props.title}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">{tr(props.title)}</h1>
       </div>
       {props.children}
     </div>
@@ -62,7 +63,7 @@ export function Card(props: {
       <header className="mb-4 flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-            {props.title}
+            {tr(props.title)}
             {!!props.count && (
               <span className="num rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-700">
                 {props.count}
@@ -98,7 +99,7 @@ export function Tile(props: {
       }`}
     >
       <dt className={`text-sm font-semibold ${props.dark ? 'text-stone-300' : 'text-muted'}`}>
-        {props.label}
+        {tr(props.label)}
       </dt>
       <dd
         data-testid={props.testId}
@@ -130,7 +131,7 @@ export function Change(props: { now: number; before: number; than: string; dark?
   return (
     <span>
       <b className={`num ${tone}`}>
-        {up ? '▲' : '▼'} {Math.abs(pct).toLocaleString('en-GB')}% {up ? 'more' : 'less'}
+        {up ? '▲' : '▼'} {Math.abs(pct).toLocaleString(dateLocale)}% {up ? tr('more') : tr('less')}
       </b>{' '}
       {props.than}
     </span>
@@ -157,12 +158,12 @@ export const ROLE_LABEL: Record<string, string> = {
 
 export const localToday = () => new Date().toLocaleDateString('en-CA');
 export const dayText = (date: string, o: Intl.DateTimeFormatOptions = {}) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', {
+  new Date(`${date}T12:00:00`).toLocaleDateString(dateLocale, {
     day: 'numeric',
     month: 'short',
     ...o,
   });
 export const timeText = (d: string) =>
-  new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' });
 export const hoursText = (minutes: number) =>
   `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;

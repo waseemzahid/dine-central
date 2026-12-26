@@ -47,7 +47,9 @@ describe('WhatsApp templates (Day 33)', () => {
     const body = 'Hi {name}, table for {party} at {restaurant}. Bye {name}!';
     expect(templateVariables(body)).toEqual(['name', 'party', 'restaurant']);
     expect(toWhatsAppBody(body)).toBe('Hi {{1}}, table for {{2}} at {{3}}. Bye {{1}}!');
-    expect(fillTemplate(body, { name: 'Ali', party: '4' })).toBe('Hi Ali, table for 4 at {restaurant}. Bye Ali!');
+    expect(fillTemplate(body, { name: 'Ali', party: '4' })).toBe(
+      'Hi Ali, table for 4 at {restaurant}. Bye Ali!',
+    );
   });
 
   it('writes numbers the way WhatsApp wants them', () => {

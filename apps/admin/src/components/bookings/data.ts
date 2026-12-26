@@ -1,6 +1,7 @@
 import type { Rect, ReservationSource, ReservationStatus, TableShape } from '@dine/shared';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { dateLocale } from '../../lib/i18n';
 
 export interface TableRef {
   id: string;
@@ -95,7 +96,7 @@ export const isUpcoming = (b: { status: ReservationStatus }) =>
 
 // Building a formatter is slow and a full calendar formats hundreds of dates: build once.
 const DAY = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
-const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit' });
+const CLOCK = new Intl.DateTimeFormat(dateLocale, { hour: 'numeric', minute: '2-digit' });
 /** YYYY-MM-DD in the browser's time zone. */
 export const localDay = (d = new Date()) => DAY.format(d);
 export const time = (d: string | number | Date) => CLOCK.format(new Date(d));

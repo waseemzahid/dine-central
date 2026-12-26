@@ -2,6 +2,7 @@ import { minToTime } from '@dine/shared';
 import { useEffect, useState } from 'react';
 import { post } from '../lib/api';
 import { Icon } from './icons';
+import { tr, dateLocale } from '../lib/i18n';
 
 interface ClockCard {
   name: string;
@@ -12,11 +13,11 @@ interface ClockCard {
 }
 
 const time = (d: string | Date) =>
-  new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' });
 const dayName = (date: string, today: string) =>
   date === today
     ? 'Today'
-    : new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', {
+    : new Date(`${date}T12:00:00`).toLocaleDateString(dateLocale, {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
@@ -76,7 +77,7 @@ export function ClockPanel(props: { slug: string; pin: string; onDone: () => voi
           {error}
         </p>
         <button onClick={onDone} className="mt-4 min-h-12 px-6 font-semibold text-brand-600">
-          Try again
+          {tr('Try again')}
         </button>
       </div>
     );
@@ -87,7 +88,7 @@ export function ClockPanel(props: { slug: string; pin: string; onDone: () => voi
       <p className="text-2xl font-extrabold tracking-tight">{card.name}</p>
       <p className="text-sm text-muted">
         {at && !done
-          ? `At work since ${time(at)}, ${worked(Date.now() - Date.parse(at))}`
+          ? tr('At work since {0}, {1}', [time(at), worked(Date.now() - Date.parse(at))])
           : card.role[0] + card.role.slice(1).toLowerCase()}
       </p>
       {done ? (
@@ -103,11 +104,13 @@ export function ClockPanel(props: { slug: string; pin: string; onDone: () => voi
             at ? 'bg-ink' : 'bg-brand-600 shadow-ember'
           }`}
         >
-          <Icon name="clock" size={22} /> {at ? 'Clock out' : 'Clock in'}
+          <Icon name="clock" size={22} /> {at ? tr('Clock out') : tr('Clock in')}
         </button>
       )}
-      <p className="mt-6 text-sm font-bold">Your next 7 days</p>
-      {card.shifts.length === 0 && <p className="mt-1 text-sm text-muted">Nothing planned yet.</p>}
+      <p className="mt-6 text-sm font-bold">{tr('Your next 7 days')}</p>
+      {card.shifts.length === 0 && (
+        <p className="mt-1 text-sm text-muted">{tr('Nothing planned yet.')}</p>
+      )}
       <ul className="num mt-1 divide-y divide-line text-sm">
         {card.shifts.map((s) => (
           <li key={s.id} className="flex justify-between gap-3 py-2">
@@ -122,7 +125,7 @@ export function ClockPanel(props: { slug: string; pin: string; onDone: () => voi
         ))}
       </ul>
       <button onClick={onDone} className="mt-4 min-h-11 w-full font-semibold text-muted">
-        {done ? 'Done' : 'Not me'}
+        {done ? tr('Done') : tr('Not me')}
       </button>
     </div>
   );

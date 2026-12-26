@@ -18,6 +18,7 @@ import { Icon } from '../components/icons';
 import { Field, Modal, btn, inputCls } from '../components/ui';
 import { api, patch, post } from '../lib/api';
 import { useMoney } from '../lib/menuData';
+import { tr, dateLocale } from '../lib/i18n';
 
 interface Guest {
   id: string;
@@ -77,10 +78,10 @@ const PLACE: Record<OrderType, string> = {
   DELIVERY: 'Delivery',
 };
 const date = (d: string) =>
-  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(d).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
 /** "20 December" from 1988-12-20, without a time zone moving it a day. */
 const dayMonth = (d: string) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' });
 
 /**
  * The guest book (Day 20). Guests appear by themselves the first time their number is used on
@@ -107,14 +108,16 @@ export function GuestsPage() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-brand-600">Guests &amp; Orders</p>
-          <h1 className="text-3xl font-extrabold tracking-tight">Guest book</h1>
+          <p className="text-sm font-semibold text-brand-600">{tr('Guests & Orders')}</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">{tr('Guest book')}</h1>
           <p className="mt-1 text-sm text-muted">
-            A guest is added by themselves when their phone number is used on an order or booking.
+            {tr(
+              'A guest is added by themselves when their phone number is used on an order or booking.',
+            )}
           </p>
         </div>
         <button onClick={() => setAdding(true)} className={btn.primary}>
-          <Icon name="plus" size={16} /> Add guest
+          <Icon name="plus" size={16} /> {tr('Add guest')}
         </button>
       </div>
 
@@ -123,8 +126,8 @@ export function GuestsPage() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search phone, name, allergy or note"
-            aria-label="Search guests"
+            placeholder={tr('Search phone, name, allergy or note')}
+            aria-label={tr('Search guests')}
             className="min-w-[240px] flex-1 rounded-full bg-sand px-4 py-2 text-sm outline-none focus:ring-4 focus:ring-brand-100"
           />
           {(['', ...GUEST_TAGS] as const).map((t) => (
@@ -135,12 +138,13 @@ export function GuestsPage() {
               aria-pressed={tag === t}
               className={`rounded-full px-4 py-2 text-sm font-semibold ${tag === t ? 'bg-ink text-white' : 'border border-line hover:bg-sand'}`}
             >
-              {t ? GUEST_TAG_LABEL[t] : 'Everyone'}
+              {t ? GUEST_TAG_LABEL[t] : tr('Everyone')}
             </button>
           ))}
         </div>
         <p className="num mt-3 text-sm text-muted">
-          {list.data?.total ?? 0} guest{list.data?.total === 1 ? '' : 's'}
+          {list.data?.total ?? 0} {tr('guest')}
+          {list.data?.total === 1 ? '' : 's'}
           {tag ? ` · ${TAG_MEANS[tag].toLowerCase()}` : ''}
         </p>
 
@@ -151,18 +155,20 @@ export function GuestsPage() {
         ) : list.isLoading ? (
           <div className="mt-4 h-40 animate-pulse rounded-2xl bg-sand" />
         ) : rows.length === 0 ? (
-          <p className="py-12 text-center text-muted">No guests {q || tag ? 'match' : 'yet'}.</p>
+          <p className="py-12 text-center text-muted">
+            {tr('No guests')} {q || tag ? tr('match') : tr('yet')}.
+          </p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="num w-full min-w-[820px] text-sm">
-              <thead className="text-left text-xs text-muted">
+              <thead className="text-start text-xs text-muted">
                 <tr>
-                  <th className="pb-2 font-semibold">Guest</th>
-                  <th className="pb-2 font-semibold">Tags</th>
-                  <th className="pb-2 font-semibold">Allergies</th>
-                  <th className="pb-2 text-right font-semibold">Visits</th>
-                  <th className="pb-2 text-right font-semibold">Spent</th>
-                  <th className="pb-2 text-right font-semibold">Last visit</th>
+                  <th className="pb-2 font-semibold">{tr('Guest')}</th>
+                  <th className="pb-2 font-semibold">{tr('Tags')}</th>
+                  <th className="pb-2 font-semibold">{tr('Allergies')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Visits')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Spent')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Last visit')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -173,7 +179,9 @@ export function GuestsPage() {
                     className="cursor-pointer hover:bg-cream"
                   >
                     <td className="py-3">
-                      <button className="text-left font-bold">{g.name ?? 'No name yet'}</button>
+                      <button className="text-start font-bold">
+                        {g.name ?? tr('No name yet')}
+                      </button>
                       <span className="block text-xs text-muted">{g.phone}</span>
                     </td>
                     <td className="py-3">
@@ -182,9 +190,9 @@ export function GuestsPage() {
                     <td className="max-w-52 truncate py-3 font-semibold text-red-700">
                       {g.allergies}
                     </td>
-                    <td className="py-3 text-right">{g.visits}</td>
-                    <td className="py-3 text-right font-semibold">{money(g.spentPaisa)}</td>
-                    <td className="py-3 text-right">{g.lastVisitAt ? date(g.lastVisitAt) : '—'}</td>
+                    <td className="py-3 text-end">{g.visits}</td>
+                    <td className="py-3 text-end font-semibold">{money(g.spentPaisa)}</td>
+                    <td className="py-3 text-end">{g.lastVisitAt ? date(g.lastVisitAt) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -198,17 +206,17 @@ export function GuestsPage() {
               onClick={() => setPage(page - 1)}
               className={btn.secondary}
             >
-              Newer
+              {tr('Newer')}
             </button>
             <span className="num text-muted">
-              {page} of {list.data!.pages}
+              {page} {tr('of')} {list.data!.pages}
             </span>
             <button
               disabled={page >= list.data!.pages}
               onClick={() => setPage(page + 1)}
               className={btn.secondary}
             >
-              Older
+              {tr('Older')}
             </button>
           </div>
         )}
@@ -216,7 +224,7 @@ export function GuestsPage() {
 
       {openId && <GuestProfile id={openId} onClose={() => setOpenId(null)} />}
       {adding && (
-        <Modal title="Add a guest" onClose={() => setAdding(false)} width="max-w-2xl">
+        <Modal title={tr('Add a guest')} onClose={() => setAdding(false)} width="max-w-2xl">
           <GuestForm
             onSaved={(g) => {
               setAdding(false);
@@ -237,7 +245,7 @@ const Tags = ({ tags }: { tags: GuestTag[] }) => (
         title={TAG_MEANS[t]}
         className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${TAG[t]}`}
       >
-        {GUEST_TAG_LABEL[t]}
+        {tr(GUEST_TAG_LABEL[t])}
       </span>
     ))}
   </span>
@@ -266,8 +274,8 @@ function GuestProfile({ id, onClose }: { id: string; onClose: () => void }) {
 
   return (
     <Modal
-      title={g?.name ?? g?.phone ?? 'Guest'}
-      subtitle={g ? `${g.phone} · guest since ${date(g.createdAt)}` : undefined}
+      title={g?.name ?? g?.phone ?? tr('Guest')}
+      subtitle={g ? tr('{0} · guest since {1}', [g.phone, date(g.createdAt)]) : undefined}
       onClose={onClose}
       width="max-w-5xl"
     >
@@ -280,22 +288,23 @@ function GuestProfile({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="mb-5 flex flex-wrap items-center gap-3">
               <Tags tags={g.tags} />
               <span className="num text-sm text-muted">
-                {g.visits} visit{g.visits === 1 ? '' : 's'} · {money(g.spentPaisa)} spent
-                {g.lastVisitAt ? ` · last ${date(g.lastVisitAt)}` : ''}
+                {g.visits} {tr('visit')}
+                {g.visits === 1 ? '' : 's'} · {money(g.spentPaisa)} {tr('spent')}
+                {g.lastVisitAt ? tr(' · last {0}', [date(g.lastVisitAt)]) : ''}
               </span>
             </div>
             <GuestForm guest={g} onSaved={() => undefined} />
 
-            <h3 className="mt-6 mb-2 font-bold">Addresses</h3>
+            <h3 className="mt-6 mb-2 font-bold">{tr('Addresses')}</h3>
             <ul className="space-y-1.5 text-sm">
               {g.addresses.map((a) => (
                 <li key={a.id} className="flex items-center gap-2 rounded-xl bg-cream px-3 py-2">
                   <span className="flex-1">
-                    {a.label && <b>{a.label}: </b>}
+                    {a.label && <b>{tr(a.label)}: </b>}
                     {a.address}
                   </span>
                   <button
-                    aria-label={`Remove ${a.address}`}
+                    aria-label={tr('Remove {0}', [a.address])}
                     onClick={() =>
                       run(() => api(`/guests/${g.id}/addresses/${a.id}`, { method: 'DELETE' }))
                     }
@@ -319,12 +328,12 @@ function GuestProfile({ id, onClose }: { id: string; onClose: () => void }) {
               <input
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Add an address"
-                aria-label="Add an address"
+                placeholder={tr('Add an address')}
+                aria-label={tr('Add an address')}
                 className={`${inputCls} py-2 text-sm`}
               />
               <button disabled={address.trim().length < 5} className={btn.secondary}>
-                Add
+                {tr('Add')}
               </button>
             </form>
             {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
@@ -333,12 +342,12 @@ function GuestProfile({ id, onClose }: { id: string; onClose: () => void }) {
           <div>
             {g.favourites.length > 0 && (
               <p className="mb-4 rounded-2xl bg-cream p-4 text-sm">
-                <b>Usually orders</b>{' '}
+                <b>{tr('Usually orders')}</b>{' '}
                 {g.favourites.map((f) => `${f.name} (${f.quantity}×)`).join(', ')}
               </p>
             )}
-            <h3 className="mb-2 font-bold">Orders</h3>
-            {g.orders.length === 0 && <p className="text-sm text-muted">No orders yet.</p>}
+            <h3 className="mb-2 font-bold">{tr('Orders')}</h3>
+            {g.orders.length === 0 && <p className="text-sm text-muted">{tr('No orders yet.')}</p>}
             <ul className="num max-h-96 divide-y divide-line overflow-y-auto text-sm">
               {g.orders.map((o) => (
                 <li key={o.id} className="py-2.5">
@@ -346,11 +355,11 @@ function GuestProfile({ id, onClose }: { id: string; onClose: () => void }) {
                     <span>
                       <b>{date(o.createdAt)}</b>{' '}
                       <span className="text-muted">
-                        · #{o.orderNo} · {o.table ? `Table ${o.table}` : PLACE[o.type]}
+                        · #{o.orderNo} · {o.table ? tr('Table {0}', [o.table]) : PLACE[o.type]}
                         {o.status === 'VOIDED'
-                          ? ' · voided'
+                          ? tr(' · voided')
                           : o.status !== 'PAID'
-                            ? ' · not paid'
+                            ? tr(' · not paid')
                             : ''}
                       </span>
                     </span>
@@ -358,23 +367,25 @@ function GuestProfile({ id, onClose }: { id: string; onClose: () => void }) {
                       {money(o.total)}
                     </b>
                   </p>
-                  <p className="text-muted">{o.items.join(', ') || 'Nothing on it'}</p>
+                  <p className="text-muted">{o.items.join(', ') || tr('Nothing on it')}</p>
                 </li>
               ))}
             </ul>
-            <h3 className="mt-6 mb-2 font-bold">Bookings</h3>
-            {g.reservations.length === 0 && <p className="text-sm text-muted">No bookings yet.</p>}
+            <h3 className="mt-6 mb-2 font-bold">{tr('Bookings')}</h3>
+            {g.reservations.length === 0 && (
+              <p className="text-sm text-muted">{tr('No bookings yet.')}</p>
+            )}
             <ul className="num max-h-52 divide-y divide-line overflow-y-auto text-sm">
               {g.reservations.map((r) => (
                 <li key={r.id} className="flex items-center justify-between py-2">
                   <span>
-                    <b>{date(r.startsAt)}</b>, {time(r.startsAt)} · {r.partySize} guests
+                    <b>{date(r.startsAt)}</b>, {time(r.startsAt)} · {r.partySize} {tr('guests')}
                     {r.table ? ` · ${r.table}` : ''}
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS[r.status].pill}`}
                   >
-                    {STATUS[r.status].label}
+                    {tr(STATUS[r.status].label)}
                   </span>
                 </li>
               ))}
@@ -424,7 +435,7 @@ function GuestForm({ guest, onSaved }: { guest?: Guest; onSaved: (g: Guest) => v
         ? await patch<Guest>(`/guests/${guest.id}`, body)
         : await post<Guest>('/guests', body);
       void qc.invalidateQueries({ queryKey: ['guests'] });
-      setMsg({ ok: true, text: 'Saved' });
+      setMsg({ ok: true, text: tr('Saved') });
       onSaved(saved);
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });
@@ -436,19 +447,22 @@ function GuestForm({ guest, onSaved }: { guest?: Guest; onSaved: (g: Guest) => v
   return (
     <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
-        <Field label="Allergies" hint="in red on the till, the kitchen screen and the ticket">
+        <Field
+          label={tr('Allergies')}
+          hint={tr('in red on the till, the kitchen screen and the ticket')}
+        >
           <input
             value={f.allergies}
             onChange={set('allergies')}
-            placeholder="Peanuts, shellfish…"
+            placeholder={tr('Peanuts, shellfish…')}
             className={`${inputCls} ${f.allergies ? 'border-red-300 bg-red-50 font-semibold text-red-800' : ''}`}
           />
         </Field>
       </div>
-      <Field label="Name">
+      <Field label={tr('Name')}>
         <input value={f.name} onChange={set('name')} className={inputCls} />
       </Field>
-      <Field label="Phone">
+      <Field label={tr('Phone')}>
         <input
           value={f.phone}
           onChange={set('phone')}
@@ -458,10 +472,10 @@ function GuestForm({ guest, onSaved }: { guest?: Guest; onSaved: (g: Guest) => v
           className={inputCls}
         />
       </Field>
-      <Field label="Birthday" hint={f.birthday ? dayMonth(f.birthday) : undefined}>
+      <Field label={tr('Birthday')} hint={f.birthday ? dayMonth(f.birthday) : undefined}>
         <input type="date" value={f.birthday} onChange={set('birthday')} className={inputCls} />
       </Field>
-      <Field label="Anniversary" hint={f.anniversary ? dayMonth(f.anniversary) : undefined}>
+      <Field label={tr('Anniversary')} hint={f.anniversary ? dayMonth(f.anniversary) : undefined}>
         <input
           type="date"
           value={f.anniversary}
@@ -469,25 +483,25 @@ function GuestForm({ guest, onSaved }: { guest?: Guest; onSaved: (g: Guest) => v
           className={inputCls}
         />
       </Field>
-      <Field label="Likes to sit">
+      <Field label={tr('Likes to sit')}>
         <input
           value={f.seatingPreference}
           onChange={set('seatingPreference')}
-          placeholder="Window, quiet corner…"
+          placeholder={tr('Window, quiet corner…')}
           className={inputCls}
         />
       </Field>
-      <Field label="Found us through">
+      <Field label={tr('Found us through')}>
         <select value={f.source} onChange={set('source')} className={inputCls}>
           {GUEST_SOURCES.map((s) => (
             <option key={s} value={s}>
-              {GUEST_SOURCE_LABEL[s]}
+              {tr(GUEST_SOURCE_LABEL[s])}
             </option>
           ))}
         </select>
       </Field>
       <div className="sm:col-span-2">
-        <Field label="Notes">
+        <Field label={tr('Notes')}>
           <input value={f.notes} onChange={set('notes')} className={inputCls} />
         </Field>
       </div>
@@ -498,7 +512,7 @@ function GuestForm({ guest, onSaved }: { guest?: Guest; onSaved: (g: Guest) => v
           onChange={(e) => setF({ ...f, isVip: e.target.checked })}
           className="size-4 accent-brand-600"
         />
-        VIP guest
+        {tr('VIP guest')}
       </label>
       <div className="flex items-center justify-end gap-3">
         {msg && (
@@ -507,7 +521,7 @@ function GuestForm({ guest, onSaved }: { guest?: Guest; onSaved: (g: Guest) => v
           </span>
         )}
         <button disabled={busy || !f.phone.trim()} className={btn.primary}>
-          {guest ? 'Save' : 'Add guest'}
+          {guest ? tr('Save') : tr('Add guest')}
         </button>
       </div>
     </form>

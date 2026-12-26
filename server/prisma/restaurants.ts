@@ -50,10 +50,18 @@ async function main() {
   else console.table(rows);
 
   if (toDelete === undefined) return;
-  const slugs = toDelete === 'all' ? all.map((r) => r.slug) : toDelete.split(',').map((s) => s.trim()).filter(Boolean);
+  const slugs =
+    toDelete === 'all'
+      ? all.map((r) => r.slug)
+      : toDelete
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
   const unknown = slugs.filter((s) => !all.some((r) => r.slug === s));
-  if (unknown.length) throw new Error(`No restaurant with slug: ${unknown.join(', ')}. Nothing deleted.`);
-  if (!slugs.length) throw new Error('Name the restaurants to delete: --delete slug1,slug2 (or --delete all).');
+  if (unknown.length)
+    throw new Error(`No restaurant with slug: ${unknown.join(', ')}. Nothing deleted.`);
+  if (!slugs.length)
+    throw new Error('Name the restaurants to delete: --delete slug1,slug2 (or --delete all).');
 
   console.log(`\nTo delete (${slugs.length}): ${slugs.join(', ')}`);
   if (!confirmed) {

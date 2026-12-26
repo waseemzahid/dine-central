@@ -6,6 +6,7 @@ import { useMoney } from '../lib/menuData';
 import { Icon } from './icons';
 import { Failed } from './page';
 import { Field, btn, inputCls } from './ui';
+import { tr } from '../lib/i18n';
 
 interface ImportResult {
   added: {
@@ -63,7 +64,8 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-lg font-extrabold">
-            {added.length} new dish{added.length === 1 ? '' : 'es'} in {read.name}
+            {added.length} {tr('new dish')}
+            {added.length === 1 ? '' : tr('es')} {tr('in')} {read.name}
           </p>
           <button
             onClick={() => {
@@ -72,16 +74,16 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
             }}
             className="text-sm font-semibold text-brand-600"
           >
-            Use another list
+            {tr('Use another list')}
           </button>
         </div>
         {problems.length > 0 && (
           <div role="alert" className="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-800">
-            <b>Fix these in your list, then choose it again. Nothing was added.</b>
+            <b>{tr('Fix these in your list, then choose it again. Nothing was added.')}</b>
             <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
               {problems.map((p) => (
                 <li key={`${p.row}${p.message}`}>
-                  Row {p.row}: {p.message}
+                  {tr('Row')} {p.row}: {p.message}
                 </li>
               ))}
             </ul>
@@ -89,11 +91,11 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
         )}
         {skipped.length > 0 && (
           <p className="mt-4 rounded-2xl bg-sand px-4 py-3 text-sm">
-            Already on your menu, left as they are: {skipped.slice(0, 8).join(', ')}
-            {skipped.length > 8 && ` and ${skipped.length - 8} more`}
+            {tr('Already on your menu, left as they are:')} {skipped.slice(0, 8).join(', ')}
+            {skipped.length > 8 && tr(' and {0} more', [skipped.length - 8])}
           </p>
         )}
-        <div className="mt-4 max-h-96 space-y-4 overflow-y-auto pr-2">
+        <div className="mt-4 max-h-96 space-y-4 overflow-y-auto pe-2">
           {sections.map((s) => (
             <div key={s}>
               <p className="text-sm font-bold text-brand-600">{s}</p>
@@ -103,7 +105,7 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
                   .map((d) => (
                     <li key={d.name} className="flex justify-between gap-4 py-2 text-[15px]">
                       <span className="min-w-0 font-medium">{d.name}</span>
-                      <span className="num text-right text-sm">
+                      <span className="num text-end text-sm">
                         {d.sizes.length
                           ? d.sizes.map((z) => `${z.name} ${money(z.pricePaisa)}`).join(' · ')
                           : money(d.pricePaisa)}
@@ -130,8 +132,8 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
           className={`${btn.primary} mt-5 w-full`}
         >
           {busy
-            ? 'Adding…'
-            : `Add ${added.length} dish${added.length === 1 ? '' : 'es'} to the menu`}
+            ? tr('Adding…')
+            : tr('Add {0} dish{1} to the menu', [added.length, added.length === 1 ? '' : 'es'])}
         </button>
       </div>
     );
@@ -151,15 +153,15 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
         className="flex w-full flex-col items-center rounded-[22px] border-2 border-dashed border-brand-400 bg-brand-50 px-6 py-8 text-center transition hover:bg-brand-100"
       >
         <Icon name="upload" size={28} className="text-brand-600" />
-        <b className="mt-2">{busy ? 'Reading…' : 'Choose your Excel or CSV file'}</b>
-        <span className="text-sm text-muted">Columns: Category, Dish, Size, Price</span>
+        <b className="mt-2">{busy ? tr('Reading…') : tr('Choose your Excel or CSV file')}</b>
+        <span className="text-sm text-muted">{tr('Columns: Category, Dish, Size, Price')}</span>
       </button>
       <input
         ref={input}
         type="file"
         accept=".xlsx,.csv,.tsv,.txt"
         className="hidden"
-        aria-label="Menu file"
+        aria-label={tr('Menu file')}
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
@@ -170,15 +172,15 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
         onClick={() => run(() => download('/menu/import/template'))}
         className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-brand-600"
       >
-        <Icon name="download" size={16} /> Get an example sheet to fill in
+        <Icon name="download" size={16} /> {tr('Get an example sheet to fill in')}
       </button>
       <div className="mt-5 border-t border-line pt-5">
-        <Field label="Or paste rows here">
+        <Field label={tr('Or paste rows here')}>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={5}
-            placeholder={'Category,Dish,Price\nBBQ,Chicken Tikka,780\nBBQ,Seekh Kebab,650'}
+            placeholder={tr('Category,Dish,Price BBQ,Chicken Tikka,780 BBQ,Seekh Kebab,650')}
             className={`font-mono text-sm ${inputCls}`}
           />
         </Field>
@@ -187,7 +189,7 @@ export function MenuImport({ onDone }: { onDone: (added: number) => unknown }) {
           disabled={busy || !text.trim()}
           className={`${btn.secondary} mt-3`}
         >
-          Check the rows
+          {tr('Check the rows')}
         </button>
       </div>
       <Failed error={error} />

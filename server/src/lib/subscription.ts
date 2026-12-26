@@ -25,8 +25,19 @@ const latest = (tx: Tx, restaurantId: string) =>
     include: { plan: { select: { code: true, name: true, features: true } } },
   });
 
-export const accessFor = async (restaurantId: string, tx: Tx = prisma): Promise<Access> =>
-  accessOf(await latest(tx, restaurantId));
+/**
+ * A second or third location runs on the first one's plan (multi-location, Premium). If that
+ * plan no longer has locations, the extra ones stay readable but cannot start new orders.
+ */
+export async function accessFor(restaurantId: string, tx: Tx = prisma): Promise<Access> {
+  const r = await tx.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { parentId: true },
+  });
+  if (!r?.parentId) return accessOf(await latest(tx, restaurantId));
+  const a = accessOf(await latest(tx, r.parentId));
+  return a.features.includes('multiLocation') ? a : { ...a, state: 'EXPIRED', canOrder: false };
+}
 
 const paymentRequired = (message: string, code: string) => new HttpError(402, message, code);
 

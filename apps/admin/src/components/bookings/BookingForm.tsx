@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api, patch, post } from '../../lib/api';
 import { Field, Modal, btn, inputCls } from '../ui';
 import { length, localDay, refreshBookings, type BookingCore } from './data';
+import { tr } from '../../lib/i18n';
 
 interface Availability {
   turnTimeMin: number;
@@ -102,26 +103,32 @@ export function BookingForm(props: {
   const valid = f.guestName.trim().length >= 2 && validTime && party >= 1 && !taken;
   return (
     <Modal
-      title={b ? `Edit ${b.ref}` : 'New booking'}
+      title={b ? tr('Edit {0}', [b.ref]) : tr('New booking')}
       onClose={props.onClose}
       footer={
         <div className="flex items-center justify-end gap-3">
           {error && (
-            <p role="alert" className="mr-auto text-sm text-red-600">
+            <p role="alert" className="me-auto text-sm text-red-600">
               {error}
             </p>
           )}
           <button onClick={props.onClose} className={btn.ghost}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button onClick={save} disabled={busy || !valid} className={btn.primary}>
-            {tooSmall ? (b ? 'Save anyway' : 'Book anyway') : b ? 'Save changes' : 'Book table'}
+            {tooSmall
+              ? b
+                ? tr('Save anyway')
+                : tr('Book anyway')
+              : b
+                ? tr('Save changes')
+                : tr('Book table')}
           </button>
         </div>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Guest name">
+        <Field label={tr('Guest name')}>
           <input
             value={f.guestName}
             onChange={set('guestName')}
@@ -129,7 +136,7 @@ export function BookingForm(props: {
             autoFocus={!b}
           />
         </Field>
-        <Field label="Mobile">
+        <Field label={tr('Mobile')}>
           <input
             value={f.guestPhone}
             onChange={set('guestPhone')}
@@ -137,10 +144,10 @@ export function BookingForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Date">
+        <Field label={tr('Date')}>
           <input type="date" value={f.date} onChange={set('date')} className={inputCls} />
         </Field>
-        <Field label="Time">
+        <Field label={tr('Time')}>
           <input
             type="time"
             value={f.time}
@@ -149,7 +156,7 @@ export function BookingForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Guests">
+        <Field label={tr('Guests')}>
           <input
             value={f.partySize}
             onChange={set('partySize')}
@@ -159,9 +166,13 @@ export function BookingForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Table held for">
+        <Field label={tr('Table held for')}>
           <select value={f.durationMin} onChange={set('durationMin')} className={inputCls}>
-            {!b && <option value="">{length(turn)} (usual)</option>}
+            {!b && (
+              <option value="">
+                {length(turn)} {tr('(usual)')}
+              </option>
+            )}
             {lengths.map((m) => (
               <option key={m} value={m}>
                 {length(m)}
@@ -169,28 +180,28 @@ export function BookingForm(props: {
             ))}
           </select>
         </Field>
-        <Field label="Table" hint="optional">
+        <Field label={tr('Table')} hint={tr('optional')}>
           <select value={f.tableId} onChange={set('tableId')} className={inputCls}>
-            <option value="">Decide later</option>
+            <option value="">{tr('Decide later')}</option>
             {areas.map((a) => (
               <optgroup key={a} label={a}>
                 {tables
                   .filter((t) => t.area === a)
                   .map((t) => (
                     <option key={t.id} value={t.id} disabled={!!t.taken && t.id !== f.tableId}>
-                      {t.label} · {t.capacity} seats
-                      {t.taken ? ' · taken' : t.capacity < party ? ' · small' : ''}
+                      {tr(t.label)} · {t.capacity} {tr('seats')}
+                      {t.taken ? tr(' · taken') : t.capacity < party ? tr(' · small') : ''}
                     </option>
                   ))}
               </optgroup>
             ))}
           </select>
         </Field>
-        <Field label="Booked by">
+        <Field label={tr('Booked by')}>
           <select value={f.source} onChange={set('source')} className={inputCls}>
             {RESERVATION_SOURCES.map((s) => (
               <option key={s} value={s}>
-                {SOURCE_LABEL[s]}
+                {tr(SOURCE_LABEL[s])}
               </option>
             ))}
           </select>
@@ -205,33 +216,37 @@ export function BookingForm(props: {
           <p className="font-semibold">
             {taken
               ? `${taken}.`
-              : `Table ${table!.label} seats ${table!.capacity}, but the party is ${party}.`}
+              : tr('Table {0} seats {1}, but the party is {2}.', [
+                  table!.label,
+                  table!.capacity,
+                  party,
+                ])}
           </p>
           {others.length > 0 ? (
             <p className="mt-2 flex flex-wrap items-center gap-1.5">
-              Free then, with enough seats:
+              {tr('Free then, with enough seats:')}
               {others.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => setF({ ...f, tableId: t.id })}
                   className="rounded-full bg-white px-3 py-1 font-semibold text-ink ring-1 ring-line hover:ring-brand-400"
                 >
-                  {t.label} · {t.capacity}
+                  {tr(t.label)} · {t.capacity}
                 </button>
               ))}
             </p>
           ) : (
-            <p className="mt-1">No other table with enough seats is free at that time.</p>
+            <p className="mt-1">{tr('No other table with enough seats is free at that time.')}</p>
           )}
         </div>
       )}
 
       <div className="mt-4">
-        <Field label="Notes">
+        <Field label={tr('Notes')}>
           <input
             value={f.notes}
             onChange={set('notes')}
-            placeholder="Birthday, high chair…"
+            placeholder={tr('Birthday, high chair…')}
             className={inputCls}
           />
         </Field>
@@ -244,7 +259,7 @@ export function BookingForm(props: {
             onChange={(e) => setF({ ...f, confirmed: e.target.checked })}
             className="size-4 accent-brand-600"
           />
-          Confirmed with the guest
+          {tr('Confirmed with the guest')}
         </label>
       )}
     </Modal>

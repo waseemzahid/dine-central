@@ -11,18 +11,33 @@ export const DEFAULT_PLANS = [
   {
     code: 'BASIC',
     name: 'Basic',
-    pricePaisa: 4900, // £49 / month (placeholder until pricing is decided)
+    pricePaisa: 4900, // £49 / month
     features: {},
   },
   {
     code: 'PRO',
-    name: 'Pro',
-    pricePaisa: 9900, // £99 / month (placeholder)
+    name: 'Popular',
+    pricePaisa: 7900, // £79 / month
     features: {
       inventory: true,
       loyalty: true,
       whatsapp: true,
       analytics: true,
+      socialPlanner: true,
+    },
+  },
+  {
+    code: 'PREMIUM',
+    name: 'Premium',
+    pricePaisa: 12900, // £129 / month
+    features: {
+      inventory: true,
+      loyalty: true,
+      whatsapp: true,
+      analytics: true,
+      socialPlanner: true,
+      multiLocation: true,
+      multiLanguage: true,
     },
   },
 ] as const;

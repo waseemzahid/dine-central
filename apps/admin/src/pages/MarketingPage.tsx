@@ -16,6 +16,7 @@ import { Card, Failed, PageHead, Tabs, Tile } from '../components/page';
 import { Field, Modal, Toggle, btn, inputCls } from '../components/ui';
 import { api, del, patch, post } from '../lib/api';
 import { useSession } from '../lib/session';
+import { tr, dateLocale } from '../lib/i18n';
 
 interface Connection {
   connected: boolean;
@@ -87,29 +88,44 @@ const STATUS_STYLE: Record<string, string> = {
   FAILED: 'bg-red-50 text-red-700',
   PAUSED: 'bg-red-50 text-red-700',
 };
-const STATUS_LABEL: Record<string, string> = { DRAFT: 'Not submitted', PENDING: 'Waiting for WhatsApp' };
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: 'Not submitted',
+  PENDING: 'Waiting for WhatsApp',
+};
 
 function Status({ s }: { s: string }) {
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${STATUS_STYLE[s] ?? 'bg-stone-100'}`}>
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${STATUS_STYLE[s] ?? 'bg-stone-100'}`}
+    >
       {STATUS_LABEL[s] ?? s.charAt(0) + s.slice(1).toLowerCase()}
     </span>
   );
 }
 
 const when = (d: string) =>
-  new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleString(dateLocale, {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 /**
  * Marketing (Days 33-34): the restaurant's WhatsApp number, message templates and their approval,
  * automatic messages, campaigns, every message sent, and what guests said after their meal.
  */
 export function MarketingPage() {
-  const [tab, setTab] = useState<'whatsapp' | 'templates' | 'auto' | 'campaigns' | 'log' | 'feedback'>('whatsapp');
-  const conn = useQuery({ queryKey: ['wa-connection'], queryFn: () => api<Connection>('/marketing/whatsapp') });
+  const [tab, setTab] = useState<
+    'whatsapp' | 'templates' | 'auto' | 'campaigns' | 'log' | 'feedback'
+  >('whatsapp');
+  const conn = useQuery({
+    queryKey: ['wa-connection'],
+    queryFn: () => api<Connection>('/marketing/whatsapp'),
+  });
   return (
     <div>
-      <PageHead kicker="Marketing" title="WhatsApp messages and campaigns">
+      <PageHead kicker={tr('Marketing')} title={tr('WhatsApp messages and campaigns')}>
         <Tabs
           value={tab}
           onChange={setTab}
@@ -125,8 +141,11 @@ export function MarketingPage() {
       </PageHead>
       {conn.data && !conn.data.connected && tab !== 'whatsapp' && (
         <p className="mt-5 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          WhatsApp is not connected yet: messages are written to the log as <b>skipped</b> until it is.{' '}
-          <button className="font-bold underline" onClick={() => setTab('whatsapp')}>Connect it</button>
+          {tr('WhatsApp is not connected yet: messages are written to the log as')}{' '}
+          <b>{tr('skipped')}</b> {tr('until it is.')}{' '}
+          <button className="font-bold underline" onClick={() => setTab('whatsapp')}>
+            {tr('Connect it')}
+          </button>
         </p>
       )}
       <div className="mt-6">
@@ -145,13 +164,15 @@ function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <span className="flex items-center gap-2">
-      <code className="min-w-0 flex-1 truncate rounded-lg bg-sand px-2.5 py-1.5 text-sm">{text}</code>
+      <code className="min-w-0 flex-1 truncate rounded-lg bg-sand px-2.5 py-1.5 text-sm">
+        {text}
+      </code>
       <button
         type="button"
         className={btn.ghost}
         onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true))}
       >
-        {done ? 'Copied' : 'Copy'}
+        {done ? tr('Copied') : tr('Copy')}
       </button>
     </span>
   );
@@ -160,15 +181,27 @@ function Copy({ text }: { text: string }) {
 function ConnectionCard({ conn, error }: { conn?: Connection; error: unknown }) {
   const qc = useQueryClient();
   const isOwner = useSession((s) => s.session?.user.role) === 'OWNER';
-  const [form, setForm] = useState({ phoneNumberId: '', wabaId: '', accessToken: '', appSecret: '', displayPhone: '' });
+  const [form, setForm] = useState({
+    phoneNumberId: '',
+    wabaId: '',
+    accessToken: '',
+    appSecret: '',
+    displayPhone: '',
+  });
   const [result, setResult] = useState<Connection['check'] | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (conn?.connected)
-      setForm((f) => ({ ...f, phoneNumberId: conn.phoneNumberId ?? '', wabaId: conn.wabaId ?? '', displayPhone: conn.displayPhone ?? '' }));
+      setForm((f) => ({
+        ...f,
+        phoneNumberId: conn.phoneNumberId ?? '',
+        wabaId: conn.wabaId ?? '',
+        displayPhone: conn.displayPhone ?? '',
+      }));
   }, [conn]);
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm({ ...form, [k]: e.target.value });
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -196,7 +229,7 @@ function ConnectionCard({ conn, error }: { conn?: Connection; error: unknown }) 
     }
   }
   async function disconnect() {
-    if (!confirm('Disconnect WhatsApp? Messages stop until it is connected again.')) return;
+    if (!confirm(tr('Disconnect WhatsApp? Messages stop until it is connected again.'))) return;
     await del('/marketing/whatsapp');
     await qc.invalidateQueries({ queryKey: ['wa-connection'] });
   }
@@ -204,49 +237,137 @@ function ConnectionCard({ conn, error }: { conn?: Connection; error: unknown }) 
   return (
     <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
       <Card
-        title={conn?.connected ? `Connected${conn.displayPhone ? `: ${conn.displayPhone}` : ''}` : 'Connect your WhatsApp Business number'}
-        note="Uses Meta's WhatsApp Cloud API with your own number. Your access token is stored encrypted and never shown again."
+        title={
+          conn?.connected
+            ? tr('Connected{0}', [conn.displayPhone ? `: ${conn.displayPhone}` : ''])
+            : tr('Connect your WhatsApp Business number')
+        }
+        note={tr(
+          "Uses Meta's WhatsApp Cloud API with your own number. Your access token is stored encrypted and never shown again.",
+        )}
       >
         <Failed error={error} />
         <form onSubmit={save}>
           <fieldset disabled={!isOwner || busy} className="grid gap-4 sm:grid-cols-2">
-            <Field label="Phone number ID"><input className={inputCls} value={form.phoneNumberId} onChange={set('phoneNumberId')} inputMode="numeric" required /></Field>
-            <Field label="WhatsApp Business account ID"><input className={inputCls} value={form.wabaId} onChange={set('wabaId')} inputMode="numeric" required /></Field>
-            <Field label="Access token" hint={conn?.connected ? 'Leave empty to keep the saved one' : 'Permanent system user token'}>
-              <input className={inputCls} type="password" value={form.accessToken} onChange={set('accessToken')} autoComplete="off" required={!conn?.connected} />
+            <Field label={tr('Phone number ID')}>
+              <input
+                className={inputCls}
+                value={form.phoneNumberId}
+                onChange={set('phoneNumberId')}
+                inputMode="numeric"
+                required
+              />
             </Field>
-            <Field label="App secret" hint={conn?.hasAppSecret ? 'Saved' : 'Optional'}>
-              <input className={inputCls} type="password" value={form.appSecret} onChange={set('appSecret')} autoComplete="off" />
+            <Field label={tr('WhatsApp Business account ID')}>
+              <input
+                className={inputCls}
+                value={form.wabaId}
+                onChange={set('wabaId')}
+                inputMode="numeric"
+                required
+              />
             </Field>
-            <Field label="Number shown to guests" hint="Optional">
-              <input className={inputCls} value={form.displayPhone} onChange={set('displayPhone')} placeholder="+44 7700 900123" />
+            <Field
+              label={tr('Access token')}
+              hint={
+                conn?.connected
+                  ? tr('Leave empty to keep the saved one')
+                  : tr('Permanent system user token')
+              }
+            >
+              <input
+                className={inputCls}
+                type="password"
+                value={form.accessToken}
+                onChange={set('accessToken')}
+                autoComplete="off"
+                required={!conn?.connected}
+              />
+            </Field>
+            <Field
+              label={tr('App secret')}
+              hint={conn?.hasAppSecret ? tr('Saved') : tr('Optional')}
+            >
+              <input
+                className={inputCls}
+                type="password"
+                value={form.appSecret}
+                onChange={set('appSecret')}
+                autoComplete="off"
+              />
+            </Field>
+            <Field label={tr('Number shown to guests')} hint={tr('Optional')}>
+              <input
+                className={inputCls}
+                value={form.displayPhone}
+                onChange={set('displayPhone')}
+                placeholder="+44 7700 900123"
+              />
             </Field>
           </fieldset>
           {isOwner ? (
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button className={btn.primary} disabled={busy}>{conn?.connected ? 'Save' : 'Connect'}</button>
-              {conn?.connected && <button type="button" className={btn.ghost} onClick={disconnect}>Disconnect</button>}
+              <button className={btn.primary} disabled={busy}>
+                {conn?.connected ? tr('Save') : tr('Connect')}
+              </button>
+              {conn?.connected && (
+                <button type="button" className={btn.ghost} onClick={disconnect}>
+                  {tr('Disconnect')}
+                </button>
+              )}
               {result && (
-                <span className={`text-sm font-semibold ${result.ok ? 'text-emerald-700' : 'text-red-600'}`}>
-                  {result.ok ? 'WhatsApp answered: the details work.' : `WhatsApp said: ${result.error}`}
+                <span
+                  className={`text-sm font-semibold ${result.ok ? 'text-emerald-700' : 'text-red-600'}`}
+                >
+                  {result.ok
+                    ? tr('WhatsApp answered: the details work.')
+                    : tr('WhatsApp said: {0}', [result.error])}
                 </span>
               )}
             </div>
           ) : (
-            <p className="mt-4 text-sm text-muted">Only the owner can change the connection.</p>
+            <p className="mt-4 text-sm text-muted">
+              {tr('Only the owner can change the connection.')}
+            </p>
           )}
           <Failed error={err} />
         </form>
       </Card>
-      <Card title="Delivery receipts and STOP replies" note="Paste these into Meta: WhatsApp → Configuration → Webhook. Subscribe to “messages”.">
+      <Card
+        title={tr('Delivery receipts and STOP replies')}
+        note={tr(
+          'Paste these into Meta: WhatsApp → Configuration → Webhook. Subscribe to “messages”.',
+        )}
+      >
         <div className="space-y-3">
-          <Field label="Callback URL"><Copy text={conn?.webhookUrl ?? ''} /></Field>
-          <Field label="Verify token">{conn?.verifyToken ? <Copy text={conn.verifyToken} /> : <p className="text-sm text-muted">Shown once connected.</p>}</Field>
+          <Field label={tr('Callback URL')}>
+            <Copy text={conn?.webhookUrl ?? ''} />
+          </Field>
+          <Field label={tr('Verify token')}>
+            {conn?.verifyToken ? (
+              <Copy text={conn.verifyToken} />
+            ) : (
+              <p className="text-sm text-muted">{tr('Shown once connected.')}</p>
+            )}
+          </Field>
         </div>
-        <ol className="mt-5 list-decimal space-y-2 pl-5 text-sm text-muted">
-          <li>In Meta Business, add your number to WhatsApp and create a permanent system user token with <i>whatsapp_business_messaging</i> and <i>whatsapp_business_management</i>.</li>
-          <li>Connect here, then submit the templates on the next tab. Meta usually approves them within minutes.</li>
-          <li>Guests who reply <b>STOP</b> get no more offers. Booking messages still reach them.</li>
+        <ol className="mt-5 list-decimal space-y-2 ps-5 text-sm text-muted">
+          <li>
+            {tr(
+              'In Meta Business, add your number to WhatsApp and create a permanent system user token with',
+            )}{' '}
+            <i>{tr('whatsapp_business_messaging')}</i> {tr('and')}{' '}
+            <i>{tr('whatsapp_business_management')}</i>.
+          </li>
+          <li>
+            {tr(
+              'Connect here, then submit the templates on the next tab. Meta usually approves them within minutes.',
+            )}
+          </li>
+          <li>
+            {tr('Guests who reply')} <b>{tr('STOP')}</b>{' '}
+            {tr('get no more offers. Booking messages still reach them.')}
+          </li>
         </ol>
       </Card>
     </div>
@@ -257,7 +378,8 @@ function Templates() {
   const qc = useQueryClient();
   const list = useQuery({
     queryKey: ['wa-templates'],
-    queryFn: () => api<{ templates: Template[]; placeholders: Record<string, string> }>('/marketing/templates'),
+    queryFn: () =>
+      api<{ templates: Template[]; placeholders: Record<string, string> }>('/marketing/templates'),
   });
   const [editing, setEditing] = useState<Template | 'new' | null>(null);
   const [testing, setTesting] = useState<Template | null>(null);
@@ -280,12 +402,22 @@ function Templates() {
   const samples = list.data?.placeholders ?? {};
   return (
     <Card
-      title="Message templates"
-      note="WhatsApp only lets a business start a chat with a template it has approved. Words in braces, like {name}, are filled in for each guest."
+      title={tr('Message templates')}
+      note={tr(
+        'WhatsApp only lets a business start a chat with a template it has approved. Words in braces, like {name}, are filled in for each guest.',
+      )}
       action={
         <span className="flex gap-2">
-          <button className={btn.secondary} disabled={!!busy} onClick={() => run('sync', () => post('/marketing/templates/sync', {}))}>Check approvals</button>
-          <button className={btn.primary} onClick={() => setEditing('new')}><Icon name="plus" size={18} /> New template</button>
+          <button
+            className={btn.secondary}
+            disabled={!!busy}
+            onClick={() => run('sync', () => post('/marketing/templates/sync', {}))}
+          >
+            {tr('Check approvals')}
+          </button>
+          <button className={btn.primary} onClick={() => setEditing('new')}>
+            <Icon name="plus" size={18} /> {tr('New template')}
+          </button>
         </span>
       }
     >
@@ -294,22 +426,48 @@ function Templates() {
         {list.data?.templates.map((t) => (
           <li key={t.id} className="flex flex-col rounded-2xl border border-line p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <b>{TEMPLATE_KIND_LABEL[t.kind]}</b>
+              <b>{tr(TEMPLATE_KIND_LABEL[t.kind])}</b>
               <code className="text-xs text-muted">{t.name}</code>
-              <span className="ml-auto"><Status s={t.status} /></span>
+              <span className="ms-auto">
+                <Status s={t.status} />
+              </span>
             </div>
-            <p className="mt-2 flex-1 rounded-xl bg-[#e7f8dc] px-3 py-2 text-sm leading-relaxed text-[#1f2c1a]">{fillTemplate(t.body, samples)}</p>
-            {t.rejectedReason && <p className="mt-2 text-sm text-red-700">Rejected: {t.rejectedReason}</p>}
+            <p className="mt-2 flex-1 rounded-xl bg-[#e7f8dc] px-3 py-2 text-sm leading-relaxed text-[#1f2c1a]">
+              {fillTemplate(t.body, samples)}
+            </p>
+            {t.rejectedReason && (
+              <p className="mt-2 text-sm text-red-700">
+                {tr('Rejected:')} {t.rejectedReason}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               {(t.status === 'DRAFT' || t.status === 'REJECTED') && (
                 <>
-                  <button className={btn.primary} disabled={busy === t.id} onClick={() => run(t.id, () => post(`/marketing/templates/${t.id}/submit`, {}))}>Submit for approval</button>
-                  <button className={btn.ghost} onClick={() => setEditing(t)}>Edit words</button>
+                  <button
+                    className={btn.primary}
+                    disabled={busy === t.id}
+                    onClick={() => run(t.id, () => post(`/marketing/templates/${t.id}/submit`, {}))}
+                  >
+                    {tr('Submit for approval')}
+                  </button>
+                  <button className={btn.ghost} onClick={() => setEditing(t)}>
+                    {tr('Edit words')}
+                  </button>
                 </>
               )}
-              {t.status === 'APPROVED' && <button className={btn.ghost} onClick={() => setTesting(t)}><Icon name="send" size={16} /> Send a test</button>}
+              {t.status === 'APPROVED' && (
+                <button className={btn.ghost} onClick={() => setTesting(t)}>
+                  <Icon name="send" size={16} /> {tr('Send a test')}
+                </button>
+              )}
               {!t.builtIn && t.kind === 'CUSTOM' && (
-                <button className={`${btn.ghost} ml-auto`} onClick={() => confirm(`Delete ${t.name}?`) && run(t.id, () => del(`/marketing/templates/${t.id}`))}>
+                <button
+                  className={`${btn.ghost} ms-auto`}
+                  onClick={() =>
+                    confirm(tr('Delete {0}?', [t.name])) &&
+                    run(t.id, () => del(`/marketing/templates/${t.id}`))
+                  }
+                >
                   <Icon name="trash" size={16} />
                 </button>
               )}
@@ -317,13 +475,25 @@ function Templates() {
           </li>
         ))}
       </ul>
-      {editing && <TemplateForm template={editing === 'new' ? null : editing} samples={samples} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {editing && (
+        <TemplateForm
+          template={editing === 'new' ? null : editing}
+          samples={samples}
+          onClose={() => setEditing(null)}
+          onSaved={refresh}
+        />
+      )}
       {testing && <TestSend template={testing} onClose={() => setTesting(null)} />}
     </Card>
   );
 }
 
-function TemplateForm(props: { template: Template | null; samples: Record<string, string>; onClose: () => void; onSaved: () => void }) {
+function TemplateForm(props: {
+  template: Template | null;
+  samples: Record<string, string>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const t = props.template;
   const [name, setName] = useState(t?.name ?? '');
   const [body, setBody] = useState(t?.body ?? 'Hi {name}, ');
@@ -341,32 +511,63 @@ function TemplateForm(props: { template: Template | null; samples: Record<string
     }
   }
   return (
-    <Modal title={t ? `Edit ${t.name}` : 'New template'} subtitle="After saving, submit it to WhatsApp for approval." onClose={props.onClose} footer={<button form="tpl" className={btn.primary}>Save</button>}>
+    <Modal
+      title={t ? tr('Edit {0}', [t.name]) : tr('New template')}
+      subtitle={tr('After saving, submit it to WhatsApp for approval.')}
+      onClose={props.onClose}
+      footer={
+        <button form="tpl" className={btn.primary}>
+          {tr('Save')}
+        </button>
+      }
+    >
       <form id="tpl" onSubmit={save} className="space-y-4">
         {!t && (
-          <Field label="Name" hint="small letters, numbers and _">
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))} placeholder="eid_offer" required />
+          <Field label={tr('Name')} hint={tr('small letters, numbers and _')}>
+            <input
+              className={inputCls}
+              value={name}
+              onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
+              placeholder={tr('eid_offer')}
+              required
+            />
           </Field>
         )}
-        <Field label="Message">
-          <textarea className={`${inputCls} min-h-32`} value={body} onChange={(e) => setBody(e.target.value)} required />
+        <Field label={tr('Message')}>
+          <textarea
+            className={`${inputCls} min-h-32`}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            required
+          />
         </Field>
         <p className="flex flex-wrap gap-1.5 text-xs">
           {Object.keys(props.samples).map((k) => (
-            <button type="button" key={k} onClick={() => setBody((b) => `${b}{${k}}`)} className="rounded-full bg-sand px-2.5 py-1 font-semibold hover:bg-brand-100">
+            <button
+              type="button"
+              key={k}
+              onClick={() => setBody((b) => `${b}{${k}}`)}
+              className="rounded-full bg-sand px-2.5 py-1 font-semibold hover:bg-brand-100"
+            >
               {`{${k}}`}
             </button>
           ))}
         </p>
-        <Field label="Kind">
-          <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value as 'MARKETING')}>
-            <option value="MARKETING">Offer or news (marketing)</option>
-            <option value="UTILITY">About a booking or order (utility)</option>
+        <Field label={tr('Kind')}>
+          <select
+            className={inputCls}
+            value={category}
+            onChange={(e) => setCategory(e.target.value as 'MARKETING')}
+          >
+            <option value="MARKETING">{tr('Offer or news (marketing)')}</option>
+            <option value="UTILITY">{tr('About a booking or order (utility)')}</option>
           </select>
         </Field>
         <div>
-          <p className="mb-1 text-sm font-semibold text-stone-700">Preview</p>
-          <p className="rounded-xl bg-[#e7f8dc] px-3 py-2 text-sm">{fillTemplate(body, props.samples)}</p>
+          <p className="mb-1 text-sm font-semibold text-stone-700">{tr('Preview')}</p>
+          <p className="rounded-xl bg-[#e7f8dc] px-3 py-2 text-sm">
+            {fillTemplate(body, props.samples)}
+          </p>
         </div>
         <Failed error={error} />
       </form>
@@ -381,16 +582,36 @@ function TestSend({ template, onClose }: { template: Template; onClose: () => vo
   async function send(e: FormEvent) {
     e.preventDefault();
     try {
-      const r = await post<{ status: string; error: string | null }>(`/marketing/templates/${template.id}/test`, { phone });
+      const r = await post<{ status: string; error: string | null }>(
+        `/marketing/templates/${template.id}/test`,
+        { phone },
+      );
       setResult(r.status === 'SENT' ? 'Sent. Check the phone.' : `Not sent: ${r.error}`);
     } catch (err) {
       setError(err);
     }
   }
   return (
-    <Modal title={`Test ${template.name}`} subtitle="Sent with sample words." onClose={onClose} footer={<button form="test" className={btn.primary}>Send</button>}>
+    <Modal
+      title={tr('Test {0}', [template.name])}
+      subtitle={tr('Sent with sample words.')}
+      onClose={onClose}
+      footer={
+        <button form="test" className={btn.primary}>
+          {tr('Send')}
+        </button>
+      }
+    >
       <form id="test" onSubmit={send} className="space-y-3">
-        <Field label="Your phone number"><input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" required /></Field>
+        <Field label={tr('Your phone number')}>
+          <input
+            className={inputCls}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            inputMode="tel"
+            required
+          />
+        </Field>
         {result && <p className="rounded-xl bg-sand px-3 py-2 text-sm">{result}</p>}
         <Failed error={error} />
       </form>
@@ -400,7 +621,10 @@ function TestSend({ template, onClose }: { template: Template; onClose: () => vo
 
 function AutomationsCard() {
   const qc = useQueryClient();
-  const a = useQuery({ queryKey: ['wa-auto'], queryFn: () => api<Automations>('/marketing/automations') });
+  const a = useQuery({
+    queryKey: ['wa-auto'],
+    queryFn: () => api<Automations>('/marketing/automations'),
+  });
   const [error, setError] = useState<unknown>(null);
   async function change(data: Partial<Automations>) {
     setError(null);
@@ -417,58 +641,113 @@ function AutomationsCard() {
         <span className="text-sm text-muted">{note}</span>
         {extra}
       </span>
-      <Toggle checked={!!a.data?.[key]} onChange={(v) => change({ [key]: v })} label={title} disabled={!a.data} />
+      <Toggle
+        checked={!!a.data?.[key]}
+        onChange={(v) => change({ [key]: v })}
+        label={title}
+        disabled={!a.data}
+      />
     </li>
   );
   return (
-    <Card title="Automatic messages" note="Sent by themselves at the right time. Every one is checked again just before it goes: a cancelled or moved booking gets no reminder.">
+    <Card
+      title={tr('Automatic messages')}
+      note={tr(
+        'Sent by themselves at the right time. Every one is checked again just before it goes: a cancelled or moved booking gets no reminder.',
+      )}
+    >
       <Failed error={a.error ?? error} />
       <ul className="divide-y divide-line">
         {row('remind24h', 'Reminder a day before', '24 hours before the booking.')}
-        {row('remind2h', 'Reminder 2 hours before', 'Not sent if the booking is less than 30 minutes away.')}
+        {row(
+          'remind2h',
+          'Reminder 2 hours before',
+          'Not sent if the booking is less than 30 minutes away.',
+        )}
         {row(
           'feedbackEnabled',
           'Feedback after the meal',
           'A one-tap rating link after the bill is paid.',
           a.data && (
             <label className="mt-2 flex items-center gap-2 text-sm">
-              Send it
-              <select className="rounded-lg border border-line px-2 py-1" value={a.data.feedbackDelayMin} onChange={(e) => change({ feedbackDelayMin: Number(e.target.value) })}>
+              {tr('Send it')}
+              <select
+                className="rounded-lg border border-line px-2 py-1"
+                value={a.data.feedbackDelayMin}
+                onChange={(e) => change({ feedbackDelayMin: Number(e.target.value) })}
+              >
                 {[30, 60, 90, 120, 180, 24 * 60].map((m) => (
-                  <option key={m} value={m}>{m < 60 ? `${m} minutes` : m === 1440 ? 'the next day' : `${m / 60} hours`}</option>
+                  <option key={m} value={m}>
+                    {m < 60
+                      ? tr('{0} minutes', [m])
+                      : m === 1440
+                        ? tr('the next day')
+                        : tr('{0} hours', [m / 60])}
+                  </option>
                 ))}
               </select>
-              after paying
+              {tr('after paying')}
             </label>
           ),
         )}
-        {row('birthdayEnabled', 'Birthday offer', 'In the morning on the guest’s birthday, once a year.')}
-        {row('winBackEnabled', 'We miss you', 'Once, when a guest has not been back for 45 days. Mentions their points.')}
+        {row(
+          'birthdayEnabled',
+          'Birthday offer',
+          'In the morning on the guest’s birthday, once a year.',
+        )}
+        {row(
+          'winBackEnabled',
+          'We miss you',
+          'Once, when a guest has not been back for 45 days. Mentions their points.',
+        )}
       </ul>
-      <p className="mt-2 text-sm text-muted">Offers never go to guests who replied STOP or said no on their loyalty card.</p>
+      <p className="mt-2 text-sm text-muted">
+        {tr('Offers never go to guests who replied STOP or said no on their loyalty card.')}
+      </p>
     </Card>
   );
 }
 
 function Campaigns() {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['wa-campaigns'], queryFn: () => api<Campaign[]>('/marketing/campaigns'), refetchInterval: 15_000 });
+  const list = useQuery({
+    queryKey: ['wa-campaigns'],
+    queryFn: () => api<Campaign[]>('/marketing/campaigns'),
+    refetchInterval: 15_000,
+  });
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
   return (
-    <Card title="Campaigns" note="One message to a group of guests, now or later." action={<button className={btn.primary} onClick={() => setOpen(true)}><Icon name="plus" size={18} /> New campaign</button>}>
+    <Card
+      title={tr('Campaigns')}
+      note={tr('One message to a group of guests, now or later.')}
+      action={
+        <button className={btn.primary} onClick={() => setOpen(true)}>
+          <Icon name="plus" size={18} /> {tr('New campaign')}
+        </button>
+      }
+    >
       <Failed error={list.error ?? error} />
-      {list.data?.length === 0 && <p className="py-8 text-center text-muted">No campaigns yet.</p>}
+      {list.data?.length === 0 && (
+        <p className="py-8 text-center text-muted">{tr('No campaigns yet.')}</p>
+      )}
       <ul className="divide-y divide-line">
         {list.data?.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
             <span className="min-w-0 flex-1">
               <b className="block text-base">{c.name}</b>
               <span className="text-muted">
-                {c.segment === 'TIER' && c.tier ? `${TIER_LABEL[c.tier]} members` : SEGMENT_LABEL[c.segment]} · {c.template} · {when(c.scheduledAt)} · by {c.createdBy}
+                {c.segment === 'TIER' && c.tier
+                  ? tr('{0} members', [TIER_LABEL[c.tier]])
+                  : SEGMENT_LABEL[c.segment]}{' '}
+                · {c.template} · {when(c.scheduledAt)} {tr('· by')} {c.createdBy}
               </span>
             </span>
-            <span className="num text-muted">{c.sent}/{c.audience} sent{c.failed ? ` · ${c.failed} failed` : ''}{c.skipped ? ` · ${c.skipped} skipped` : ''}</span>
+            <span className="num text-muted">
+              {c.sent}/{c.audience} {tr('sent')}
+              {c.failed ? tr(' · {0} failed', [c.failed]) : ''}
+              {c.skipped ? tr(' · {0} skipped', [c.skipped]) : ''}
+            </span>
             <Status s={c.status} />
             {(c.status === 'SCHEDULED' || c.status === 'SENDING') && (
               <button
@@ -482,20 +761,31 @@ function Campaigns() {
                   }
                 }}
               >
-                Stop
+                {tr('Stop')}
               </button>
             )}
           </li>
         ))}
       </ul>
-      {open && <CampaignForm onClose={() => setOpen(false)} onSaved={() => qc.invalidateQueries({ queryKey: ['wa-campaigns'] })} />}
+      {open && (
+        <CampaignForm
+          onClose={() => setOpen(false)}
+          onSaved={() => qc.invalidateQueries({ queryKey: ['wa-campaigns'] })}
+        />
+      )}
     </Card>
   );
 }
 
 function CampaignForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const templates = useQuery({ queryKey: ['wa-templates'], queryFn: () => api<{ templates: Template[]; placeholders: Record<string, string> }>('/marketing/templates') });
-  const usable = (templates.data?.templates ?? []).filter((t) => t.category === 'MARKETING' && t.status === 'APPROVED' && t.kind === 'CUSTOM');
+  const templates = useQuery({
+    queryKey: ['wa-templates'],
+    queryFn: () =>
+      api<{ templates: Template[]; placeholders: Record<string, string> }>('/marketing/templates'),
+  });
+  const usable = (templates.data?.templates ?? []).filter(
+    (t) => t.category === 'MARKETING' && t.status === 'APPROVED' && t.kind === 'CUSTOM',
+  );
   const [name, setName] = useState('');
   const [segment, setSegment] = useState<Segment>('MEMBERS');
   const [tier, setTier] = useState<Tier>('GOLD');
@@ -504,7 +794,10 @@ function CampaignForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [error, setError] = useState<unknown>(null);
   const count = useQuery({
     queryKey: ['wa-audience', segment, tier],
-    queryFn: () => api<{ count: number }>(`/marketing/audience?segment=${segment}${segment === 'TIER' ? `&tier=${tier}` : ''}`),
+    queryFn: () =>
+      api<{ count: number }>(
+        `/marketing/audience?segment=${segment}${segment === 'TIER' ? `&tier=${tier}` : ''}`,
+      ),
   });
   useEffect(() => {
     if (!templateId && usable[0]) setTemplateId(usable[0].id);
@@ -528,38 +821,92 @@ function CampaignForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   }
   const chosen = usable.find((t) => t.id === templateId);
   return (
-    <Modal title="New campaign" onClose={onClose} footer={<button form="cmp" className={btn.primary} disabled={!templateId}>{later ? 'Schedule' : 'Send now'}</button>}>
+    <Modal
+      title={tr('New campaign')}
+      onClose={onClose}
+      footer={
+        <button form="cmp" className={btn.primary} disabled={!templateId}>
+          {later ? tr('Schedule') : tr('Send now')}
+        </button>
+      }
+    >
       <form id="cmp" onSubmit={save} className="space-y-4">
-        <Field label="Name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Weekend BBQ night" required /></Field>
+        <Field label={tr('Name')}>
+          <input
+            className={inputCls}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={tr('Weekend BBQ night')}
+            required
+          />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Who">
-            <select className={inputCls} value={segment} onChange={(e) => setSegment(e.target.value as Segment)}>
-              {SEGMENTS.map((s) => <option key={s} value={s}>{SEGMENT_LABEL[s]}</option>)}
+          <Field label={tr('Who')}>
+            <select
+              className={inputCls}
+              value={segment}
+              onChange={(e) => setSegment(e.target.value as Segment)}
+            >
+              {SEGMENTS.map((s) => (
+                <option key={s} value={s}>
+                  {tr(SEGMENT_LABEL[s])}
+                </option>
+              ))}
             </select>
           </Field>
           {segment === 'TIER' && (
-            <Field label="Tier">
-              <select className={inputCls} value={tier} onChange={(e) => setTier(e.target.value as Tier)}>
-                {TIERS.map((t) => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
+            <Field label={tr('Tier')}>
+              <select
+                className={inputCls}
+                value={tier}
+                onChange={(e) => setTier(e.target.value as Tier)}
+              >
+                {TIERS.map((t) => (
+                  <option key={t} value={t}>
+                    {tr(TIER_LABEL[t])}
+                  </option>
+                ))}
               </select>
             </Field>
           )}
         </div>
         <p className="rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-700">
-          Reaches <b className="num">{count.data?.count ?? '…'}</b> guests (anyone who said STOP is left out).
+          {tr('Reaches')} <b className="num">{count.data?.count ?? '…'}</b>{' '}
+          {tr('guests (anyone who said STOP is left out).')}
         </p>
-        <Field label="Message">
+        <Field label={tr('Message')}>
           {usable.length === 0 ? (
-            <p className="text-sm text-muted">No approved campaign template yet. Make one on the Templates tab and submit it.</p>
+            <p className="text-sm text-muted">
+              {tr(
+                'No approved campaign template yet. Make one on the Templates tab and submit it.',
+              )}
+            </p>
           ) : (
-            <select className={inputCls} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-              {usable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <select
+              className={inputCls}
+              value={templateId}
+              onChange={(e) => setTemplateId(e.target.value)}
+            >
+              {usable.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
             </select>
           )}
         </Field>
-        {chosen && <p className="rounded-xl bg-[#e7f8dc] px-3 py-2 text-sm">{fillTemplate(chosen.body, templates.data?.placeholders ?? {})}</p>}
-        <Field label="When" hint="Empty: now">
-          <input className={inputCls} type="datetime-local" value={later} onChange={(e) => setLater(e.target.value)} />
+        {chosen && (
+          <p className="rounded-xl bg-[#e7f8dc] px-3 py-2 text-sm">
+            {fillTemplate(chosen.body, templates.data?.placeholders ?? {})}
+          </p>
+        )}
+        <Field label={tr('When')} hint={tr('Empty: now')}>
+          <input
+            className={inputCls}
+            type="datetime-local"
+            value={later}
+            onChange={(e) => setLater(e.target.value)}
+          />
         </Field>
         <Failed error={error} />
       </form>
@@ -571,7 +918,10 @@ function Log() {
   const [status, setStatus] = useState('');
   const log = useQuery({
     queryKey: ['wa-log', status],
-    queryFn: () => api<{ messages: Message[]; upcoming: { id: string; kind: TemplateKind; runAt: string }[] }>(`/marketing/messages${status ? `?status=${status}` : ''}`),
+    queryFn: () =>
+      api<{ messages: Message[]; upcoming: { id: string; kind: TemplateKind; runAt: string }[] }>(
+        `/marketing/messages${status ? `?status=${status}` : ''}`,
+      ),
     refetchInterval: 15_000,
   });
   const m = log.data?.messages ?? [];
@@ -579,31 +929,50 @@ function Log() {
   return (
     <div className="space-y-6">
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Tile label="Sent" value={String(count(['SENT', 'DELIVERED', 'READ']))} sub="in the list below" dark />
-        <Tile label="Read" value={String(count(['READ']))} />
-        <Tile label="Skipped" value={String(count(['SKIPPED']))} />
-        <Tile label="Failed" value={String(count(['FAILED']))} />
+        <Tile
+          label={tr('Sent')}
+          value={String(count(['SENT', 'DELIVERED', 'READ']))}
+          sub="in the list below"
+          dark
+        />
+        <Tile label={tr('Read')} value={String(count(['READ']))} />
+        <Tile label={tr('Skipped')} value={String(count(['SKIPPED']))} />
+        <Tile label={tr('Failed')} value={String(count(['FAILED']))} />
       </dl>
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card
-          title="Message log"
-          note="Every message, sent or not, with the reason."
+          title={tr('Message log')}
+          note={tr('Every message, sent or not, with the reason.')}
           action={
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink" aria-label="Status">
-              <option value="">All</option>
-              {['SENT', 'DELIVERED', 'READ', 'SKIPPED', 'FAILED'].map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink"
+              aria-label={tr('Status')}
+            >
+              <option value="">{tr('All')}</option>
+              {['SENT', 'DELIVERED', 'READ', 'SKIPPED', 'FAILED'].map((s) => (
+                <option key={s} value={s}>
+                  {s.charAt(0) + s.slice(1).toLowerCase()}
+                </option>
+              ))}
             </select>
           }
         >
           <Failed error={log.error} />
-          {m.length === 0 && <p className="py-8 text-center text-muted">No messages yet.</p>}
+          {m.length === 0 && (
+            <p className="py-8 text-center text-muted">{tr('No messages yet.')}</p>
+          )}
           <ul className="divide-y divide-line text-sm">
             {m.map((x) => (
               <li key={x.id} className="py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <b>{TEMPLATE_KIND_LABEL[x.kind] ?? x.kind}</b>
-                  <span className="num text-muted">{x.guest ? `${x.guest} · ` : ''}{x.phone}</span>
-                  <span className="ml-auto text-xs text-muted">{when(x.createdAt)}</span>
+                  <span className="num text-muted">
+                    {x.guest ? `${x.guest} · ` : ''}
+                    {x.phone}
+                  </span>
+                  <span className="ms-auto text-xs text-muted">{when(x.createdAt)}</span>
                   <Status s={x.status} />
                 </div>
                 <p className="mt-1 text-muted">{x.body}</p>
@@ -612,8 +981,10 @@ function Log() {
             ))}
           </ul>
         </Card>
-        <Card title="Coming up" note="Waiting for their time.">
-          {log.data?.upcoming.length === 0 && <p className="text-sm text-muted">Nothing waiting.</p>}
+        <Card title={tr('Coming up')} note={tr('Waiting for their time.')}>
+          {log.data?.upcoming.length === 0 && (
+            <p className="text-sm text-muted">{tr('Nothing waiting.')}</p>
+          )}
           <ul className="divide-y divide-line text-sm">
             {log.data?.upcoming.map((u) => (
               <li key={u.id} className="flex justify-between gap-3 py-2.5">
@@ -631,26 +1002,52 @@ function Log() {
 function FeedbackCard() {
   const f = useQuery({
     queryKey: ['wa-feedback'],
-    queryFn: () => api<{ average: number | null; count: number; rows: { id: string; rating: number; comment: string | null; guest: string | null; phone: string | null; orderNo: number; answeredAt: string }[] }>('/marketing/feedback'),
+    queryFn: () =>
+      api<{
+        average: number | null;
+        count: number;
+        rows: {
+          id: string;
+          rating: number;
+          comment: string | null;
+          guest: string | null;
+          phone: string | null;
+          orderNo: number;
+          answeredAt: string;
+        }[];
+      }>('/marketing/feedback'),
   });
   const stars = (n: number) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
   return (
     <div className="space-y-6">
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Tile label="Average rating" value={f.data?.average ? `${f.data.average.toFixed(1)} ★` : '—'} dark />
-        <Tile label="Answers" value={String(f.data?.count ?? 0)} />
+        <Tile
+          label={tr('Average rating')}
+          value={f.data?.average ? `${f.data.average.toFixed(1)} ★` : '—'}
+          dark
+        />
+        <Tile label={tr('Answers')} value={String(f.data?.count ?? 0)} />
       </dl>
-      <Card title="What guests said" note="From the link in the after-meal message.">
+      <Card title={tr('What guests said')} note={tr('From the link in the after-meal message.')}>
         <Failed error={f.error} />
-        {f.data?.rows.length === 0 && <p className="py-8 text-center text-muted">No answers yet.</p>}
+        {f.data?.rows.length === 0 && (
+          <p className="py-8 text-center text-muted">{tr('No answers yet.')}</p>
+        )}
         <ul className="divide-y divide-line">
           {f.data?.rows.map((r) => (
             <li key={r.id} className="py-3">
               <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className={`text-lg ${r.rating >= 4 ? 'text-amber-500' : r.rating <= 2 ? 'text-red-500' : 'text-stone-500'}`}>{stars(r.rating)}</span>
-                <b>{r.guest ?? 'Guest'}</b>
-                <span className="num text-muted">{r.phone} · order #{r.orderNo}</span>
-                <span className="ml-auto text-xs text-muted">{when(r.answeredAt)}</span>
+                <span
+                  className={`text-lg ${r.rating >= 4 ? 'text-amber-500' : r.rating <= 2 ? 'text-red-500' : 'text-stone-500'}`}
+                >
+                  {stars(r.rating)}
+                </span>
+                <b>{r.guest ?? tr('Guest')}</b>
+                <span className="num text-muted">
+                  {r.phone} {tr('· order #')}
+                  {r.orderNo}
+                </span>
+                <span className="ms-auto text-xs text-muted">{when(r.answeredAt)}</span>
               </div>
               {r.comment && <p className="mt-1 text-[15px]">{r.comment}</p>}
             </li>

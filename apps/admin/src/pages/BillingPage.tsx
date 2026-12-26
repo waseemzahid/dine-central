@@ -16,6 +16,7 @@ import { useSession } from '../lib/session';
 import { Icon } from '../components/icons';
 import { Tabs } from '../components/page';
 import { Field, Modal, btn, inputCls } from '../components/ui';
+import { tr, dateLocale } from '../lib/i18n';
 
 // ───────────────────────── Types (from the API) ─────────────────────────
 
@@ -116,7 +117,7 @@ interface RestaurantInfo {
 
 const localToday = () => new Date().toLocaleDateString('en-CA');
 const time = (d: string) =>
-  new Date(d).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  new Date(d).toLocaleTimeString(dateLocale, { hour: 'numeric', minute: '2-digit' });
 
 /**
  * Billing in the back office (Days 11–15): the day closing report with every shift's cash
@@ -130,9 +131,13 @@ export function BillingPage() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-brand-600">Billing &amp; Payments</p>
+          <p className="text-sm font-semibold text-brand-600">{tr('Billing & Payments')}</p>
           <h1 className="text-3xl font-extrabold tracking-tight">
-            {tab === 'closing' ? 'Day closing' : tab === 'bills' ? 'Bills' : 'Bill settings'}
+            {tab === 'closing'
+              ? tr('Day closing')
+              : tab === 'bills'
+                ? tr('Bills')
+                : tr('Bill settings')}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -142,7 +147,7 @@ export function BillingPage() {
               value={date}
               max={localToday()}
               onChange={(e) => e.target.value && setDate(e.target.value)}
-              aria-label="Day"
+              aria-label={tr('Day')}
               className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold"
             />
           )}
@@ -187,18 +192,18 @@ function DayClosing({ date }: { date: string }) {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          label="Net sales"
+          label={tr('Net sales')}
           value={money(d.bills.total)}
           sub={`${d.bills.bills} bills paid, ${d.bills.guests} guests, ${money(d.bills.averageTicket)} on average`}
           accent
         />
         <Stat
-          label="Money received"
+          label={tr('Money received')}
           value={money(received)}
           sub={tips ? `after refunds, plus ${money(tips)} in tips` : 'all modes, after refunds'}
         />
         <Stat
-          label="Cash variance"
+          label={tr('Cash variance')}
           value={`${d.variance > 0 ? '+' : ''}${money(d.variance)}`}
           sub={
             closed.length
@@ -208,77 +213,81 @@ function DayClosing({ date }: { date: string }) {
           tone={d.variance < 0 ? 'bad' : d.variance > 0 ? 'warn' : 'good'}
         />
         <Stat
-          label="Still open"
+          label={tr('Still open')}
           value={money(d.bills.unpaidTotal)}
           sub={`${d.bills.unpaidBills} unpaid bills · ${d.bills.openOrders} open orders`}
         />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Sales by mode">
+        <Card title={tr('Sales by mode')}>
           <table className="num w-full text-sm">
-            <thead className="text-left text-xs text-muted">
+            <thead className="text-start text-xs text-muted">
               <tr>
-                <th className="pb-2 font-semibold">Mode</th>
-                <th className="hidden pb-2 text-right font-semibold sm:table-cell">Payments</th>
-                <th className="hidden pb-2 text-right font-semibold sm:table-cell">Received</th>
-                <th className="pb-2 text-right font-semibold">Refunds</th>
-                <th className="pb-2 text-right font-semibold">Net</th>
+                <th className="pb-2 font-semibold">{tr('Mode')}</th>
+                <th className="hidden pb-2 text-end font-semibold sm:table-cell">
+                  {tr('Payments')}
+                </th>
+                <th className="hidden pb-2 text-end font-semibold sm:table-cell">
+                  {tr('Received')}
+                </th>
+                <th className="pb-2 text-end font-semibold">{tr('Refunds')}</th>
+                <th className="pb-2 text-end font-semibold">{tr('Net')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {d.modes.map((m) => (
                 <tr key={m.method}>
-                  <td className="py-2 font-semibold">{PAYMENT_METHOD_LABEL[m.method]}</td>
-                  <td className="hidden py-2 text-right sm:table-cell">{m.count}</td>
-                  <td className="hidden py-2 text-right sm:table-cell">{money(m.received)}</td>
-                  <td className="py-2 text-right text-red-600">
+                  <td className="py-2 font-semibold">{tr(PAYMENT_METHOD_LABEL[m.method])}</td>
+                  <td className="hidden py-2 text-end sm:table-cell">{m.count}</td>
+                  <td className="hidden py-2 text-end sm:table-cell">{money(m.received)}</td>
+                  <td className="py-2 text-end text-red-600">
                     {m.refunded ? `− ${money(m.refunded)}` : ''}
                   </td>
-                  <td className="py-2 text-right font-bold">{money(m.net)}</td>
+                  <td className="py-2 text-end font-bold">{money(m.net)}</td>
                 </tr>
               ))}
               <tr className="font-extrabold">
-                <td className="pt-3">Total</td>
+                <td className="pt-3">{tr('Total')}</td>
                 <td className="hidden sm:table-cell" />
                 <td className="hidden sm:table-cell" />
                 <td />
-                <td className="pt-3 text-right">{money(received)}</td>
+                <td className="pt-3 text-end">{money(received)}</td>
               </tr>
             </tbody>
           </table>
         </Card>
 
-        <Card title="What was sold">
+        <Card title={tr('What was sold')}>
           <dl className="num space-y-2 text-sm">
-            <Line label="Gross (menu prices)" value={money(d.bills.subtotal)} />
-            <Line label="Discounts" value={`− ${money(d.bills.discount)}`} />
-            <Line label="Service charge" value={money(d.bills.serviceCharge)} />
-            <Line label="Tax collected" value={money(d.bills.tax)} />
-            <Line label="Delivery charges" value={money(d.bills.deliveryCharge)} />
+            <Line label={tr('Gross (menu prices)')} value={money(d.bills.subtotal)} />
+            <Line label={tr('Discounts')} value={`− ${money(d.bills.discount)}`} />
+            <Line label={tr('Service charge')} value={money(d.bills.serviceCharge)} />
+            <Line label={tr('Tax collected')} value={money(d.bills.tax)} />
+            <Line label={tr('Delivery charges')} value={money(d.bills.deliveryCharge)} />
             <div className="flex justify-between border-t border-dashed border-line pt-2 text-base font-extrabold">
-              <dt>Net sales</dt>
+              <dt>{tr('Net sales')}</dt>
               <dd>{money(d.bills.total)}</dd>
             </div>
           </dl>
         </Card>
       </div>
 
-      <Card title="Cash drawer shifts">
+      <Card title={tr('Cash drawer shifts')}>
         {d.shifts.length === 0 ? (
-          <p className="py-6 text-center text-muted">No shift was opened on this day.</p>
+          <p className="py-6 text-center text-muted">{tr('No shift was opened on this day.')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="num w-full min-w-[760px] text-sm">
-              <thead className="text-left text-xs text-muted">
+              <thead className="text-start text-xs text-muted">
                 <tr>
-                  <th className="pb-2 font-semibold">Shift</th>
-                  <th className="pb-2 text-right font-semibold">Float</th>
-                  <th className="pb-2 text-right font-semibold">Cash sales</th>
-                  <th className="pb-2 text-right font-semibold">In / out</th>
-                  <th className="pb-2 text-right font-semibold">Expected</th>
-                  <th className="pb-2 text-right font-semibold">Counted</th>
-                  <th className="pb-2 text-right font-semibold">Variance</th>
+                  <th className="pb-2 font-semibold">{tr('Shift')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Float')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Cash sales')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('In / out')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Expected')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Counted')}</th>
+                  <th className="pb-2 text-end font-semibold">{tr('Variance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -286,7 +295,7 @@ function DayClosing({ date }: { date: string }) {
                   <tr key={s.id}>
                     <td className="py-3">
                       <span className="block font-semibold">
-                        {time(s.openedAt)} – {s.closedAt ? time(s.closedAt) : 'open'}
+                        {time(s.openedAt)} – {s.closedAt ? time(s.closedAt) : tr('open')}
                       </span>
                       <span className="text-xs text-muted">
                         {s.openedBy}
@@ -298,27 +307,30 @@ function DayClosing({ date }: { date: string }) {
                           key={r.riderId}
                           className="block text-xs font-semibold text-amber-800"
                         >
-                          {r.name} {s.status === 'OPEN' ? 'holds' : 'still held'} {money(r.held)}
+                          {r.name} {s.status === 'OPEN' ? tr('holds') : tr('still held')}{' '}
+                          {money(r.held)}
                         </span>
                       ))}
                     </td>
-                    <td className="py-3 text-right">{money(s.cash.float)}</td>
-                    <td className="py-3 text-right">{money(s.cash.sales - s.cash.refunds)}</td>
-                    <td className="py-3 text-right text-xs">
+                    <td className="py-3 text-end">{money(s.cash.float)}</td>
+                    <td className="py-3 text-end">{money(s.cash.sales - s.cash.refunds)}</td>
+                    <td className="py-3 text-end text-xs">
                       +{money(s.cash.payIns)}
                       <br />−{money(s.cash.payOuts)}
                       {s.cash.tips > 0 && (
-                        <span className="block text-muted">{money(s.cash.tips)} tips</span>
+                        <span className="block text-muted">
+                          {money(s.cash.tips)} {tr('tips')}
+                        </span>
                       )}
                     </td>
-                    <td className="py-3 text-right font-semibold">{money(s.cash.expected)}</td>
-                    <td className="py-3 text-right font-semibold">
+                    <td className="py-3 text-end font-semibold">{money(s.cash.expected)}</td>
+                    <td className="py-3 text-end font-semibold">
                       {s.cash.counted === null ? '—' : money(s.cash.counted)}
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="py-3 text-end">
                       {s.cash.variance === null ? (
                         <span className="rounded-full bg-sand px-2 py-1 text-xs font-bold text-muted">
-                          Open
+                          {tr('Open')}
                         </span>
                       ) : (
                         <Variance value={s.cash.variance} money={money} />
@@ -345,7 +357,7 @@ function Variance({ value, money }: { value: number; money: (p: number) => strin
   return (
     <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${cls}`}>
       {value === 0
-        ? 'Matches'
+        ? tr('Matches')
         : `${value > 0 ? '+' : '−'}${money(Math.abs(value))} ${value < 0 ? 'short' : 'over'}`}
     </span>
   );
@@ -363,22 +375,22 @@ function BillsList({ date }: { date: string }) {
   const rows = q.data?.invoices ?? [];
 
   return (
-    <Card title={`${rows.length} bill${rows.length === 1 ? '' : 's'}`}>
+    <Card title={tr('{0} bill{1}', [rows.length, rows.length === 1 ? '' : 's'])}>
       {q.isLoading ? (
         <div className="h-40 animate-pulse rounded-2xl bg-sand" />
       ) : rows.length === 0 ? (
-        <p className="py-6 text-center text-muted">No bills on this day.</p>
+        <p className="py-6 text-center text-muted">{tr('No bills on this day.')}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="num w-full min-w-[720px] text-sm">
-            <thead className="text-left text-xs text-muted">
+            <thead className="text-start text-xs text-muted">
               <tr>
-                <th className="pb-2 font-semibold">Bill</th>
-                <th className="pb-2 font-semibold">Time</th>
-                <th className="pb-2 font-semibold">Order</th>
-                <th className="pb-2 font-semibold">Paid by</th>
-                <th className="pb-2 font-semibold">Status</th>
-                <th className="pb-2 text-right font-semibold">Total</th>
+                <th className="pb-2 font-semibold">{tr('Bill')}</th>
+                <th className="pb-2 font-semibold">{tr('Time')}</th>
+                <th className="pb-2 font-semibold">{tr('Order')}</th>
+                <th className="pb-2 font-semibold">{tr('Paid by')}</th>
+                <th className="pb-2 font-semibold">{tr('Status')}</th>
+                <th className="pb-2 text-end font-semibold">{tr('Total')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -393,10 +405,10 @@ function BillsList({ date }: { date: string }) {
                   <td className="py-2.5">
                     #{b.orderNo} ·{' '}
                     {b.orderType === 'DINE_IN'
-                      ? `Table ${b.table}`
+                      ? tr('Table {0}', [b.table])
                       : b.orderType === 'TAKEAWAY'
-                        ? 'Takeaway'
-                        : 'Delivery'}
+                        ? tr('Takeaway')
+                        : tr('Delivery')}
                   </td>
                   <td className="py-2.5">
                     {b.methods.map((m) => PAYMENT_METHOD_LABEL[m]).join(' + ') || '—'}
@@ -405,7 +417,7 @@ function BillsList({ date }: { date: string }) {
                     <BillStatus row={b} />
                   </td>
                   <td
-                    className={`py-2.5 text-right font-bold ${b.status === 'CANCELLED' ? 'text-stone-400 line-through' : ''}`}
+                    className={`py-2.5 text-end font-bold ${b.status === 'CANCELLED' ? 'text-stone-400 line-through' : ''}`}
                   >
                     {money(b.total)}
                   </td>
@@ -477,8 +489,8 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const b = q.data;
   return (
     <Modal
-      title={b ? `Bill ${b.number}` : 'Bill'}
-      subtitle={b ? `Billed by ${b.billedBy}` : undefined}
+      title={b ? tr('Bill {0}', [b.number]) : tr('Bill')}
+      subtitle={b ? tr('Billed by {0}', [b.billedBy]) : undefined}
       onClose={onClose}
     >
       {!b ? (
@@ -497,15 +509,19 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
             ))}
           </ul>
           <dl className="mt-3 space-y-1 border-t border-dashed border-line pt-3">
-            <Line label="Subtotal" value={money(b.subtotal)} />
+            <Line label={tr('Subtotal')} value={money(b.subtotal)} />
             {b.discount > 0 && (
-              <Line label={b.discountLabel ?? 'Discount'} value={`− ${money(b.discount)}`} />
+              <Line label={b.discountLabel ?? tr('Discount')} value={`− ${money(b.discount)}`} />
             )}
-            {b.serviceCharge > 0 && <Line label="Service charge" value={money(b.serviceCharge)} />}
+            {b.serviceCharge > 0 && (
+              <Line label={tr('Service charge')} value={money(b.serviceCharge)} />
+            )}
             <Line label={b.taxLabel} value={money(b.tax)} />
-            {b.deliveryCharge > 0 && <Line label="Delivery" value={money(b.deliveryCharge)} />}
+            {b.deliveryCharge > 0 && (
+              <Line label={tr('Delivery')} value={money(b.deliveryCharge)} />
+            )}
             <div className="flex justify-between text-base font-extrabold">
-              <dt>Total</dt>
+              <dt>{tr('Total')}</dt>
               <dd>{money(b.total)}</dd>
             </div>
           </dl>
@@ -514,9 +530,9 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
               {b.payments.map((p) => (
                 <li key={p.id} className="flex justify-between rounded-xl bg-cream px-3 py-2">
                   <span>
-                    {p.kind === 'REFUND' ? 'Refund · ' : ''}
-                    {PAYMENT_METHOD_LABEL[p.method]} · {p.takenBy}
-                    {p.approvedBy ? ` (approved by ${p.approvedBy})` : ''}
+                    {p.kind === 'REFUND' ? tr('Refund · ') : ''}
+                    {tr(PAYMENT_METHOD_LABEL[p.method])} · {p.takenBy}
+                    {p.approvedBy ? tr(' (approved by {0})', [p.approvedBy]) : ''}
                     {p.reason ? ` · ${p.reason}` : ''}
                   </span>
                   <span className={`font-bold ${p.kind === 'REFUND' ? 'text-red-600' : ''}`}>
@@ -529,7 +545,7 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           {b.status === 'CANCELLED' && (
             <p className="mt-4 rounded-xl bg-red-50 p-3 text-red-800">
-              Reopened by {b.cancelledBy}: {b.cancelReason}
+              {tr('Reopened by')} {b.cancelledBy}: {b.cancelReason}
             </p>
           )}
           <a
@@ -538,7 +554,7 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
             rel="noreferrer"
             className={`${btn.secondary} mt-5`}
           >
-            <Icon name="external" size={16} /> Open the PDF receipt
+            <Icon name="external" size={16} /> {tr('Open the PDF receipt')}
           </a>
         </div>
       )}
@@ -640,7 +656,10 @@ function ReceiptForm(props: {
           serviceChargeBp: rupeesToPaisa(f.serviceCharge || '0'),
           pricesIncludeTax: f.pricesIncludeTax,
         });
-      setMsg({ ok: true, text: 'Saved. New bills use these settings; printed ones keep theirs.' });
+      setMsg({
+        ok: true,
+        text: tr('Saved. New bills use these settings; printed ones keep theirs.'),
+      });
       props.onSaved();
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -651,21 +670,21 @@ function ReceiptForm(props: {
 
   const ownerOnly = !props.isOwner;
   return (
-    <Card title="Receipt and tax">
+    <Card title={tr('Receipt and tax')}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Restaurant name">
+        <Field label={tr('Restaurant name')}>
           <input value={f.name} onChange={set('name')} className={inputCls} />
         </Field>
-        <Field label="Phone">
+        <Field label={tr('Phone')}>
           <input value={f.phone} onChange={set('phone')} className={inputCls} />
         </Field>
-        <Field label="Address">
+        <Field label={tr('Address')}>
           <input value={f.address} onChange={set('address')} className={inputCls} />
         </Field>
-        <Field label="City">
+        <Field label={tr('City')}>
           <input value={f.city} onChange={set('city')} className={inputCls} />
         </Field>
-        <Field label="VAT number" hint="printed on every receipt">
+        <Field label={tr('VAT number')} hint={tr('printed on every receipt')}>
           <input
             value={f.taxNumber}
             onChange={set('taxNumber')}
@@ -673,7 +692,7 @@ function ReceiptForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Bill number prefix" hint={`next bill: ${f.invoicePrefix}000…`}>
+        <Field label={tr('Bill number prefix')} hint={tr('next bill: {0}000…', [f.invoicePrefix])}>
           <input
             value={f.invoicePrefix}
             onChange={set('invoicePrefix')}
@@ -681,7 +700,7 @@ function ReceiptForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Tax name">
+        <Field label={tr('Tax name')}>
           <input
             value={f.taxLabel}
             onChange={set('taxLabel')}
@@ -689,7 +708,7 @@ function ReceiptForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Tax rate %">
+        <Field label={tr('Tax rate %')}>
           <input
             value={f.taxRate}
             onChange={set('taxRate')}
@@ -698,7 +717,7 @@ function ReceiptForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Service charge %" hint="dine-in only">
+        <Field label={tr('Service charge %')} hint={tr('dine-in only')}>
           <input
             value={f.serviceCharge}
             onChange={set('serviceCharge')}
@@ -715,9 +734,9 @@ function ReceiptForm(props: {
             onChange={(e) => setF({ ...f, pricesIncludeTax: e.target.checked })}
             className="size-4 accent-brand-600"
           />
-          Menu prices already include tax
+          {tr('Menu prices already include tax')}
         </label>
-        <Field label="Top of the receipt" hint="optional">
+        <Field label={tr('Top of the receipt')} hint={tr('optional')}>
           <textarea
             value={f.receiptHeader}
             onChange={set('receiptHeader')}
@@ -726,7 +745,7 @@ function ReceiptForm(props: {
             className={inputCls}
           />
         </Field>
-        <Field label="Bottom of the receipt" hint="e.g. a thank-you note">
+        <Field label={tr('Bottom of the receipt')} hint={tr('e.g. a thank-you note')}>
           <textarea
             value={f.receiptFooter}
             onChange={set('receiptFooter')}
@@ -737,11 +756,13 @@ function ReceiptForm(props: {
         </Field>
       </div>
       {ownerOnly && (
-        <p className="mt-3 text-sm text-muted">Only the owner can change tax and receipt text.</p>
+        <p className="mt-3 text-sm text-muted">
+          {tr('Only the owner can change tax and receipt text.')}
+        </p>
       )}
       <div className="mt-5 flex items-center gap-4">
         <button onClick={save} disabled={busy} className={btn.primary}>
-          {busy ? 'Saving…' : 'Save'}
+          {busy ? tr('Saving…') : tr('Save')}
         </button>
         {msg && (
           <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>
@@ -773,13 +794,13 @@ function LogoCard(props: { info: RestaurantInfo; onSaved: () => void }) {
     }
   }
   return (
-    <Card title="Receipt logo">
+    <Card title={tr('Receipt logo')}>
       <div className="flex items-center gap-5">
         <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-cream">
           {props.info.logoUrl ? (
             <img
               src={props.info.logoUrl}
-              alt="Logo"
+              alt={tr('Logo')}
               className="max-h-full max-w-full object-contain"
             />
           ) : (
@@ -789,7 +810,7 @@ function LogoCard(props: { info: RestaurantInfo; onSaved: () => void }) {
         <div className="space-y-2">
           <label className={`${btn.secondary} cursor-pointer`}>
             <Icon name="image" size={16} />{' '}
-            {busy ? 'Uploading…' : props.info.logoUrl ? 'Change logo' : 'Upload logo'}
+            {busy ? tr('Uploading…') : props.info.logoUrl ? tr('Change logo') : tr('Upload logo')}
             <input
               type="file"
               accept="image/png,image/jpeg"
@@ -805,11 +826,11 @@ function LogoCard(props: { info: RestaurantInfo; onSaved: () => void }) {
               }}
               className="block text-sm font-semibold text-red-600"
             >
-              Remove
+              {tr('Remove')}
             </button>
           )}
           <p className="text-xs text-muted">
-            PNG or JPG, black on white prints best on 80 mm paper.
+            {tr('PNG or JPG, black on white prints best on 80 mm paper.')}
           </p>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
@@ -835,7 +856,7 @@ function PaymentMethodsCard(props: { stored: string[]; isOwner: boolean; onSaved
     setMsg(null);
     try {
       await patch('/settings', { paymentMethods: PAYMENT_METHODS.filter((m) => on.has(m)) });
-      setMsg({ ok: true, text: 'Saved. Tills show the new list within a minute.' });
+      setMsg({ ok: true, text: tr('Saved. Tills show the new list within a minute.') });
       props.onSaved();
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -844,10 +865,11 @@ function PaymentMethodsCard(props: { stored: string[]; isOwner: boolean; onSaved
     }
   }
   return (
-    <Card title="Payment methods">
+    <Card title={tr('Payment methods')}>
       <p className="text-sm text-muted">
-        What the till offers when a guest pays. Wallets are counted on their own in the day closing
-        and reports, even when they go through your card machine.
+        {tr(
+          'What the till offers when a guest pays. Wallets are counted on their own in the day closing and reports, even when they go through your card machine.',
+        )}
       </p>
       <ul className="mt-4 divide-y divide-line">
         {PAYMENT_METHODS.map((m) => (
@@ -861,10 +883,10 @@ function PaymentMethodsCard(props: { stored: string[]; isOwner: boolean; onSaved
                 onChange={() => toggle(m)}
               />
               <span>
-                <span className="block text-sm font-semibold">{PAYMENT_METHOD_LABEL[m]}</span>
+                <span className="block text-sm font-semibold">{tr(PAYMENT_METHOD_LABEL[m])}</span>
                 <span className="block text-xs text-muted">
                   {m === 'CASH'
-                    ? 'Always on: the cash drawer is counted against it'
+                    ? tr('Always on: the cash drawer is counted against it')
                     : PAYMENT_METHOD_HINT[m]}
                 </span>
               </span>
@@ -875,14 +897,14 @@ function PaymentMethodsCard(props: { stored: string[]; isOwner: boolean; onSaved
       {props.isOwner ? (
         <div className="mt-4 flex items-center gap-4">
           <button onClick={save} disabled={busy} className={btn.primary}>
-            {busy ? 'Saving…' : 'Save payment methods'}
+            {busy ? tr('Saving…') : tr('Save payment methods')}
           </button>
           {msg && (
             <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>
           )}
         </div>
       ) : (
-        <p className="mt-3 text-sm text-muted">Only the owner can change these.</p>
+        <p className="mt-3 text-sm text-muted">{tr('Only the owner can change these.')}</p>
       )}
     </Card>
   );
@@ -898,19 +920,20 @@ function ApprovalPinCard() {
       await api('/staff/me/pin', { method: 'PUT', body: JSON.stringify({ pin, password }) });
       setPin('');
       setPassword('');
-      setMsg({ ok: true, text: 'Your approval PIN is set.' });
+      setMsg({ ok: true, text: tr('Your approval PIN is set.') });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     }
   }
   return (
-    <Card title="Your approval PIN">
+    <Card title={tr('Your approval PIN')}>
       <p className="text-sm text-muted">
-        When a cashier or waiter gives a discount, reopens a bill or refunds, you approve it by
-        typing this PIN on their till. It does not sign anyone in.
+        {tr(
+          'When a cashier or waiter gives a discount, reopens a bill or refunds, you approve it by typing this PIN on their till. It does not sign anyone in.',
+        )}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="New 4-digit PIN">
+        <Field label={tr('New 4-digit PIN')}>
           <input
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -920,7 +943,7 @@ function ApprovalPinCard() {
             className={inputCls}
           />
         </Field>
-        <Field label="Your password">
+        <Field label={tr('Your password')}>
           <input
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -932,7 +955,7 @@ function ApprovalPinCard() {
       </div>
       <div className="mt-4 flex items-center gap-4">
         <button onClick={save} disabled={pin.length !== 4 || !password} className={btn.primary}>
-          Set PIN
+          {tr('Set PIN')}
         </button>
         {msg && (
           <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>
@@ -975,7 +998,7 @@ function Stat(props: {
       <p
         className={`text-xs font-semibold tracking-wider uppercase ${props.accent ? 'text-stone-400' : 'text-muted'}`}
       >
-        {props.label}
+        {tr(props.label)}
       </p>
       <p className={`num mt-1 text-3xl font-extrabold tracking-tight ${tone}`}>{props.value}</p>
       <p className={`mt-1 text-sm ${props.accent ? 'text-stone-300' : 'text-muted'}`}>

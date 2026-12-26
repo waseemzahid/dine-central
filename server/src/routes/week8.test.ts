@@ -79,10 +79,18 @@ describe('plans, trial and the super admin (Day 36)', () => {
     plans = (await call(r.token, 'get', '/subscription')).body.plans;
   });
 
-  it('a new restaurant has 14 days with everything open', async () => {
+  it('a new restaurant has a month with everything open', async () => {
     const a = await access();
-    expect(a).toMatchObject({ state: 'TRIAL', canOrder: true, daysLeft: 14 });
-    expect(a.features).toEqual(['inventory', 'loyalty', 'whatsapp', 'analytics']);
+    expect(a).toMatchObject({ state: 'TRIAL', canOrder: true, daysLeft: 30 });
+    expect(a.features).toEqual([
+      'inventory',
+      'loyalty',
+      'whatsapp',
+      'analytics',
+      'socialPlanner',
+      'multiLocation',
+      'multiLanguage',
+    ]);
     const o = await call(r.token, 'post', '/orders', {
       type: 'DINE_IN',
       tableId: table,

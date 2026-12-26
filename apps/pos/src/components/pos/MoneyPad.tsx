@@ -1,4 +1,5 @@
 import { rupeesToPaisa } from '@dine/shared';
+import { tr } from '../../lib/i18n';
 
 /** Rupees as typed ("1250.5") to paisa, or null while it is not a number yet. */
 export function typedPaisa(text: string): number | null {
@@ -42,7 +43,7 @@ export function MoneyPad(props: {
                 props.value === q.value ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700'
               }`}
             >
-              {q.label}
+              {tr(q.label)}
             </button>
           ))}
         </div>
@@ -53,7 +54,7 @@ export function MoneyPad(props: {
             key={k}
             type="button"
             onClick={() => press(k)}
-            aria-label={k === '⌫' ? 'Delete' : k}
+            aria-label={k === '⌫' ? tr('Delete') : k}
             className="min-h-12 rounded-2xl bg-sand text-xl font-semibold transition active:scale-95 active:bg-brand-100"
           >
             {k}

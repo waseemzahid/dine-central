@@ -7,6 +7,7 @@ import { Field, btn, inputCls } from '../components/ui';
 import { api, patch, post } from '../lib/api';
 import { toRupeesText, useMoney } from '../lib/menuData';
 import { useSession } from '../lib/session';
+import { tr } from '../lib/i18n';
 
 interface BoardOrder {
   id: string;
@@ -63,8 +64,8 @@ export function DeliveryPage() {
 
   return (
     <div>
-      <p className="text-sm font-semibold text-brand-600">Delivery</p>
-      <h1 className="text-3xl font-extrabold tracking-tight">Riders and deliveries</h1>
+      <p className="text-sm font-semibold text-brand-600">{tr('Delivery')}</p>
+      <h1 className="text-3xl font-extrabold tracking-tight">{tr('Riders and deliveries')}</h1>
       {board.error && (
         <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
           {(board.error as Error).message}
@@ -72,19 +73,22 @@ export function DeliveryPage() {
       )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <Stat label="Deliveries today" value={String(deliveries.length)} />
-        <Stat label="Order to door, on average" value={average === null ? '—' : `${average} min`} />
+        <Stat label={tr('Deliveries today')} value={String(deliveries.length)} />
         <Stat
-          label="Cash with riders now"
+          label={tr('Order to door, on average')}
+          value={average === null ? '—' : `${average} min`}
+        />
+        <Stat
+          label={tr('Cash with riders now')}
           value={money(riders.reduce((a, r) => a + r.held, 0))}
           warn={riders.some((r) => r.held > 0)}
         />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <Card title="Riders">
+        <Card title={tr('Riders')}>
           {riders.length === 0 ? (
-            <p className="text-sm text-muted">No riders yet. Add the first one below.</p>
+            <p className="text-sm text-muted">{tr('No riders yet. Add the first one below.')}</p>
           ) : (
             <ul className="divide-y divide-line">
               {riders.map((r) => (
@@ -95,13 +99,14 @@ export function DeliveryPage() {
                   <span className="flex-1">
                     <b className="block text-base">{r.name}</b>
                     <span className="num text-muted">
-                      {r.phone ?? 'No phone'} · {r.out ? `${r.out} on the way` : 'in the house'}
+                      {r.phone ?? tr('No phone')} ·{' '}
+                      {r.out ? tr('{0} on the way', [r.out]) : tr('in the house')}
                     </span>
                   </span>
-                  <span className="num text-right">
+                  <span className="num text-end">
                     <b className={r.held ? 'text-amber-800' : 'text-muted'}>{money(r.held)}</b>
                     <span className="block text-xs text-muted">
-                      {r.held ? `from ${r.heldOrders} orders` : 'no cash'}
+                      {r.held ? tr('from {0} orders', [r.heldOrders]) : tr('no cash')}
                     </span>
                   </span>
                 </li>
@@ -114,22 +119,22 @@ export function DeliveryPage() {
       </div>
 
       <div className="mt-6">
-        <Card title="Today's deliveries">
+        <Card title={tr("Today's deliveries")}>
           {deliveries.length === 0 ? (
-            <p className="py-6 text-center text-muted">None yet today.</p>
+            <p className="py-6 text-center text-muted">{tr('None yet today.')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="num w-full min-w-[820px] text-sm">
-                <thead className="text-left text-xs text-muted">
+                <thead className="text-start text-xs text-muted">
                   <tr>
-                    <th className="pb-2 font-semibold">Order</th>
-                    <th className="pb-2 font-semibold">Guest</th>
-                    <th className="pb-2 font-semibold">Rider</th>
-                    <th className="pb-2 font-semibold">Ordered</th>
-                    <th className="pb-2 font-semibold">Left</th>
-                    <th className="pb-2 font-semibold">Delivered</th>
-                    <th className="pb-2 font-semibold">Where it is</th>
-                    <th className="pb-2 text-right font-semibold">Total</th>
+                    <th className="pb-2 font-semibold">{tr('Order')}</th>
+                    <th className="pb-2 font-semibold">{tr('Guest')}</th>
+                    <th className="pb-2 font-semibold">{tr('Rider')}</th>
+                    <th className="pb-2 font-semibold">{tr('Ordered')}</th>
+                    <th className="pb-2 font-semibold">{tr('Left')}</th>
+                    <th className="pb-2 font-semibold">{tr('Delivered')}</th>
+                    <th className="pb-2 font-semibold">{tr('Where it is')}</th>
+                    <th className="pb-2 text-end font-semibold">{tr('Total')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -137,7 +142,7 @@ export function DeliveryPage() {
                     <tr key={o.id}>
                       <td className="py-2.5 font-bold">#{o.orderNo}</td>
                       <td className="max-w-64 py-2.5">
-                        {o.customerName ?? 'Guest'}
+                        {o.customerName ?? tr('Guest')}
                         <span className="block truncate text-xs text-muted">
                           {o.customerAddress}
                         </span>
@@ -147,7 +152,10 @@ export function DeliveryPage() {
                       <td className="py-2.5">{o.dispatchedAt ? time(o.dispatchedAt) : '—'}</td>
                       <td className="py-2.5">
                         {o.deliveredAt
-                          ? `${time(o.deliveredAt)} (${minutes(o.createdAt, o.deliveredAt)} min)`
+                          ? tr('{0} ({1} min)', [
+                              time(o.deliveredAt),
+                              minutes(o.createdAt, o.deliveredAt),
+                            ])
                           : '—'}
                       </td>
                       <td className="py-2.5">
@@ -157,7 +165,7 @@ export function DeliveryPage() {
                           {STAGE[o.stage][0]}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right font-bold">{money(o.total)}</td>
+                      <td className="py-2.5 text-end font-bold">{money(o.total)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -180,7 +188,10 @@ function AddRider() {
     setBusy(true);
     try {
       await post('/staff', { ...f, phone: f.phone || undefined, role: 'RIDER' });
-      setMsg({ ok: true, text: `${f.name} can sign in with their PIN to see their deliveries.` });
+      setMsg({
+        ok: true,
+        text: tr('{0} can sign in with their PIN to see their deliveries.', [f.name]),
+      });
       setF({ name: '', phone: '', pin: '' });
       void qc.invalidateQueries({ queryKey: ['delivery-board'] });
     } catch (err) {
@@ -192,15 +203,15 @@ function AddRider() {
   return (
     <form onSubmit={add} className="mt-4 border-t border-line pt-4">
       <div className="grid gap-3 sm:grid-cols-[1.3fr_1.2fr_0.8fr_auto] sm:items-end">
-        <Field label="New rider">
+        <Field label={tr('New rider')}>
           <input
             value={f.name}
             onChange={(e) => setF({ ...f, name: e.target.value })}
-            placeholder="Name"
+            placeholder={tr('Name')}
             className={inputCls}
           />
         </Field>
-        <Field label="Mobile">
+        <Field label={tr('Mobile')}>
           <input
             value={f.phone}
             onChange={(e) => setF({ ...f, phone: e.target.value })}
@@ -209,7 +220,7 @@ function AddRider() {
             className={inputCls}
           />
         </Field>
-        <Field label="4-digit PIN">
+        <Field label={tr('4-digit PIN')}>
           <input
             value={f.pin}
             onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, '').slice(0, 4) })}
@@ -222,7 +233,7 @@ function AddRider() {
           disabled={busy || f.name.trim().length < 2 || f.pin.length !== 4}
           className={btn.primary}
         >
-          Add
+          {tr('Add')}
         </button>
       </div>
       {msg && (
@@ -248,20 +259,21 @@ function ChargeCard() {
     try {
       await patch('/settings', { deliveryChargePaisa: rupeesToPaisa(text || '0') });
       setText(null);
-      setMsg({ ok: true, text: 'Saved. New deliveries use it.' });
+      setMsg({ ok: true, text: tr('Saved. New deliveries use it.') });
       void qc.invalidateQueries({ queryKey: ['delivery-charge'] });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     }
   }
   return (
-    <Card title="Delivery charge">
+    <Card title={tr('Delivery charge')}>
       <p className="text-sm text-muted">
-        Added to every delivery, and the till can change it on an order. No VAT or discount is
-        worked out on it.
+        {tr(
+          'Added to every delivery, and the till can change it on an order. No VAT or discount is worked out on it.',
+        )}
       </p>
       <div className="mt-4 flex items-end gap-3">
-        <Field label="Usual charge">
+        <Field label={tr('Usual charge')}>
           <input
             value={text ?? now}
             disabled={!isOwner}
@@ -278,10 +290,10 @@ function ChargeCard() {
           disabled={!isOwner || text === null || text === now}
           className={btn.primary}
         >
-          Save
+          {tr('Save')}
         </button>
       </div>
-      {!isOwner && <p className="mt-2 text-sm text-muted">Only the owner can change it.</p>}
+      {!isOwner && <p className="mt-2 text-sm text-muted">{tr('Only the owner can change it.')}</p>}
       {msg && (
         <p role="status" className={`mt-2 text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>
           {msg.text}

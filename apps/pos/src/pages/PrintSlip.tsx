@@ -70,7 +70,7 @@ export function Pair(props: {
       className={`flex justify-between gap-2 ${props.strong ? 'font-bold' : ''} ${props.big ? 'text-[16px] font-black' : ''}`}
     >
       <span>{props.left}</span>
-      <span className="shrink-0 text-right">{props.right}</span>
+      <span className="shrink-0 text-end">{props.right}</span>
     </div>
   );
 }

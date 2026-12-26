@@ -35,6 +35,7 @@ const paths = {
   note: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  download: 'M12 4v12M7 11l5 5 5-5M4 16v4h16v-4',
   percent:
     'M19 5 5 19M6.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM17.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   chef: 'M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 9.18 0A4 4 0 0 1 18 13.87V21H6zM6 17h12',
@@ -80,6 +81,16 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
+/** Arrows point the way the page reads, so they turn round in Arabic and Urdu. */
+const FLIP = new Set<string>([
+  'chevronLeft',
+  'chevronRight',
+  'arrowLeft',
+  'arrowRight',
+  'send',
+  'logout',
+]);
+
 export function Icon({
   name,
   size = 20,
@@ -97,6 +108,7 @@ export function Icon({
       strokeLinejoin="round"
       aria-hidden
       {...props}
+      className={FLIP.has(name) ? `rtl:-scale-x-100 ${props.className ?? ''}` : props.className}
     >
       <path d={paths[name]} />
     </svg>

@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Logo } from '../components/Logo';
+import { setLanguagesAllowed, tr } from '../lib/i18n';
+import { LanguagePicker } from '../components/LanguagePicker';
 
 /** The frame every guest page sits in: narrow like a phone, the deck's cream and ember. */
 export function Shell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
@@ -9,19 +11,28 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
     >
       {children}
       <p className="flex items-center justify-center gap-2 px-6 pt-10 pb-8 text-xs text-muted">
-        Powered by <Logo className="h-6" />
+        {tr('Powered by')} <Logo className="h-6" />
       </p>
     </div>
   );
 }
 
-export function Brand(props: { name: string; logoUrl?: string | null; sub?: ReactNode }) {
+export function Brand(props: {
+  name: string;
+  logoUrl?: string | null;
+  sub?: ReactNode;
+  /** Whether this restaurant offers other languages; left out, the last answer stands. */
+  languages?: boolean;
+}) {
   useEffect(() => {
     document.title = props.name;
   }, [props.name]);
+  useEffect(() => {
+    if (props.languages !== undefined) setLanguagesAllowed(props.languages);
+  }, [props.languages]);
   return (
     <header className="relative overflow-hidden rounded-b-[32px] bg-espresso px-6 pt-8 pb-7 text-white">
-      <div className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-brand-600/35 blur-3xl" />
+      <div className="pointer-events-none absolute -top-24 -end-20 size-64 rounded-full bg-brand-600/35 blur-3xl" />
       <div className="relative flex items-center gap-3">
         {props.logoUrl ? (
           <img
@@ -36,8 +47,9 @@ export function Brand(props: { name: string; logoUrl?: string | null; sub?: Reac
         )}
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-extrabold tracking-tight">{props.name}</h1>
-          {props.sub && <div className="text-sm text-stone-300">{props.sub}</div>}
+          {props.sub && <div className="text-sm text-stone-300">{tr(props.sub)}</div>}
         </div>
+        <LanguagePicker allowed={props.languages} dark className="ms-auto shrink-0" />
       </div>
     </header>
   );
@@ -72,10 +84,12 @@ export function Sheet(props: {
         className="flex max-h-[90dvh] w-full max-w-md animate-rise flex-col overflow-hidden rounded-t-[28px] bg-white shadow-lift"
       >
         <header className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="min-w-0 flex-1 text-lg font-extrabold tracking-tight">{props.title}</h2>
+          <h2 className="min-w-0 flex-1 text-lg font-extrabold tracking-tight">
+            {tr(props.title)}
+          </h2>
           <button
             onClick={props.onClose}
-            aria-label="Close"
+            aria-label={tr('Close')}
             className="flex size-10 items-center justify-center rounded-full text-2xl text-muted hover:bg-sand"
           >
             ×

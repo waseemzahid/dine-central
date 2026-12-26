@@ -1,4 +1,5 @@
 import { formatPaisa } from '@dine/shared';
+import { tr } from '../lib/i18n';
 
 /** Calls to the public API: no sign-in, nothing stored but what the guest asked for. */
 export class GuestError extends Error {
@@ -7,7 +8,7 @@ export class GuestError extends Error {
     public status: number,
     public code?: string,
   ) {
-    super(message);
+    super(tr(message));
   }
 }
 
@@ -18,7 +19,11 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok)
-    throw new GuestError(body?.error?.message ?? 'Something went wrong. Please try again.', res.status, body?.error?.code);
+    throw new GuestError(
+      body?.error?.message ?? 'Something went wrong. Please try again.',
+      res.status,
+      body?.error?.code,
+    );
   return body as T;
 }
 
@@ -42,4 +47,5 @@ export interface RestaurantInfo {
   };
   qrMenuEnabled: boolean;
   qrOrderingEnabled: boolean;
+  languages: boolean;
 }

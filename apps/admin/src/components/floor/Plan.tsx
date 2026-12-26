@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { SetupArea } from '../bookings/data';
 import { Icon } from '../icons';
+import { tr } from '../../lib/i18n';
 
 export type Picked = { kind: 'table' | 'zone'; id: string } | null;
 
@@ -153,20 +154,20 @@ export function Plan(props: {
               <button
                 {...grab('zone', z.id, z)}
                 onKeyDown={(e) => nudge(e, 'zone', z.id, z)}
-                aria-label={`Portion ${z.name}`}
+                aria-label={tr('Portion {0}', [z.name])}
                 // Above the tables, so one standing on the name does not hide the handle.
-                className="absolute top-1 left-1 z-[15] flex max-w-[calc(100%-8px)] cursor-grab touch-none items-center gap-1 rounded-full bg-white/85 py-1 pr-3 pl-1.5 text-xs font-bold active:cursor-grabbing"
+                className="absolute top-1 start-1 z-[15] flex max-w-[calc(100%-8px)] cursor-grab touch-none items-center gap-1 rounded-full bg-white/85 py-1 pe-3 ps-1.5 text-xs font-bold active:cursor-grabbing"
               >
                 <Icon name="grip" size={14} strokeWidth={3.5} className="shrink-0" />
                 <span className="truncate">{z.name}</span>
               </button>
               <span
                 {...grab('resize', z.id, z)}
-                title="Pull to size"
+                title={tr('Pull to size')}
                 data-resize={z.name}
-                className="absolute -right-1 -bottom-1 z-[15] flex size-9 cursor-nwse-resize touch-none items-end justify-end p-2"
+                className="absolute -end-1 -bottom-1 z-[15] flex size-9 cursor-nwse-resize touch-none items-end justify-end p-2"
               >
-                <span className="size-3.5 rounded-br-lg border-r-[3px] border-b-[3px] border-current opacity-60" />
+                <span className="size-3.5 rounded-ee-lg border-e-[3px] border-b-[3px] border-current opacity-60" />
               </span>
             </div>
           ))}
@@ -187,7 +188,7 @@ export function Plan(props: {
                 key={t.id}
                 {...grab('table', t.id, t)}
                 onKeyDown={(e) => nudge(e, 'table', t.id, t)}
-                aria-label={`Table ${t.label}, ${t.capacity} seats`}
+                aria-label={tr('Table {0}, {1} seats', [t.label, t.capacity])}
                 aria-pressed={picked?.id === t.id}
                 style={{
                   ...at(t),
@@ -203,7 +204,7 @@ export function Plan(props: {
           })}
           {!tables.length && (
             <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-muted">
-              No tables on this floor yet. Use Add table.
+              {tr('No tables on this floor yet. Use Add table.')}
             </p>
           )}
         </div>
@@ -249,7 +250,7 @@ export function TableDrawing({
           // As large as the name fits.
           style={{ fontSize: clamp(((w - 0.9) * cell) / (t.label.length * 0.68), 8, 20) }}
         >
-          {t.label}
+          {tr(t.label)}
         </span>
         {cell >= 24 && <span className="num text-[11px] text-muted">{t.capacity}</span>}
       </span>

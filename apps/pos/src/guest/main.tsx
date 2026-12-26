@@ -9,6 +9,7 @@ import { CardPage, JoinPage } from './LoyaltyPages';
 import { FeedbackPage } from './FeedbackPage';
 import { MenuPage } from './MenuPage';
 import { Shell } from './ui';
+import { tr } from '../lib/i18n';
 
 /**
  * Pages guests open on their own phones, without signing in (Days 31-35). A bundle of its own
@@ -37,7 +38,7 @@ createRoot(document.getElementById('root')!).render(
             element={
               <Shell>
                 <p className="py-20 text-center text-muted">
-                  This link is not right. Please scan the code again.
+                  {tr('This link is not right. Please scan the code again.')}
                 </p>
               </Shell>
             }

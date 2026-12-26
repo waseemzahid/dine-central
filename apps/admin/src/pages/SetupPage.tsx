@@ -18,6 +18,7 @@ import { api, patch, post } from '../lib/api';
 import { toRupeesText } from '../lib/menuData';
 import { useSession } from '../lib/session';
 import { Logo } from '../components/Logo';
+import { tr } from '../lib/i18n';
 
 /**
  * The setup wizard (Day 37): from a new account to the first bill. Every step saves through the
@@ -34,33 +35,33 @@ interface Progress {
 const STEP: Record<SetupStep, { short: string; title: string; text: string }> = {
   details: {
     short: 'Restaurant',
-    title: 'Your restaurant',
-    text: 'This goes on top of every bill.',
+    title: tr('Your restaurant'),
+    text: tr('This goes on top of every bill.'),
   },
   tax: {
     short: 'Tax',
-    title: 'Tax and service charge',
-    text: 'The till adds these to every bill. You can change them any time under Billing.',
+    title: tr('Tax and service charge'),
+    text: tr('The till adds these to every bill. You can change them any time under Billing.'),
   },
   menu: {
     short: 'Menu',
-    title: 'Your menu',
-    text: 'Bring it in from Excel, or copy the rows and paste them here.',
+    title: tr('Your menu'),
+    text: tr('Bring it in from Excel, or copy the rows and paste them here.'),
   },
   tables: {
     short: 'Tables',
-    title: 'Your tables',
-    text: 'Say how many are on each floor. You can drag them into place later.',
+    title: tr('Your tables'),
+    text: tr('Say how many are on each floor. You can drag them into place later.'),
   },
   staff: {
     short: 'Staff',
-    title: 'Your staff',
-    text: 'Everyone signs in at the till with their own 4-digit PIN.',
+    title: tr('Your staff'),
+    text: tr('Everyone signs in at the till with their own 4-digit PIN.'),
   },
   receipt: {
     short: 'Receipt',
-    title: 'Print a test receipt',
-    text: 'Check the paper and the details before the first guest.',
+    title: tr('Print a test receipt'),
+    text: tr('Check the paper and the details before the first guest.'),
   },
 };
 
@@ -106,7 +107,7 @@ export function SetupPage() {
         <div className="flex items-center justify-between">
           <Logo tone="dark" className="h-11" />
           <Link to="/dashboard" className="py-2 text-sm font-semibold text-stone-400 lg:hidden">
-            Finish later
+            {tr('Finish later')}
           </Link>
         </div>
         <ol className="mt-4 flex gap-1.5 lg:mt-10 lg:flex-col lg:gap-1">
@@ -120,7 +121,7 @@ export function SetupPage() {
                   disabled={i > reached}
                   aria-current={now ? 'step' : undefined}
                   aria-label={STEP[s].short}
-                  className={`flex w-full items-center gap-3 rounded-xl py-3 text-left text-[15px] font-semibold lg:px-3 lg:py-2.5 ${
+                  className={`flex w-full items-center gap-3 rounded-xl py-3 text-start text-[15px] font-semibold lg:px-3 lg:py-2.5 ${
                     now
                       ? 'text-white lg:bg-espresso-700'
                       : passed
@@ -154,7 +155,7 @@ export function SetupPage() {
           to="/dashboard"
           className="mt-auto hidden px-3 text-sm font-semibold text-stone-400 hover:text-white lg:block"
         >
-          Finish later
+          {tr('Finish later')}
         </Link>
       </aside>
 
@@ -164,7 +165,7 @@ export function SetupPage() {
           {!d && !q.error && <div className="h-96 animate-pulse rounded-[28px] bg-white" />}
           {d && step && (
             <div key={step} className="animate-rise">
-              <h1 className="text-3xl font-extrabold tracking-tight">{STEP[step].title}</h1>
+              <h1 className="text-3xl font-extrabold tracking-tight">{tr(STEP[step].title)}</h1>
               <p className="mt-1 mb-6 text-muted">{STEP[step].text}</p>
               {step === 'details' && <Details next={next} />}
               {step === 'tax' && <Tax next={next} />}
@@ -207,11 +208,11 @@ function Foot(props: {
         disabled={props.busy || props.disabled}
         className={`${btn.primary} min-h-12 px-8`}
       >
-        {props.busy ? 'Saving…' : (props.label ?? 'Save and continue')}
+        {props.busy ? tr('Saving…') : (props.label ?? tr('Save and continue'))}
       </button>
       {props.onSkip && (
         <button onClick={props.onSkip} disabled={props.busy} className={btn.ghost}>
-          {props.skip ?? 'Do this later'}
+          {props.skip ?? tr('Do this later')}
         </button>
       )}
     </div>
@@ -246,7 +247,7 @@ const Have = ({ children }: { children: ReactNode }) => (
 const RemoveRow = ({ what, onClick }: { what: string; onClick: () => void }) => (
   <button
     onClick={onClick}
-    aria-label={`Remove ${what}`}
+    aria-label={tr('Remove {0}', [what])}
     className="flex size-11 items-center justify-center rounded-full text-muted hover:bg-sand"
   >
     <Icon name="x" size={18} />
@@ -300,23 +301,27 @@ function DetailsForm({ info, next }: Next & { info: Info }) {
     <>
       <Box>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Restaurant name">
+          <Field label={tr('Restaurant name')}>
             <input value={f.name} onChange={set('name')} maxLength={80} className={inputCls} />
           </Field>
-          <Field label="Phone">
+          <Field label={tr('Phone')}>
             <input value={f.phone} onChange={set('phone')} inputMode="tel" className={inputCls} />
           </Field>
-          <Field label="Address">
+          <Field label={tr('Address')}>
             <input value={f.address} onChange={set('address')} className={inputCls} />
           </Field>
-          <Field label="City">
+          <Field label={tr('City')}>
             <input value={f.city} onChange={set('city')} className={inputCls} />
           </Field>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-5">
           <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-cream">
             {info.logoUrl ? (
-              <img src={info.logoUrl} alt="Logo" className="max-h-full max-w-full object-contain" />
+              <img
+                src={info.logoUrl}
+                alt={tr('Logo')}
+                className="max-h-full max-w-full object-contain"
+              />
             ) : (
               <Icon name="image" size={24} className="text-stone-400" />
             )}
@@ -324,7 +329,7 @@ function DetailsForm({ info, next }: Next & { info: Info }) {
           <label
             className={`${btn.secondary} cursor-pointer focus-within:ring-4 focus-within:ring-brand-100`}
           >
-            {info.logoUrl ? 'Change logo' : 'Add a logo'}
+            {info.logoUrl ? tr('Change logo') : tr('Add a logo')}
             <input
               type="file"
               accept="image/png,image/jpeg"
@@ -332,7 +337,7 @@ function DetailsForm({ info, next }: Next & { info: Info }) {
               onChange={(e) => pickLogo(e.target.files?.[0])}
             />
           </label>
-          <span className="text-sm text-muted">Optional. PNG or JPG.</span>
+          <span className="text-sm text-muted">{tr('Optional. PNG or JPG.')}</span>
         </div>
       </Box>
       <Failed error={error} />
@@ -398,7 +403,7 @@ function TaxForm({ s, next }: Next & { s: TaxSettings }) {
     <>
       <Box>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Tax name">
+          <Field label={tr('Tax name')}>
             <input
               value={f.taxLabel}
               maxLength={20}
@@ -406,7 +411,7 @@ function TaxForm({ s, next }: Next & { s: TaxSettings }) {
               className={inputCls}
             />
           </Field>
-          <Field label="Tax rate %" hint="0 if you charge none">
+          <Field label={tr('Tax rate %')} hint={tr('0 if you charge none')}>
             <input
               value={f.taxRate}
               inputMode="decimal"
@@ -414,7 +419,7 @@ function TaxForm({ s, next }: Next & { s: TaxSettings }) {
               className={inputCls}
             />
           </Field>
-          <Field label="Service charge %" hint="dine-in only">
+          <Field label={tr('Service charge %')} hint={tr('dine-in only')}>
             <input
               value={f.service}
               inputMode="decimal"
@@ -422,7 +427,7 @@ function TaxForm({ s, next }: Next & { s: TaxSettings }) {
               className={inputCls}
             />
           </Field>
-          <Field label="VAT number" hint="optional">
+          <Field label={tr('VAT number')} hint={tr('optional')}>
             <input
               value={f.taxNumber}
               maxLength={40}
@@ -433,13 +438,13 @@ function TaxForm({ s, next }: Next & { s: TaxSettings }) {
         </div>
         <div className="mt-5 flex items-center justify-between gap-4 border-t border-line pt-5">
           <span>
-            <b className="block">My menu prices already include tax</b>
+            <b className="block">{tr('My menu prices already include tax')}</b>
             <span className="text-sm text-muted">{example}</span>
           </span>
           <Toggle
             checked={f.includes}
             onChange={(includes) => setF({ ...f, includes })}
-            label="My menu prices already include tax"
+            label={tr('My menu prices already include tax')}
           />
         </div>
       </Box>
@@ -473,7 +478,8 @@ function MenuStep({ have, next }: Next & { have: number }) {
     <>
       {have > 0 && (
         <Have>
-          {have} dish{have === 1 ? ' is' : 'es are'} on your menu.
+          {have} {tr('dish')}
+          {have === 1 ? tr(' is') : tr('es are')} {tr('on your menu.')}
         </Have>
       )}
       <Box>
@@ -481,7 +487,7 @@ function MenuStep({ have, next }: Next & { have: number }) {
       </Box>
       <div className="mt-6">
         <button onClick={next} className={have ? btn.primary : btn.ghost}>
-          {have ? 'Continue' : 'I will add dishes by hand later'}
+          {have ? tr('Continue') : tr('I will add dishes by hand later')}
         </button>
       </div>
     </>
@@ -508,7 +514,8 @@ function Tables({ have, next }: Next & { have: number }) {
     <>
       {have > 0 && (
         <Have>
-          {have} table{have === 1 ? ' is' : 's are'} on your floor plan.
+          {have} {tr('table')}
+          {have === 1 ? tr(' is') : tr('s are')} {tr('on your floor plan.')}
         </Have>
       )}
       <Box>
@@ -519,7 +526,7 @@ function Tables({ have, next }: Next & { have: number }) {
               className="grid grid-cols-[1fr_1fr_auto] items-end gap-3 sm:grid-cols-[1.8fr_1fr_1fr_auto]"
             >
               <div className="col-span-3 sm:col-span-1">
-                <Field label="Floor or area">
+                <Field label={tr('Floor or area')}>
                   <input
                     value={f.name}
                     maxLength={40}
@@ -528,7 +535,7 @@ function Tables({ have, next }: Next & { have: number }) {
                   />
                 </Field>
               </div>
-              <Field label="Tables">
+              <Field label={tr('Tables')}>
                 <input
                   type="number"
                   min={1}
@@ -538,7 +545,7 @@ function Tables({ have, next }: Next & { have: number }) {
                   className={inputCls}
                 />
               </Field>
-              <Field label="Seats each">
+              <Field label={tr('Seats each')}>
                 <input
                   type="number"
                   min={1}
@@ -560,7 +567,8 @@ function Tables({ have, next }: Next & { have: number }) {
             onClick={() => setFloors([...floors, { name: free ?? '', count: '6', capacity: '4' }])}
             className={`${btn.secondary} ${floors.length ? 'mt-5' : ''}`}
           >
-            <Icon name="plus" size={16} /> Add {floors.length || have ? 'another' : 'a'} floor
+            <Icon name="plus" size={16} /> {tr('Add')} {floors.length || have ? tr('another') : 'a'}{' '}
+            {tr('floor')}
           </button>
         )}
       </Box>
@@ -568,7 +576,9 @@ function Tables({ have, next }: Next & { have: number }) {
       <Foot
         busy={busy}
         disabled={!ok}
-        label={floors.length ? `Add ${total} table${total === 1 ? '' : 's'}` : 'Continue'}
+        label={
+          floors.length ? tr('Add {0} table{1}', [total, total === 1 ? '' : 's']) : tr('Continue')
+        }
         onNext={() =>
           save(async () => {
             if (floors.length) {
@@ -635,12 +645,13 @@ function Staff({ have, next }: Next & { have: number }) {
     <>
       {have > 0 && !added.length && (
         <Have>
-          {have} staff member{have === 1 ? '' : 's'} can sign in.
+          {have} {tr('staff member')}
+          {have === 1 ? '' : 's'} {tr('can sign in.')}
         </Have>
       )}
       {added.length > 0 && (
         <Have>
-          Write these PINs down now, they are not shown again:
+          {tr('Write these PINs down now, they are not shown again:')}
           <ul className="mt-1">
             {added.map((a) => (
               <li key={a.key}>
@@ -658,7 +669,7 @@ function Staff({ have, next }: Next & { have: number }) {
               className="grid grid-cols-[1fr_6.5rem_auto] items-end gap-3 sm:grid-cols-[1.5fr_1.2fr_6.5rem_auto]"
             >
               <div className="col-span-3 sm:col-span-1">
-                <Field label="Name">
+                <Field label={tr('Name')}>
                   <input
                     value={r.name}
                     onChange={(e) => edit(r.key, { name: e.target.value })}
@@ -666,7 +677,7 @@ function Staff({ have, next }: Next & { have: number }) {
                   />
                 </Field>
               </div>
-              <Field label="Job">
+              <Field label={tr('Job')}>
                 <select
                   value={r.role}
                   onChange={(e) => edit(r.key, { role: e.target.value as TillRole })}
@@ -674,12 +685,12 @@ function Staff({ have, next }: Next & { have: number }) {
                 >
                   {TILL_ROLES.map((x) => (
                     <option key={x} value={x}>
-                      {ROLE_LABEL[x]}
+                      {tr(ROLE_LABEL[x])}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="PIN">
+              <Field label={tr('PIN')}>
                 <input
                   value={r.pin}
                   inputMode="numeric"
@@ -702,12 +713,12 @@ function Staff({ have, next }: Next & { have: number }) {
           onClick={() => setRows([...rows, person('WAITER', [...rows, ...added])])}
           className={`${btn.secondary} ${rows.length ? 'mt-5' : ''}`}
         >
-          <Icon name="plus" size={16} /> Add a person
+          <Icon name="plus" size={16} /> {tr('Add a person')}
         </button>
         <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
-          On another tablet, staff first type your restaurant code{' '}
-          <b className="text-ink">{slug}</b>, then their PIN. Managers get an email and password
-          under Staff.
+          {tr('On another tablet, staff first type your restaurant code')}{' '}
+          <b className="text-ink">{slug}</b>
+          {tr(', then their PIN. Managers get an email and password under Staff.')}
         </p>
       </Box>
       <Failed error={error} />
@@ -716,8 +727,8 @@ function Staff({ have, next }: Next & { have: number }) {
         disabled={!ok}
         label={
           filled.length
-            ? `Add ${filled.length} ${filled.length === 1 ? 'person' : 'people'}`
-            : 'Continue'
+            ? tr('Add {0} {1}', [filled.length, filled.length === 1 ? 'person' : 'people'])
+            : tr('Continue')
         }
         onNext={() =>
           save(async () => {
@@ -765,7 +776,7 @@ function Receipt({ next }: Next) {
         <div className="grid items-start gap-6 sm:grid-cols-[330px_1fr]">
           <iframe
             src="/print/test?preview=1"
-            title="How the receipt looks"
+            title={tr('How the receipt looks')}
             className="h-[480px] w-full rounded-2xl border border-line bg-stone-200"
           />
           <div>
@@ -776,17 +787,22 @@ function Receipt({ next }: Next) {
               }}
               className={`${btn.primary} w-full`}
             >
-              <Icon name="printer" size={18} /> Print it
+              <Icon name="printer" size={18} /> {tr('Print it')}
             </button>
             <ul className="mt-5 space-y-3 text-sm text-stone-700">
-              <li>In the print window, choose your receipt printer and 80 mm paper.</li>
-              <li>Set margins to None if the text is cut off at the sides.</li>
-              <li>No printer yet? A bill can also be sent by WhatsApp or saved as a PDF.</li>
+              <li>{tr('In the print window, choose your receipt printer and 80 mm paper.')}</li>
+              <li>{tr('Set margins to None if the text is cut off at the sides.')}</li>
+              <li>
+                {tr('No printer yet? A bill can also be sent by WhatsApp or saved as a PDF.')}
+              </li>
             </ul>
           </div>
         </div>
       </Box>
-      <Foot onNext={next} label={printed ? 'It looks right' : 'Continue without printing'} />
+      <Foot
+        onNext={next}
+        label={printed ? tr('It looks right') : tr('Continue without printing')}
+      />
     </>
   );
 }
@@ -810,16 +826,18 @@ function Ready({ progress }: { progress: Progress }) {
   return (
     <div className="animate-rise">
       <h1 className="text-3xl font-extrabold tracking-tight">
-        {progress.firstBill ? 'Your first bill is done' : 'Ready for your first bill'}
+        {progress.firstBill ? tr('Your first bill is done') : tr('Ready for your first bill')}
       </h1>
       <p className="mt-1 mb-6 text-muted">
-        Dishes: {counts.dishes}. Tables: {counts.tables}. Staff: {counts.staff}.
+        {tr('Dishes:')} {counts.dishes}
+        {tr('. Tables:')} {counts.tables}
+        {tr('. Staff:')} {counts.staff}.
       </p>
       {counts.dishes === 0 && (
         <p className="mb-5 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-          Your menu is empty, so there is nothing to sell yet.{' '}
+          {tr('Your menu is empty, so there is nothing to sell yet.')}{' '}
           <Link to="/menu" className="font-bold underline underline-offset-4">
-            Add a dish
+            {tr('Add a dish')}
           </Link>
         </p>
       )}
@@ -841,7 +859,7 @@ function Ready({ progress }: { progress: Progress }) {
       <Failed error={error} />
       <Foot
         busy={busy}
-        label="Open the till"
+        label={tr('Open the till')}
         onNext={() => leave('/')}
         onSkip={() => leave('/manage/dashboard')}
         skip="Go to the dashboard"

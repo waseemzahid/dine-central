@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Icon } from './icons';
+import { tr } from '../lib/i18n';
 
 /* Building blocks shared by admin and POS (apps/pos keeps a copy). */
 
@@ -109,7 +110,7 @@ export function ComboArt({
         <Plate
           key={i}
           name={n}
-          className={`h-[52%] w-auto ${i ? '-ml-[6%]' : ''} ${
+          className={`h-[52%] w-auto ${i ? '-ms-[6%]' : ''} ${
             i === 1 && shown.length === 3 ? 'z-10 h-[62%]' : ''
           }`}
         />
@@ -121,10 +122,10 @@ export function ComboArt({
 // ───────── Tags ─────────
 
 const TAG_STYLE = {
-  BESTSELLER: { label: 'Bestseller', cls: 'bg-brand-100 text-brand-700' },
-  SPICY: { label: 'Spicy', cls: 'bg-red-100 text-red-700' },
-  VEGETARIAN: { label: 'Veg', cls: 'bg-emerald-100 text-emerald-700' },
-  NEW: { label: 'New', cls: 'bg-teal-100 text-teal-700' },
+  BESTSELLER: { label: tr('Bestseller'), cls: 'bg-brand-100 text-brand-700' },
+  SPICY: { label: tr('Spicy'), cls: 'bg-red-100 text-red-700' },
+  VEGETARIAN: { label: tr('Veg'), cls: 'bg-emerald-100 text-emerald-700' },
+  NEW: { label: tr('New'), cls: 'bg-teal-100 text-teal-700' },
 } as const;
 export type TagName = keyof typeof TAG_STYLE;
 export const tagLabel = (t: TagName) => TAG_STYLE[t].label;
@@ -135,7 +136,7 @@ export function TagPill({ tag, className = '' }: { tag: TagName; className?: str
     <span
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${s.cls} ${className}`}
     >
-      {s.label}
+      {tr(s.label)}
     </span>
   );
 }
@@ -215,8 +216,8 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="-mr-2 rounded-full p-2 text-muted hover:bg-sand hover:text-ink"
+            aria-label={tr('Close')}
+            className="-me-2 rounded-full p-2 text-muted hover:bg-sand hover:text-ink"
           >
             <Icon name="x" />
           </button>

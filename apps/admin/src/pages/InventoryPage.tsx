@@ -18,6 +18,7 @@ import { StockReport } from '../components/inventory/StockReport';
 import { Modal, btn, inputBase, inputCls } from '../components/ui';
 import { api, del, patch, post } from '../lib/api';
 import { matches, toRupeesText, useMoney } from '../lib/menuData';
+import { tr } from '../lib/i18n';
 
 interface Ingredient {
   id: string;
@@ -92,7 +93,7 @@ export function InventoryPage() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-brand-600">Inventory</p>
+          <p className="text-sm font-semibold text-brand-600">{tr('Inventory')}</p>
           <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
         </div>
         <div role="tablist" className="flex max-w-full overflow-x-auto rounded-full bg-sand p-1">
@@ -160,8 +161,8 @@ function FoodCost() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search dishes"
-          aria-label="Search dishes"
+          placeholder={tr('Search dishes')}
+          aria-label={tr('Search dishes')}
           className="min-w-[220px] flex-1 rounded-full bg-sand px-4 py-2 text-sm outline-none focus:ring-4 focus:ring-brand-100"
         />
         <label className="flex items-center gap-2 text-sm font-semibold">
@@ -171,27 +172,27 @@ function FoodCost() {
             onChange={(e) => setWorst(e.target.checked)}
             className="size-4 accent-brand-600"
           />
-          Lowest margin first
+          {tr('Lowest margin first')}
         </label>
       </div>
       <p className="num mt-3 text-sm text-muted">
         {known.length > 0 &&
-          `Average margin ${percent(known.reduce((a, b) => a + b, 0) / known.length)} · `}
+          tr('Average margin {0} · ', [percent(known.reduce((a, b) => a + b, 0) / known.length)])}
         {missing
-          ? `${missing} without a recipe yet: click one to add it`
-          : 'every dish has a recipe'}
-        . Margins are worked out on the price without tax.
+          ? tr('{0} without a recipe yet: click one to add it', [missing])
+          : tr('every dish has a recipe')}
+        {tr('. Margins are worked out on the price without tax.')}
       </p>
 
       <div className="mt-4 overflow-x-auto">
         <table className="num w-full min-w-[760px] text-sm">
-          <thead className="text-left text-xs text-muted">
+          <thead className="text-start text-xs text-muted">
             <tr>
-              <th className="pb-2 font-semibold">Dish</th>
-              <th className="pb-2 text-right font-semibold">Price without tax</th>
-              <th className="pb-2 text-right font-semibold">Food cost</th>
-              <th className="pb-2 text-right font-semibold">Left over</th>
-              <th className="w-56 pb-2 pl-6 font-semibold">Margin</th>
+              <th className="pb-2 font-semibold">{tr('Dish')}</th>
+              <th className="pb-2 text-end font-semibold">{tr('Price without tax')}</th>
+              <th className="pb-2 text-end font-semibold">{tr('Food cost')}</th>
+              <th className="pb-2 text-end font-semibold">{tr('Left over')}</th>
+              <th className="w-56 pb-2 ps-6 font-semibold">{tr('Margin')}</th>
             </tr>
           </thead>
           <tbody>
@@ -212,7 +213,7 @@ function FoodCost() {
                   className="cursor-pointer border-t border-line hover:bg-cream"
                 >
                   <td className="py-2.5">
-                    <button className="text-left font-semibold">
+                    <button className="text-start font-semibold">
                       {r.dish}
                       {r.size && <span className="text-muted"> · {r.size}</span>}
                     </button>
@@ -227,7 +228,7 @@ function FoodCost() {
                   colSpan={5}
                   className="pt-5 pb-1 text-xs font-bold tracking-wider text-muted uppercase"
                 >
-                  Deals, from the dishes in them
+                  {tr('Deals, from the dishes in them')}
                 </td>
               </tr>
             )}
@@ -252,19 +253,19 @@ function CostCells({ row: r, money }: { row: Cost; money: (p: number) => string 
   if (r.costPaisa === null || r.marginBp === null)
     return (
       <>
-        <td className="py-2.5 text-right">{money(r.netPaisa)}</td>
-        <td colSpan={3} className="py-2.5 pl-6 text-right font-semibold text-brand-600">
-          No recipe yet
+        <td className="py-2.5 text-end">{money(r.netPaisa)}</td>
+        <td colSpan={3} className="py-2.5 ps-6 text-end font-semibold text-brand-600">
+          {tr('No recipe yet')}
         </td>
       </>
     );
   const t = tone(r.marginBp);
   return (
     <>
-      <td className="py-2.5 text-right">{money(r.netPaisa)}</td>
-      <td className="py-2.5 text-right font-semibold">{money(r.costPaisa)}</td>
-      <td className="py-2.5 text-right">{money(r.netPaisa - r.costPaisa)}</td>
-      <td className="py-2.5 pl-6">
+      <td className="py-2.5 text-end">{money(r.netPaisa)}</td>
+      <td className="py-2.5 text-end font-semibold">{money(r.costPaisa)}</td>
+      <td className="py-2.5 text-end">{money(r.netPaisa - r.costPaisa)}</td>
+      <td className="py-2.5 ps-6">
         <span className="flex items-center gap-3">
           <span className={`w-14 font-extrabold ${t.text}`}>{percent(r.marginBp)}</span>
           <span className="h-2 flex-1 overflow-hidden rounded-full bg-sand">
@@ -301,8 +302,8 @@ function RecipeEditor(props: { id: string; variantId: string | null; onClose: ()
   const r = recipe.data;
   return (
     <Modal
-      title={r ? `Recipe: ${r.name}` : 'Recipe'}
-      subtitle="What goes into one portion."
+      title={r ? tr('Recipe: {0}', [r.name]) : tr('Recipe')}
+      subtitle={tr('What goes into one portion.')}
       onClose={props.onClose}
       width="max-w-2xl"
     >
@@ -409,22 +410,22 @@ function SizeRecipe(props: {
   }
 
   if (!ingredients.length)
-    return <p className="py-8 text-center text-muted">Add your ingredients first.</p>;
+    return <p className="py-8 text-center text-muted">{tr('Add your ingredients first.')}</p>;
   return (
     <>
       <div className="num mb-4 grid grid-cols-3 gap-3 rounded-2xl bg-cream p-4 text-sm">
         <p>
-          <span className="block text-xs text-muted">Price without tax</span>
+          <span className="block text-xs text-muted">{tr('Price without tax')}</span>
           <b className="text-lg">{money(netPaisa)}</b>
         </p>
         <p>
-          <span className="block text-xs text-muted">Food cost</span>
+          <span className="block text-xs text-muted">{tr('Food cost')}</span>
           <b className="text-lg" data-testid="recipe-cost">
             {money(cost)}
           </b>
         </p>
         <p>
-          <span className="block text-xs text-muted">Margin</span>
+          <span className="block text-xs text-muted">{tr('Margin')}</span>
           <b className={`text-lg ${margin === null ? '' : tone(margin).text}`}>
             {margin === null ? '—' : percent(margin)}
           </b>
@@ -433,7 +434,7 @@ function SizeRecipe(props: {
 
       {lines.length === 0 && others.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          Start from
+          {tr('Start from')}
           {others.flatMap((s) =>
             [1, 2].map((times) => (
               <button
@@ -456,7 +457,7 @@ function SizeRecipe(props: {
             <li key={i} className="flex items-center gap-2">
               <select
                 value={l.ingredientId}
-                aria-label={`Ingredient ${i + 1}`}
+                aria-label={tr('Ingredient {0}', [i + 1])}
                 onChange={(e) => {
                   const next = ingredients.find((x) => x.id === e.target.value)!;
                   // Small units suit a recipe: 30 g, not 0.03 kg.
@@ -479,26 +480,24 @@ function SizeRecipe(props: {
                 value={l.quantity}
                 onChange={(e) => edit(i, { quantity: e.target.value })}
                 inputMode="decimal"
-                aria-label={`Amount of ${ing?.name ?? 'ingredient'}`}
-                className={`${inputBase} num w-24 px-3 py-2 text-right`}
+                aria-label={tr('Amount of {0}', [ing?.name ?? 'ingredient'])}
+                className={`${inputBase} num w-24 px-3 py-2 text-end`}
               />
               <select
                 value={l.unit}
-                aria-label={`Unit of ${ing?.name ?? 'ingredient'}`}
+                aria-label={tr('Unit of {0}', [ing?.name ?? 'ingredient'])}
                 onChange={(e) => edit(i, { unit: e.target.value as Unit })}
                 className={`${inputBase} w-20 px-2 py-2`}
               >
                 {(ing ? unitsFor(ing.unit) : UNITS).map((u) => (
                   <option key={u} value={u}>
-                    {UNIT_INFO[u].label}
+                    {tr(UNIT_INFO[u].label)}
                   </option>
                 ))}
               </select>
-              <span className="num w-24 text-right text-sm font-semibold">
-                {money(costOf([l]))}
-              </span>
+              <span className="num w-24 text-end text-sm font-semibold">{money(costOf([l]))}</span>
               <button
-                aria-label={`Remove ${ing?.name ?? 'ingredient'}`}
+                aria-label={tr('Remove {0}', [ing?.name ?? 'ingredient'])}
                 onClick={() => change(lines.filter((_, j) => j !== i))}
                 className="rounded-full p-2 text-muted hover:text-red-600"
               >
@@ -518,25 +517,25 @@ function SizeRecipe(props: {
         }
         className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 disabled:opacity-40"
       >
-        <Icon name="plus" size={16} /> Add ingredient
+        <Icon name="plus" size={16} /> {tr('Add ingredient')}
       </button>
 
       <div className="mt-6 flex items-center justify-end gap-3 border-t border-line pt-4">
         {error && (
-          <p role="alert" className="mr-auto text-sm text-red-600">
+          <p role="alert" className="me-auto text-sm text-red-600">
             {error}
           </p>
         )}
         {saved && (
-          <p role="status" className="mr-auto text-sm text-emerald-700">
-            Saved
+          <p role="status" className="me-auto text-sm text-emerald-700">
+            {tr('Saved')}
           </p>
         )}
         <button onClick={props.onClose} className={btn.ghost}>
-          Close
+          {tr('Close')}
         </button>
         <button onClick={save} disabled={busy || !valid || saved} className={btn.primary}>
-          Save recipe
+          {tr('Save recipe')}
         </button>
       </div>
     </>
@@ -591,16 +590,16 @@ function Ingredients() {
         }}
       >
         <label className="min-w-48 flex-1 text-sm font-semibold">
-          New ingredient
+          {tr('New ingredient')}
           <input
             value={f.name}
             onChange={(e) => setF({ ...f, name: e.target.value })}
-            placeholder="Mayo"
+            placeholder={tr('Mayo')}
             className={`${inputCls} mt-1`}
           />
         </label>
         <label className="text-sm font-semibold">
-          Bought by the
+          {tr('Bought by the')}
           <select
             value={f.unit}
             onChange={(e) => setF({ ...f, unit: e.target.value as Unit })}
@@ -608,13 +607,13 @@ function Ingredients() {
           >
             {UNITS.map((u) => (
               <option key={u} value={u}>
-                {UNIT_INFO[u].label}
+                {tr(UNIT_INFO[u].label)}
               </option>
             ))}
           </select>
         </label>
         <label className="w-36 text-sm font-semibold">
-          Price for 1 {UNIT_INFO[f.unit].label}
+          {tr('Price for 1')} {tr(UNIT_INFO[f.unit].label)}
           <input
             value={f.cost}
             onChange={(e) => setF({ ...f, cost: e.target.value })}
@@ -624,7 +623,7 @@ function Ingredients() {
           />
         </label>
         <button disabled={!f.name.trim() || !f.cost.trim()} className={btn.primary}>
-          <Icon name="plus" size={16} /> Add
+          <Icon name="plus" size={16} /> {tr('Add')}
         </button>
       </form>
       {error && (
@@ -636,18 +635,19 @@ function Ingredients() {
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search ingredients"
-        aria-label="Search ingredients"
+        placeholder={tr('Search ingredients')}
+        aria-label={tr('Search ingredients')}
         className="mt-4 w-full rounded-full bg-sand px-4 py-2 text-sm outline-none focus:ring-4 focus:ring-brand-100"
       />
       <p className="mt-2 text-sm text-muted">
-        Change a price here and the food cost of every dish that uses it follows. Receiving goods
-        moves the price by itself, to the average of what is in the house.
+        {tr(
+          'Change a price here and the food cost of every dish that uses it follows. Receiving goods moves the price by itself, to the average of what is in the house.',
+        )}
       </p>
       {list.isLoading && <div className="mt-4 h-40 animate-pulse rounded-2xl bg-sand" />}
       {list.data && rows.length === 0 && (
         <p className="py-10 text-center text-muted">
-          {q ? 'Nothing matches.' : 'No ingredients yet.'}
+          {q ? tr('Nothing matches.') : tr('No ingredients yet.')}
         </p>
       )}
       <ul className="mt-2 divide-y divide-line">
@@ -659,7 +659,7 @@ function Ingredients() {
           >
             <input
               defaultValue={i.name}
-              aria-label={`Name of ${i.name}`}
+              aria-label={tr('Name of {0}', [i.name])}
               onBlur={(e) => {
                 const name = e.target.value.trim();
                 if (name && name !== i.name)
@@ -670,7 +670,7 @@ function Ingredients() {
             <span className="num flex items-center gap-2">
               <input
                 defaultValue={toRupeesText(i.costPaisa)}
-                aria-label={`Price of ${i.name}`}
+                aria-label={tr('Price of {0}', [i.name])}
                 inputMode="decimal"
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 onBlur={(e) => {
@@ -682,12 +682,12 @@ function Ingredients() {
                       ),
                     );
                 }}
-                className="w-28 rounded-lg border border-line px-2 py-1.5 text-right"
+                className="w-28 rounded-lg border border-line px-2 py-1.5 text-end"
               />
-              per
+              {tr('per')}
               <select
                 value={i.unit}
-                aria-label={`Unit of ${i.name}`}
+                aria-label={tr('Unit of {0}', [i.name])}
                 onChange={(e) =>
                   run(() =>
                     patch(`/inventory/ingredients/${i.id}`, {
@@ -706,18 +706,20 @@ function Ingredients() {
               >
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
-                    {UNIT_INFO[u].label}
+                    {tr(UNIT_INFO[u].label)}
                   </option>
                 ))}
               </select>
             </span>
-            <span className="num w-28 text-right text-muted">
-              {i.usedIn ? `in ${i.usedIn} recipe${i.usedIn === 1 ? '' : 's'}` : 'not used yet'}
+            <span className="num w-28 text-end text-muted">
+              {i.usedIn
+                ? tr('in {0} recipe{1}', [i.usedIn, i.usedIn === 1 ? '' : 's'])
+                : tr('not used yet')}
             </span>
             <button
-              aria-label={`Delete ${i.name}`}
+              aria-label={tr('Delete {0}', [i.name])}
               onClick={() =>
-                confirm(`Delete ${i.name}?`) &&
+                confirm(tr('Delete {0}?', [i.name])) &&
                 void run(() => del(`/inventory/ingredients/${i.id}`))
               }
               className="rounded-full p-2 text-muted hover:text-red-600"

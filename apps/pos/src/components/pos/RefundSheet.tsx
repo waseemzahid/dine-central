@@ -6,6 +6,7 @@ import { useMoney, useTillMethods } from '../../lib/menu';
 import { Modal, inputCls } from '../ui';
 import { MoneyPad, paisaText, typedPaisa } from './MoneyPad';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
@@ -41,7 +42,7 @@ export function RefundSheet(props: {
       );
       if (next) {
         toast({
-          text: `Refunded ${money(amount)} by ${PAYMENT_METHOD_LABEL[method]}`,
+          text: tr('Refunded {0} by {1}', [money(amount), PAYMENT_METHOD_LABEL[method]]),
           tone: 'success',
         });
         props.onSaved(next);
@@ -55,8 +56,8 @@ export function RefundSheet(props: {
 
   return (
     <Modal
-      title={`Refund on ${inv.number}`}
-      subtitle={`Up to ${money(refundable)}. Needs a manager's PIN.`}
+      title={tr('Refund on {0}', [inv.number])}
+      subtitle={tr("Up to {0}. Needs a manager's PIN.", [money(refundable)])}
       onClose={props.onClose}
       width="max-w-md"
       footer={
@@ -65,21 +66,21 @@ export function RefundSheet(props: {
           onClick={refund}
           className="min-h-13 w-full rounded-2xl bg-red-600 text-lg font-bold text-white disabled:bg-stone-300"
         >
-          Refund {money(amount)}
+          {tr('Refund')} {money(amount)}
         </button>
       }
     >
-      <div className="mb-3 rounded-2xl bg-cream px-4 py-3 text-right">
-        <p className="text-xs font-semibold text-muted">Refund amount</p>
+      <div className="mb-3 rounded-2xl bg-cream px-4 py-3 text-end">
+        <p className="text-xs font-semibold text-muted">{tr('Refund amount')}</p>
         <p className="num text-3xl font-extrabold">{money(amount)}</p>
-        {amount > refundable && <p className="text-sm text-red-600">More than was paid</p>}
+        {amount > refundable && <p className="text-sm text-red-600">{tr('More than was paid')}</p>}
       </div>
       <MoneyPad
         value={text}
         onChange={setText}
-        quick={[{ label: 'All', value: paisaText(refundable) }]}
+        quick={[{ label: tr('All'), value: paisaText(refundable) }]}
       />
-      <p className="mt-4 mb-2 text-sm font-bold">Give it back by</p>
+      <p className="mt-4 mb-2 text-sm font-bold">{tr('Give it back by')}</p>
       <div className="flex flex-wrap gap-2">
         {methods.map((m) => (
           <button
@@ -89,11 +90,11 @@ export function RefundSheet(props: {
               method === m ? 'bg-ink text-white' : 'border border-line text-stone-700'
             }`}
           >
-            {PAYMENT_METHOD_LABEL[m]}
+            {tr(PAYMENT_METHOD_LABEL[m])}
           </button>
         ))}
       </div>
-      <p className="mt-4 mb-2 text-sm font-bold">Why?</p>
+      <p className="mt-4 mb-2 text-sm font-bold">{tr('Why?')}</p>
       <div className="flex flex-wrap gap-2">
         {['Food quality', 'Wrong item served', 'Charged twice', 'Guest complaint'].map((r) => (
           <button
@@ -110,8 +111,8 @@ export function RefundSheet(props: {
       <input
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Or type a reason"
-        aria-label="Refund reason"
+        placeholder={tr('Or type a reason')}
+        aria-label={tr('Refund reason')}
         className={`${inputCls} mt-3`}
       />
     </Modal>

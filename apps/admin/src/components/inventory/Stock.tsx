@@ -28,22 +28,25 @@ import {
   type Movement,
   type StockItem,
 } from './data';
+import { tr } from '../../lib/i18n';
 
 const STATE: Record<StockState, { label: string; cls: string }> = {
-  OK: { label: 'Enough', cls: 'bg-emerald-100 text-emerald-700' },
-  LOW: { label: 'Low', cls: 'bg-amber-100 text-amber-800' },
-  OUT: { label: 'Out', cls: 'bg-red-100 text-red-700' },
-  BELOW_ZERO: { label: 'Count it', cls: 'bg-red-600 text-white' },
+  OK: { label: tr('Enough'), cls: 'bg-emerald-100 text-emerald-700' },
+  LOW: { label: tr('Low'), cls: 'bg-amber-100 text-amber-800' },
+  OUT: { label: tr('Out'), cls: 'bg-red-100 text-red-700' },
+  BELOW_ZERO: { label: tr('Count it'), cls: 'bg-red-600 text-white' },
 };
 export function StatePill({ item }: { item: Pick<StockItem, 'state' | 'started'> }) {
   if (!item.started)
     return (
       <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-muted">
-        Not counted yet
+        {tr('Not counted yet')}
       </span>
     );
   const s = STATE[item.state];
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${s.cls}`}>{s.label}</span>;
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${s.cls}`}>{tr(s.label)}</span>
+  );
 }
 
 /** What is in the house (Day 24): live amounts, warnings, counts and wastage. */
@@ -67,27 +70,29 @@ export function Stock({ onReceive }: { onReceive: () => void }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <p className="num mr-auto">
-          <span className="block text-xs font-semibold text-muted">In the house now</span>
+        <p className="num me-auto">
+          <span className="block text-xs font-semibold text-muted">{tr('In the house now')}</span>
           <b className="text-2xl" data-testid="stock-value">
             {money(valuePaisa)}
           </b>
         </p>
         <button onClick={() => setOpen('waste')} className={btn.secondary}>
-          <Icon name="trash" size={16} /> Enter wastage
+          <Icon name="trash" size={16} /> {tr('Enter wastage')}
         </button>
         <button onClick={() => setOpen('count')} className={btn.secondary}>
-          <Icon name="check" size={16} /> Count stock
+          <Icon name="check" size={16} /> {tr('Count stock')}
         </button>
         <button onClick={onReceive} className={btn.primary}>
-          <Icon name="plus" size={16} /> Receive goods
+          <Icon name="plus" size={16} /> {tr('Receive goods')}
         </button>
       </div>
 
       {fresh && (
         <p className="mt-4 rounded-2xl bg-brand-50 p-4 text-sm">
-          <b>Start with a count.</b> Enter what is on the shelves today. From then on every dish
-          sent to the kitchen takes its ingredients off by itself.
+          <b>{tr('Start with a count.')}</b>{' '}
+          {tr(
+            'Enter what is on the shelves today. From then on every dish sent to the kitchen takes its ingredients off by itself.',
+          )}
         </p>
       )}
       {error && (
@@ -97,7 +102,7 @@ export function Stock({ onReceive }: { onReceive: () => void }) {
       )}
       {!!alerts.data?.expiring.length && (
         <div className="mt-4 rounded-2xl bg-amber-50 p-4">
-          <h2 className="mb-1 text-sm font-bold text-amber-900">Use these first</h2>
+          <h2 className="mb-1 text-sm font-bold text-amber-900">{tr('Use these first')}</h2>
           <Expiring lots={alerts.data.expiring} />
         </div>
       )}
@@ -106,8 +111,8 @@ export function Stock({ onReceive }: { onReceive: () => void }) {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search ingredients"
-          aria-label="Search ingredients"
+          placeholder={tr('Search ingredients')}
+          aria-label={tr('Search ingredients')}
           className="min-w-[220px] flex-1 rounded-full bg-sand px-4 py-2 text-sm outline-none focus:ring-4 focus:ring-brand-100"
         />
         <label className="flex items-center gap-2 text-sm font-semibold">
@@ -117,20 +122,21 @@ export function Stock({ onReceive }: { onReceive: () => void }) {
             onChange={(e) => setOnlyLow(e.target.checked)}
             className="size-4 accent-brand-600"
           />
-          Only what is low ({low.length})
+          {tr('Only what is low (')}
+          {low.length})
         </label>
       </div>
 
       <div className="mt-4 overflow-x-auto">
         <table className="num w-full min-w-[760px] text-sm">
-          <thead className="text-left text-xs text-muted">
+          <thead className="text-start text-xs text-muted">
             <tr>
-              <th className="pb-2 font-semibold">Ingredient</th>
-              <th className="pb-2 text-right font-semibold">In stock</th>
-              <th className="pb-2 pl-6 font-semibold">State</th>
-              <th className="pb-2 text-right font-semibold">Warn me at</th>
-              <th className="pb-2 text-right font-semibold">Cost</th>
-              <th className="pb-2 text-right font-semibold">Value</th>
+              <th className="pb-2 font-semibold">{tr('Ingredient')}</th>
+              <th className="pb-2 text-end font-semibold">{tr('In stock')}</th>
+              <th className="pb-2 ps-6 font-semibold">{tr('State')}</th>
+              <th className="pb-2 text-end font-semibold">{tr('Warn me at')}</th>
+              <th className="pb-2 text-end font-semibold">{tr('Cost')}</th>
+              <th className="pb-2 text-end font-semibold">{tr('Value')}</th>
             </tr>
           </thead>
           <tbody>
@@ -139,27 +145,27 @@ export function Stock({ onReceive }: { onReceive: () => void }) {
                 <td className="py-2.5">
                   <button
                     onClick={() => setHistory(i)}
-                    title="Show every change"
-                    className="text-left font-semibold hover:text-brand-600"
+                    title={tr('Show every change')}
+                    className="text-start font-semibold hover:text-brand-600"
                   >
                     {i.name}
                   </button>
                 </td>
                 <td
-                  className={`py-2.5 text-right font-extrabold ${i.stock < 0 ? 'text-red-600' : ''}`}
+                  className={`py-2.5 text-end font-extrabold ${i.stock < 0 ? 'text-red-600' : ''}`}
                 >
                   {showAmount(i.stock, i.unit)}
                 </td>
-                <td className="py-2.5 pl-6">
+                <td className="py-2.5 ps-6">
                   <StatePill item={i} />
                 </td>
-                <td className="py-1.5 text-right whitespace-nowrap">
+                <td className="py-1.5 text-end whitespace-nowrap">
                   <input
                     key={`${i.lowStock}${i.unit}`}
                     defaultValue={i.lowStock === null ? '' : fromBase(i.lowStock, i.unit)}
-                    placeholder="never"
+                    placeholder={tr('never')}
                     inputMode="decimal"
-                    aria-label={`Warn when ${i.name} is down to`}
+                    aria-label={tr('Warn when {0} is down to', [i.name])}
                     onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                     onBlur={(e) => {
                       const text = e.target.value.trim();
@@ -173,16 +179,16 @@ export function Stock({ onReceive }: { onReceive: () => void }) {
                         });
                       });
                     }}
-                    className="w-20 rounded-lg border border-line px-2 py-1.5 text-right"
+                    className="w-20 rounded-lg border border-line px-2 py-1.5 text-end"
                   />{' '}
-                  <span className="inline-block w-7 text-left text-muted">
-                    {UNIT_INFO[i.unit].label}
+                  <span className="inline-block w-7 text-start text-muted">
+                    {tr(UNIT_INFO[i.unit].label)}
                   </span>
                 </td>
-                <td className="py-2.5 text-right text-muted">
-                  {money(i.costPaisa)} / {UNIT_INFO[i.unit].label}
+                <td className="py-2.5 text-end text-muted">
+                  {money(i.costPaisa)} / {tr(UNIT_INFO[i.unit].label)}
                 </td>
-                <td className="py-2.5 text-right font-semibold">{money(i.valuePaisa)}</td>
+                <td className="py-2.5 text-end font-semibold">{money(i.valuePaisa)}</td>
               </tr>
             ))}
           </tbody>
@@ -190,10 +196,10 @@ export function Stock({ onReceive }: { onReceive: () => void }) {
         {rows.length === 0 && (
           <p className="py-10 text-center text-muted">
             {items.length === 0
-              ? 'Add your ingredients first, under Ingredients.'
+              ? tr('Add your ingredients first, under Ingredients.')
               : onlyLow && !q
-                ? 'Nothing is low.'
-                : 'Nothing matches.'}
+                ? tr('Nothing is low.')
+                : tr('Nothing matches.')}
           </p>
         )}
       </div>
@@ -223,7 +229,8 @@ export function Expiring({ lots }: { lots: Lot[] }) {
                 {expiryText(l.days)}
               </span>
               <span className="block text-xs text-muted">
-                GRN-{l.grnNo}
+                {tr('GRN-')}
+                {l.grnNo}
                 {l.supplier && ` · ${l.supplier}`} · {money(l.valuePaisa)}
               </span>
             </span>
@@ -232,12 +239,12 @@ export function Expiring({ lots }: { lots: Lot[] }) {
               onClick={() => void run(() => post(`/stock/lots/${l.id}/clear`, {}))}
               className="rounded-full px-3 py-1.5 font-semibold text-muted hover:bg-white hover:text-ink"
             >
-              Used up
+              {tr('Used up')}
             </button>
             <button
               disabled={busy}
               onClick={() =>
-                confirm(`Throw away ${showAmount(l.left, l.unit)} ${l.name}?`) &&
+                confirm(tr('Throw away {0} {1}?', [showAmount(l.left, l.unit), l.name])) &&
                 void run(() =>
                   post('/stock/waste', {
                     ingredientId: l.ingredientId,
@@ -250,7 +257,7 @@ export function Expiring({ lots }: { lots: Lot[] }) {
               }
               className="rounded-full border border-line bg-white px-3 py-1.5 font-semibold hover:border-red-300 hover:text-red-600"
             >
-              Throw away
+              {tr('Throw away')}
             </button>
           </li>
         ))}
@@ -285,26 +292,28 @@ function CountSheet({ items, onClose }: { items: StockItem[]; onClose: () => voi
 
   return (
     <Modal
-      title="Count stock"
-      subtitle="Type what is really there and leave the rest empty. Best done while the kitchen is quiet."
+      title={tr('Count stock')}
+      subtitle={tr(
+        'Type what is really there and leave the rest empty. Best done while the kitchen is quiet.',
+      )}
       onClose={onClose}
       width="max-w-2xl"
       footer={
         <div className="flex flex-wrap items-center gap-3">
-          <p className="num mr-auto text-sm">
+          <p className="num me-auto text-sm">
             {error ? (
               <span role="alert" className="text-red-600">
                 {error}
               </span>
             ) : (
               <>
-                {lines.length} counted · difference{' '}
+                {lines.length} {tr('counted · difference')}{' '}
                 <b className={difference < 0 ? 'text-red-600' : ''}>{money(difference)}</b>
               </>
             )}
           </p>
           <button onClick={onClose} className={btn.ghost}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button
             disabled={!valid || busy}
@@ -322,7 +331,7 @@ function CountSheet({ items, onClose }: { items: StockItem[]; onClose: () => voi
             }
             className={btn.primary}
           >
-            Save count
+            {tr('Save count')}
           </button>
         </div>
       }
@@ -331,15 +340,15 @@ function CountSheet({ items, onClose }: { items: StockItem[]; onClose: () => voi
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Find an ingredient"
-          aria-label="Find an ingredient"
+          placeholder={tr('Find an ingredient')}
+          aria-label={tr('Find an ingredient')}
           className="flex-1 rounded-full bg-sand px-4 py-2 text-sm outline-none focus:ring-4 focus:ring-brand-100"
         />
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Note (optional)"
-          aria-label="Note"
+          placeholder={tr('Note (optional)')}
+          aria-label={tr('Note')}
           className={`${inputBase} w-52 py-2`}
         />
       </div>
@@ -354,28 +363,28 @@ function CountSheet({ items, onClose }: { items: StockItem[]; onClose: () => voi
                   <b className="block truncate">{i.name}</b>
                   <span className="text-xs text-muted">
                     {i.started
-                      ? `should be ${showAmount(i.stock, i.unit)}`
+                      ? tr('should be {0}', [showAmount(i.stock, i.unit)])
                       : 'first count: the opening stock'}
                   </span>
                 </span>
                 <span
-                  className={`w-36 text-right text-xs font-semibold ${!l || l.diff === 0 ? 'text-muted' : l.diff < 0 ? 'text-red-600' : 'text-emerald-700'}`}
+                  className={`w-36 text-end text-xs font-semibold ${!l || l.diff === 0 ? 'text-muted' : l.diff < 0 ? 'text-red-600' : 'text-emerald-700'}`}
                 >
                   {l &&
                     (!(l.n >= 0)
-                      ? 'not a number'
+                      ? tr('not a number')
                       : l.diff === 0
-                        ? 'matches'
+                        ? tr('matches')
                         : `${l.diff > 0 ? '+' : ''}${showAmount(l.diff, i.unit)}`)}
                 </span>
                 <input
                   value={counted[i.id] ?? ''}
                   onChange={(e) => setCounted({ ...counted, [i.id]: e.target.value })}
                   inputMode="decimal"
-                  aria-label={`Counted ${i.name}`}
-                  className={`${inputBase} w-28 px-3 py-2 text-right`}
+                  aria-label={tr('Counted {0}', [i.name])}
+                  className={`${inputBase} w-28 px-3 py-2 text-end`}
                 />
-                <span className="w-8 text-muted">{UNIT_INFO[i.unit].label}</span>
+                <span className="w-8 text-muted">{tr(UNIT_INFO[i.unit].label)}</span>
               </li>
             );
           })}
@@ -401,8 +410,8 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
   const base = item && n > 0 ? toBase(n, f.unit) : 0;
   return (
     <Modal
-      title="Enter wastage"
-      subtitle="Food that was bought but not sold. It comes off the stock."
+      title={tr('Enter wastage')}
+      subtitle={tr('Food that was bought but not sold. It comes off the stock.')}
       onClose={onClose}
       width="max-w-lg"
     >
@@ -422,8 +431,8 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
         }}
       >
         <Field
-          label="Ingredient"
-          hint={item ? `${showAmount(item.stock, item.unit)} in stock` : undefined}
+          label={tr('Ingredient')}
+          hint={item ? tr('{0} in stock', [showAmount(item.stock, item.unit)]) : undefined}
         >
           <select
             value={f.id}
@@ -434,7 +443,7 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
             }}
             className={inputCls}
           >
-            <option value="">Pick one</option>
+            <option value="">{tr('Pick one')}</option>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
@@ -444,7 +453,7 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field
-            label="How much"
+            label={tr('How much')}
             hint={base && item ? money(valueOf(base, item.unit, item.costPaisa)) : undefined}
           >
             <input
@@ -454,7 +463,7 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
               className={`${inputCls} num`}
             />
           </Field>
-          <Field label="Unit">
+          <Field label={tr('Unit')}>
             <select
               value={f.unit}
               onChange={(e) => setF({ ...f, unit: e.target.value as Unit })}
@@ -462,14 +471,14 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
             >
               {(item ? unitsFor(item.unit) : [f.unit]).map((u) => (
                 <option key={u} value={u}>
-                  {UNIT_INFO[u].label}
+                  {tr(UNIT_INFO[u].label)}
                 </option>
               ))}
             </select>
           </Field>
         </div>
         <fieldset>
-          <legend className="mb-1.5 text-sm font-semibold text-stone-700">Why</legend>
+          <legend className="mb-1.5 text-sm font-semibold text-stone-700">{tr('Why')}</legend>
           <div className="flex flex-wrap gap-2">
             {WASTE_REASONS.map((r) => (
               <button
@@ -479,12 +488,15 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
                 onClick={() => setF({ ...f, reason: r })}
                 className={`rounded-full border px-3.5 py-2 text-sm font-semibold ${f.reason === r ? 'border-ink bg-ink text-white' : 'border-line hover:bg-sand'}`}
               >
-                {WASTE_LABEL[r]}
+                {tr(WASTE_LABEL[r])}
               </button>
             ))}
           </div>
         </fieldset>
-        <Field label="Note" hint={f.reason === 'OTHER' ? 'say what happened' : 'optional'}>
+        <Field
+          label={tr('Note')}
+          hint={f.reason === 'OTHER' ? tr('say what happened') : tr('optional')}
+        >
           <input
             value={f.note}
             onChange={(e) => setF({ ...f, note: e.target.value })}
@@ -498,13 +510,13 @@ function WasteForm({ items, onClose }: { items: StockItem[]; onClose: () => void
         )}
         <div className="flex justify-end gap-3">
           <button type="button" onClick={onClose} className={btn.ghost}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button
             disabled={busy || !base || (f.reason === 'OTHER' && !f.note.trim())}
             className={btn.primary}
           >
-            Take off the stock
+            {tr('Take off the stock')}
           </button>
         </div>
       </form>
@@ -537,14 +549,18 @@ function History({ item, onClose }: { item: StockItem; onClose: () => void }) {
   return (
     <Modal
       title={item.name}
-      subtitle={`${showAmount(item.stock, item.unit)} in stock. Every change, newest first.`}
+      subtitle={tr('{0} in stock. Every change, newest first.', [
+        showAmount(item.stock, item.unit),
+      ])}
       onClose={onClose}
       width="max-w-2xl"
     >
       {list.error && <p className="text-red-600">{(list.error as Error).message}</p>}
       {list.isLoading && <div className="h-40 animate-pulse rounded-2xl bg-sand" />}
       {list.data?.length === 0 && (
-        <p className="py-8 text-center text-muted">Nothing yet. Count it or receive some.</p>
+        <p className="py-8 text-center text-muted">
+          {tr('Nothing yet. Count it or receive some.')}
+        </p>
       )}
       <ul className="num divide-y divide-line text-sm">
         {list.data?.map((m) => (
@@ -556,15 +572,15 @@ function History({ item, onClose }: { item: StockItem; onClose: () => void }) {
                 {m.note && ` · ${m.note}`}
               </span>
             </span>
-            <span className="text-right">
+            <span className="text-end">
               <b className={m.quantity < 0 ? 'text-red-600' : 'text-emerald-700'}>
                 {m.quantity > 0 ? '+' : ''}
                 {showAmount(m.quantity, m.unit)}
               </b>
               <span className="block text-xs text-muted">{money(m.valuePaisa)}</span>
             </span>
-            <span className="w-24 text-right">
-              <span className="block text-xs text-muted">then</span>
+            <span className="w-24 text-end">
+              <span className="block text-xs text-muted">{tr('then')}</span>
               {showAmount(m.balance, m.unit)}
             </span>
           </li>

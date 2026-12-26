@@ -9,13 +9,14 @@ import { orderPlace, since, useOrders, type Order, type OrderSummary } from '../
 import { Icon, type IconName } from '../icons';
 import { BillSheet } from './BillSheet';
 import { toast } from './Toasts';
+import { tr } from '../../lib/i18n';
 
 type Tab = 'OPEN' | 'BILLED' | 'HELD' | 'PAID';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'OPEN', label: 'Open' },
-  { id: 'BILLED', label: 'Bill out' },
-  { id: 'HELD', label: 'On hold' },
-  { id: 'PAID', label: 'Paid today' },
+  { id: 'OPEN', label: tr('Open') },
+  { id: 'BILLED', label: tr('Bill out') },
+  { id: 'HELD', label: tr('On hold') },
+  { id: 'PAID', label: tr('Paid today') },
 ];
 
 const TYPE_ICON: Record<OrderSummary['type'], IconName> = {
@@ -67,7 +68,10 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
       cart.lines.length &&
       cart.orderId !== o.id &&
       !confirm(
-        `You have ${cart.lines.length} new item(s) not sent. Add them to order #${o.orderNo}?`,
+        tr('You have {0} new item(s) not sent. Add them to order #{1}?', [
+          cart.lines.length,
+          o.orderNo,
+        ]),
       )
     )
       return;
@@ -80,7 +84,8 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
       qc.setQueryData(['order', full.id], full);
       void qc.invalidateQueries({ queryKey: ['orders'] });
       cart.attach(full);
-      if (o.status === 'HELD') toast({ text: `Order #${o.orderNo} recalled`, tone: 'success' });
+      if (o.status === 'HELD')
+        toast({ text: tr('Order #{0} recalled', [o.orderNo]), tone: 'success' });
       onClose();
     } catch (e) {
       toast({ text: (e as Error).message, tone: 'error' });
@@ -96,7 +101,7 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
     >
       <aside
         role="dialog"
-        aria-label="Orders"
+        aria-label={tr('Orders')}
         className="flex h-full w-full max-w-[440px] animate-rise flex-col bg-cream shadow-lift"
       >
         <header className="flex items-center gap-3 border-b border-line bg-white px-5 py-4">
@@ -104,12 +109,12 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
             <Icon name="list" size={22} />
           </span>
           <div className="flex-1">
-            <h2 className="text-xl font-extrabold tracking-tight">Orders</h2>
-            <p className="text-xs text-muted">Live from every till</p>
+            <h2 className="text-xl font-extrabold tracking-tight">{tr('Orders')}</h2>
+            <p className="text-xs text-muted">{tr('Live from every till')}</p>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label={tr('Close')}
             className="rounded-full p-2 text-muted hover:bg-sand hover:text-ink"
           >
             <Icon name="x" />
@@ -126,7 +131,7 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
                   tab === t.id ? 'bg-ink text-white' : 'text-muted'
                 }`}
               >
-                {t.label}
+                {tr(t.label)}
                 {t.id !== 'PAID' && (
                   <span
                     className={`num rounded-full px-1.5 text-xs ${tab === t.id ? 'bg-white/20' : 'bg-white'}`}
@@ -145,14 +150,14 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
             {paidToday.data?.invoices.length === 0 && (
               <li className="py-16 text-center text-muted">
                 <Icon name="billing" size={30} className="mx-auto opacity-50" />
-                <p className="mt-2 font-semibold text-ink">No paid bills yet today</p>
+                <p className="mt-2 font-semibold text-ink">{tr('No paid bills yet today')}</p>
               </li>
             )}
             {paidToday.data?.invoices.map((b) => (
               <li key={b.id}>
                 <button
                   onClick={() => setBillId(b.id)}
-                  className="w-full rounded-3xl border border-line bg-white p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
+                  className="w-full rounded-3xl border border-line bg-white p-4 text-start shadow-card transition hover:-translate-y-0.5 hover:shadow-lift"
                 >
                   <div className="flex items-center gap-3">
                     <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
@@ -167,11 +172,11 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
                       </p>
                       <p className="text-xs text-muted">
                         {b.methods.map((m) => PAYMENT_METHOD_LABEL[m]).join(' + ')} ·{' '}
-                        {b.paidAt ? since(b.paidAt) : ''} ago
+                        {b.paidAt ? since(b.paidAt) : ''} {tr('ago')}
                         {b.refunded > 0 && (
                           <span className="font-semibold text-red-600">
                             {' '}
-                            · {money(b.refunded)} refunded
+                            · {money(b.refunded)} {tr('refunded')}
                           </span>
                         )}
                       </p>
@@ -194,17 +199,17 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
                 />
                 <p className="mt-2 font-semibold text-ink">
                   {tab === 'OPEN'
-                    ? 'No open orders'
+                    ? tr('No open orders')
                     : tab === 'BILLED'
-                      ? 'No bills waiting for payment'
-                      : 'Nothing on hold'}
+                      ? tr('No bills waiting for payment')
+                      : tr('Nothing on hold')}
                 </p>
                 <p className="text-sm">
                   {tab === 'OPEN'
-                    ? 'Orders appear here once they are sent to the kitchen.'
+                    ? tr('Orders appear here once they are sent to the kitchen.')
                     : tab === 'BILLED'
-                      ? 'Printed bills wait here until they are paid.'
-                      : 'Tap Hold on an order to park it here.'}
+                      ? tr('Printed bills wait here until they are paid.')
+                      : tr('Tap Hold on an order to park it here.')}
                 </p>
               </li>
             )}
@@ -213,7 +218,7 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
                 <button
                   disabled={busy === o.id}
                   onClick={() => open(o)}
-                  className={`w-full rounded-3xl border bg-white p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-lift active:scale-[.99] ${
+                  className={`w-full rounded-3xl border bg-white p-4 text-start shadow-card transition hover:-translate-y-0.5 hover:shadow-lift active:scale-[.99] ${
                     current === o.id ? 'border-brand-400 ring-4 ring-brand-100' : 'border-line'
                   }`}
                 >
@@ -227,16 +232,17 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
                         <span className="font-bold text-stone-700">· {orderPlace(o)}</span>
                       </p>
                       <p className="text-xs text-muted">
-                        {o.itemCount} item{o.itemCount === 1 ? '' : 's'} ·{' '}
-                        {o.createdBy.split(' ')[0]} · {since(o.createdAt)} ago
+                        {o.itemCount} {tr('item')}
+                        {o.itemCount === 1 ? '' : 's'} · {o.createdBy.split(' ')[0]} ·{' '}
+                        {since(o.createdAt)} {tr('ago')}
                       </p>
                     </div>
                     <span className="num text-lg font-extrabold">{money(o.total)}</span>
                   </div>
                   {o.bill && o.status === 'BILLED' && (
                     <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-amber-800">
-                      <Icon name="billing" size={14} /> Bill {o.bill.number} printed · tap to take
-                      payment
+                      <Icon name="billing" size={14} /> {tr('Bill')} {o.bill.number}{' '}
+                      {tr('printed · tap to take payment')}
                     </p>
                   )}
                   {(o.readyCount > 0 || o.pendingCount > 0) && (
@@ -244,12 +250,12 @@ export function OrdersDrawer({ onClose }: { onClose: () => void }) {
                       {o.readyCount > 0 && (
                         <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
                           <span className="size-1.5 animate-ping rounded-full bg-emerald-500" />
-                          {o.readyCount} ready to serve
+                          {o.readyCount} {tr('ready to serve')}
                         </span>
                       )}
                       {o.pendingCount > 0 && (
                         <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-muted">
-                          {o.pendingCount} not sent
+                          {o.pendingCount} {tr('not sent')}
                         </span>
                       )}
                     </div>

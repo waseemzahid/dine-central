@@ -254,6 +254,7 @@ menuRouter.post('/categories', canEdit, async (req, res) => {
     data: {
       restaurantId,
       name: input.name,
+      translations: input.translations,
       sortOrder: input.sortOrder ?? (last?.sortOrder ?? -1) + 1,
     },
   });

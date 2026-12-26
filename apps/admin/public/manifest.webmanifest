@@ -1,0 +1,32 @@
+{
+  "id": "/manage/",
+  "name": "DineLume Back office",
+  "short_name": "DineLume Manage",
+  "description": "Dashboard, menu, bookings, stock, staff and reports for your restaurant.",
+  "start_url": "/manage/",
+  "scope": "/manage/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#1f1915",
+  "icons": [
+    {
+      "src": "/manage/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/manage/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/manage/brand/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

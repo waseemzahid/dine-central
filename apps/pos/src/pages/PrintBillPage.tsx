@@ -88,8 +88,8 @@ export function PrintBillPage() {
               left={`${l.quantity} x ${l.name}${l.variantName ? ` (${l.variantName})` : ''}`}
               right={money(l.amountPaisa)}
             />
-            {l.extras.length > 0 && <p className="pl-4 text-[11px]">{l.extras.join(', ')}</p>}
-            {l.quantity > 1 && <p className="pl-4 text-[11px]">{money(l.unitPaisa)} each</p>}
+            {l.extras.length > 0 && <p className="ps-4 text-[11px]">{l.extras.join(', ')}</p>}
+            {l.quantity > 1 && <p className="ps-4 text-[11px]">{money(l.unitPaisa)} each</p>}
           </li>
         ))}
       </ul>
@@ -138,11 +138,11 @@ export function PrintBillPage() {
             <Pair left={`Paid by ${PAYMENT_METHOD_LABEL[p.method]}`} right={money(p.amount)} />
             {p.tip > 0 && <Pair left="  Tip, thank you" right={money(p.tip)} />}
             {p.tendered !== null && p.change ? (
-              <p className="pl-4 text-[11px]">
+              <p className="ps-4 text-[11px]">
                 Given {money(p.tendered)} · change {money(p.change)}
               </p>
             ) : null}
-            {p.reference && <p className="pl-4 text-[11px]">Ref {p.reference}</p>}
+            {p.reference && <p className="ps-4 text-[11px]">Ref {p.reference}</p>}
           </div>
         ),
       )}

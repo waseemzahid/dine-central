@@ -7,6 +7,7 @@ import type { ModifierGroup } from '../../lib/types';
 import { Icon } from '../icons';
 import { btn, Field, inputBase, inputCls, Modal } from '../ui';
 import { parsePrice } from './DishForm';
+import { tr } from '../../lib/i18n';
 
 interface Row {
   id?: string;
@@ -71,14 +72,19 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
 
   // Presets cover nearly every real case; numbers stay editable below.
   const presets = [
-    { label: 'Pick exactly 1', min: 1, max: 1, hint: 'Spice level, Doneness' },
-    { label: 'Optional, up to…', min: 0, max: Math.max(2, maxSelect), hint: 'Extras, Sides' },
+    { label: tr('Pick exactly 1'), min: 1, max: 1, hint: tr('Spice level, Doneness') },
+    {
+      label: tr('Optional, up to…'),
+      min: 0,
+      max: Math.max(2, maxSelect),
+      hint: tr('Extras, Sides'),
+    },
   ];
 
   return (
     <Modal
-      title={group ? `Edit ${group.name}` : 'New add-on group'}
-      subtitle="A set of choices the till asks for when a dish is tapped."
+      title={group ? tr('Edit {0}', [group.name]) : tr('New add-on group')}
+      subtitle={tr('A set of choices the till asks for when a dish is tapped.')}
       onClose={props.onClose}
       footer={
         <div className="flex items-center gap-2">
@@ -86,32 +92,33 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
             <button
               type="button"
               onClick={() =>
-                confirm(`Delete “${group.name}”? It comes off ${group.dishCount} dish(es).`) &&
-                remove.mutate()
+                confirm(
+                  tr('Delete “{0}”? It comes off {1} dish(es).', [group.name, group.dishCount]),
+                ) && remove.mutate()
               }
               className={`${btn.ghost} text-red-600 hover:bg-red-50`}
             >
-              <Icon name="trash" size={16} /> Delete
+              <Icon name="trash" size={16} /> {tr('Delete')}
             </button>
           )}
-          <button type="button" onClick={props.onClose} className={`${btn.ghost} ml-auto`}>
-            Cancel
+          <button type="button" onClick={props.onClose} className={`${btn.ghost} ms-auto`}>
+            {tr('Cancel')}
           </button>
           <button form="group-form" disabled={save.isPending} className={btn.primary}>
-            {save.isPending ? 'Saving…' : 'Save group'}
+            {save.isPending ? tr('Saving…') : tr('Save group')}
           </button>
         </div>
       }
     >
-      <form id="group-form" onSubmit={submit} className="space-y-5" aria-label="Add-on group">
-        <Field label="Group name">
+      <form id="group-form" onSubmit={submit} className="space-y-5" aria-label={tr('Add-on group')}>
+        <Field label={tr('Group name')}>
           <input
             required
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             className={inputCls}
-            placeholder="Spice level"
+            placeholder={tr('Spice level')}
           />
         </Field>
 
@@ -128,16 +135,16 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
                   setMin(p.min);
                   setMax(p.max);
                 }}
-                className={`rounded-2xl border-2 p-3 text-left transition ${on ? 'border-brand-600 bg-brand-50' : 'border-line hover:border-stone-300'}`}
+                className={`rounded-2xl border-2 p-3 text-start transition ${on ? 'border-brand-600 bg-brand-50' : 'border-line hover:border-stone-300'}`}
               >
-                <p className="text-sm font-bold">{p.label}</p>
-                <p className="text-xs text-muted">{p.hint}</p>
+                <p className="text-sm font-bold">{tr(p.label)}</p>
+                <p className="text-xs text-muted">{tr(p.hint)}</p>
               </button>
             );
           })}
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Guest must pick at least" hint="0 = optional">
+          <Field label={tr('Guest must pick at least')} hint={tr('0 = optional')}>
             <input
               type="number"
               min={0}
@@ -147,7 +154,7 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
               className={`${inputCls} num`}
             />
           </Field>
-          <Field label="Guest may pick at most">
+          <Field label={tr('Guest may pick at most')}>
             <input
               type="number"
               min={1}
@@ -160,12 +167,12 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
         </div>
 
         <div className="rounded-2xl bg-cream p-4">
-          <p className="text-sm font-semibold text-stone-700">Choices</p>
+          <p className="text-sm font-semibold text-stone-700">{tr('Choices')}</p>
           {rows.map((r, i) => (
             <div key={i} className="mt-2.5 flex items-center gap-2">
               <input
-                placeholder={i === 0 ? 'Mild' : 'Hot'}
-                aria-label={`Choice ${i + 1} name`}
+                placeholder={i === 0 ? tr('Mild') : tr('Hot')}
+                aria-label={tr('Choice {0} name', [i + 1])}
                 value={r.name}
                 onChange={(e) =>
                   setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))
@@ -175,7 +182,7 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
               <span className="text-sm text-muted">+{symbol}</span>
               <input
                 inputMode="decimal"
-                aria-label={`Choice ${i + 1} price`}
+                aria-label={tr('Choice {0} price', [i + 1])}
                 value={r.price}
                 onChange={(e) =>
                   setRows(rows.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))
@@ -184,7 +191,7 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
               />
               <button
                 type="button"
-                aria-label={`Remove choice ${i + 1}`}
+                aria-label={tr('Remove choice {0}', [i + 1])}
                 onClick={() => setRows(rows.filter((_, j) => j !== i))}
                 className="rounded-full p-2 text-muted hover:bg-white hover:text-red-600"
               >
@@ -197,7 +204,7 @@ export function ModifierGroupForm(props: { group: ModifierGroup | null; onClose:
             onClick={() => setRows([...rows, { name: '', price: '0' }])}
             className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600"
           >
-            <Icon name="plus" size={16} /> Add choice
+            <Icon name="plus" size={16} /> {tr('Add choice')}
           </button>
         </div>
 

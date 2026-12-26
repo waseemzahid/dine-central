@@ -19,6 +19,7 @@ import { useMoney } from '../lib/menuData';
 import { useSession } from '../lib/session';
 import { Icon } from '../components/icons';
 import { btn } from '../components/ui';
+import { tr } from '../lib/i18n';
 
 interface Booking extends BookingCore {
   deposit: { paid: number; held: number; refunded: number; onBill: boolean };
@@ -31,9 +32,9 @@ interface Booking extends BookingCore {
 export function ReservationsPage() {
   return (
     <div>
-      <PageHead kicker="Reservations" title="Bookings">
+      <PageHead kicker={tr('Reservations')} title={tr('Bookings')}>
         <Link to="/floor" className={btn.secondary}>
-          <Icon name="table" size={16} /> Floor plan
+          <Icon name="table" size={16} /> {tr('Floor plan')}
         </Link>
       </PageHead>
       <div className="mt-6 space-y-5">
@@ -95,70 +96,73 @@ function Bookings() {
           type="date"
           value={day}
           onChange={(e) => e.target.value && setDay(e.target.value)}
-          aria-label="Day"
+          aria-label={tr('Day')}
           className="rounded-full border border-line px-4 py-2 text-sm font-semibold"
         />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search name, phone, R-0042"
-          aria-label="Search"
+          placeholder={tr('Search name, phone, R-0042')}
+          aria-label={tr('Search')}
           className="min-w-[220px] flex-1 rounded-full bg-sand px-4 py-2 text-sm outline-none focus:ring-4 focus:ring-brand-100"
         />
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          aria-label="Status"
+          aria-label={tr('Status')}
           className="rounded-full border border-line bg-white px-3 py-2 text-sm font-semibold"
         >
-          <option value="">All statuses</option>
-          <option value="PENDING,CONFIRMED">Upcoming</option>
+          <option value="">{tr('All statuses')}</option>
+          <option value="PENDING,CONFIRMED">{tr('Upcoming')}</option>
           {(Object.keys(STATUS) as ReservationStatus[]).map((s) => (
             <option key={s} value={s}>
-              {STATUS[s].label}
+              {tr(STATUS[s].label)}
             </option>
           ))}
         </select>
         <select
           value={party}
           onChange={(e) => setParty(e.target.value)}
-          aria-label="Party size"
+          aria-label={tr('Party size')}
           className="rounded-full border border-line bg-white px-3 py-2 text-sm font-semibold"
         >
-          <option value="">Any party size</option>
-          <option value="1-2">1–2 guests</option>
-          <option value="3-4">3–4 guests</option>
-          <option value="5-8">5–8 guests</option>
-          <option value="9-">9 or more</option>
+          <option value="">{tr('Any party size')}</option>
+          <option value="1-2">{tr('1–2 guests')}</option>
+          <option value="3-4">{tr('3–4 guests')}</option>
+          <option value="5-8">{tr('5–8 guests')}</option>
+          <option value="9-">{tr('9 or more')}</option>
         </select>
         <button
           onClick={() => setForm({ start: new Date(`${day}T20:00:00`) })}
           className={btn.primary}
         >
-          <Icon name="plus" size={16} /> New booking
+          <Icon name="plus" size={16} /> {tr('New booking')}
         </button>
       </div>
       <p className="mt-3 text-sm text-muted">
-        {rows.length} booking{rows.length === 1 ? '' : 's'} · {guests} guests expected. Parties are
-        seated on the till (Tables → Bookings), which opens their order.
+        {rows.length} {tr('booking')}
+        {rows.length === 1 ? '' : 's'} · {guests}{' '}
+        {tr(
+          'guests expected. Parties are seated on the till (Tables → Bookings), which opens their order.',
+        )}
       </p>
       {error && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {list.isLoading ? (
         <div className="mt-4 h-40 animate-pulse rounded-2xl bg-sand" />
       ) : rows.length === 0 ? (
-        <p className="py-10 text-center text-muted">No bookings.</p>
+        <p className="py-10 text-center text-muted">{tr('No bookings.')}</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="num w-full min-w-[860px] text-sm">
-            <thead className="text-left text-xs text-muted">
+            <thead className="text-start text-xs text-muted">
               <tr>
-                <th className="pb-2 font-semibold">Time</th>
-                <th className="pb-2 font-semibold">Guest</th>
-                <th className="pb-2 font-semibold">Party</th>
-                <th className="pb-2 font-semibold">Table</th>
-                <th className="pb-2 font-semibold">Status</th>
-                <th className="pb-2 font-semibold">Deposit</th>
+                <th className="pb-2 font-semibold">{tr('Time')}</th>
+                <th className="pb-2 font-semibold">{tr('Guest')}</th>
+                <th className="pb-2 font-semibold">{tr('Party')}</th>
+                <th className="pb-2 font-semibold">{tr('Table')}</th>
+                <th className="pb-2 font-semibold">{tr('Status')}</th>
+                <th className="pb-2 font-semibold">{tr('Deposit')}</th>
                 <th className="pb-2 font-semibold" />
               </tr>
             </thead>
@@ -169,13 +173,13 @@ function Bookings() {
                   <td className="py-3">
                     <span className="block font-semibold">{b.guestName}</span>
                     <span className="text-xs text-muted">
-                      {b.ref} · {SOURCE_LABEL[b.source]}
+                      {b.ref} · {tr(SOURCE_LABEL[b.source])}
                       {b.guestPhone ? ` · ${b.guestPhone}` : ''}
                     </span>
                     {b.notes && <span className="block text-xs text-brand-700">{b.notes}</span>}
                     {b.guest?.allergies && (
                       <span className="block text-xs font-bold text-red-700">
-                        Allergy: {b.guest.allergies}
+                        {tr('Allergy:')} {b.guest.allergies}
                       </span>
                     )}
                   </td>
@@ -185,11 +189,12 @@ function Bookings() {
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS[b.status].pill}`}
                     >
-                      {STATUS[b.status].label}
+                      {tr(STATUS[b.status].label)}
                     </span>
                     {b.order && (
                       <span className="mt-1 block text-xs text-muted">
-                        Order #{b.order.orderNo}
+                        {tr('Order #')}
+                        {b.order.orderNo}
                       </span>
                     )}
                     {b.cancelReason && (
@@ -211,14 +216,14 @@ function Bookings() {
                       '—'
                     )}
                   </td>
-                  <td className="py-3 text-right">
+                  <td className="py-3 text-end">
                     <span className="inline-flex flex-wrap justify-end gap-1.5">
                       {isUpcoming(b) && (
                         <button
                           onClick={() => setForm({ booking: b, start: new Date(b.startsAt) })}
                           className="rounded-full border border-line px-3 py-1 text-xs font-semibold hover:bg-sand"
                         >
-                          Edit
+                          {tr('Edit')}
                         </button>
                       )}
                       {b.next.map((to) =>
@@ -261,11 +266,11 @@ function TurnTime() {
   const options = [...new Set([45, 60, 75, 90, 105, 120, 150, 180, now])].sort((a, b) => a - b);
   return (
     <label className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white px-5 py-3 text-sm">
-      <span className="font-semibold">A party usually keeps a table for</span>
+      <span className="font-semibold">{tr('A party usually keeps a table for')}</span>
       <select
         value={now}
         disabled={!isOwner}
-        aria-label="Turn time"
+        aria-label={tr('Turn time')}
         onChange={async (e) => {
           setError(null);
           try {
@@ -285,8 +290,8 @@ function TurnTime() {
         ))}
       </select>
       <span className="text-muted">
-        New bookings hold their table this long, and nobody else can book it meanwhile.
-        {!isOwner && ' Only the owner can change it.'}
+        {tr('New bookings hold their table this long, and nobody else can book it meanwhile.')}
+        {!isOwner && tr(' Only the owner can change it.')}
       </span>
       {error && <span className="text-red-600">{error}</span>}
     </label>
