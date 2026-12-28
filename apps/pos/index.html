@@ -33,10 +33,14 @@
           <a href="#how">How it works</a>
           <a href="#plans">Plans</a>
           <a href="#faq">FAQ</a>
+          <a href="/login" class="nav-m" data-signin>Sign in</a>
+          <a href="/signup" class="nav-m nav-cta">Start free trial</a>
         </nav>
         <div class="top-cta">
           <a href="/login" class="btn btn-ghost" data-signin>Sign in</a>
-          <a href="/signup" class="btn btn-primary">Start free trial</a>
+          <a href="/signup" class="btn btn-primary"
+            ><span class="l">Start free trial</span><span class="s">Try free</span></a
+          >
           <button
             class="menu"
             id="menu"
@@ -363,7 +367,7 @@
                 <div class="frame-bar"><span></span><span></span><span></span></div>
                 <img
                   src="/site/billing.webp"
-                  alt="Bills for the day with payment methods and VAT"
+                  alt="Day closing: net sales, payments by method, VAT collected and cash drawer shifts"
                   width="1788"
                   height="1258"
                   loading="lazy"
@@ -465,11 +469,19 @@
 
           <div class="plans">
             <article class="plan" data-plan="BASIC">
-              <h3 data-name>Basic</h3>
-              <p class="for">For a single restaurant or café getting started</p>
+              <div class="plan-top">
+                <i class="ic plan-ic" data-i="pos"></i>
+                <div>
+                  <h3 data-name>Basic</h3>
+                  <p class="for">For a single restaurant or café getting started</p>
+                </div>
+              </div>
               <p class="price"><b data-price>£49</b><span>/month</span></p>
+              <p class="after">
+                Free for <span data-trial>1 month</span>, then <span data-price>£49</span> a month
+              </p>
               <a href="/signup" class="btn btn-dark btn-block">Start free trial</a>
-              <p class="inc">Included</p>
+              <p class="inc">Every plan</p>
               <ul class="checks">
                 <li>Point of sale, kitchen display and printing</li>
                 <li>Billing, split bills and cash drawer</li>
@@ -479,36 +491,109 @@
                 <li>QR menu and ordering from the table</li>
                 <li>Installs as an app on tablets, phones and computers</li>
               </ul>
-            </article>
-
-            <article class="plan plan-hi" data-plan="PRO">
-              <p class="ribbon">Recommended</p>
-              <h3 data-name>Popular</h3>
-              <p class="for">For restaurants that want guests to come back</p>
-              <p class="price"><b data-price>£79</b><span>/month</span></p>
-              <a href="/signup" class="btn btn-primary btn-block">Start free trial</a>
-              <p class="inc">Everything in Basic, plus</p>
+              <p class="inc">Grow your business</p>
               <ul class="checks">
-                <li>Inventory and food cost</li>
-                <li>Loyalty points and tiers</li>
-                <li>WhatsApp messages and campaigns</li>
-                <li>Revenue reports</li>
-                <li>Social media planner</li>
+                <li data-f="inventory" class="off">Inventory and food cost</li>
+                <li data-f="loyalty" class="off">Loyalty points and tiers</li>
+                <li data-f="whatsapp" class="off">WhatsApp messages and campaigns</li>
+                <li data-f="analytics" class="off">Revenue reports</li>
+                <li data-f="socialPlanner" class="off">Social media planner</li>
+                <li data-f="multiLocation" class="off">Up to 3 locations, one owner login</li>
+                <li data-f="multiLanguage" class="off">
+                  Arabic, Urdu and Hindi for staff and guests
+                </li>
               </ul>
             </article>
-
-            <article class="plan" data-plan="PREMIUM">
-              <h3 data-name>Premium</h3>
-              <p class="for">For groups and multilingual teams</p>
-              <p class="price"><b data-price>£129</b><span>/month</span></p>
-              <a href="/signup" class="btn btn-dark btn-block">Start free trial</a>
-              <p class="inc">Everything in Popular, plus</p>
+            <article class="plan plan-hi" data-plan="PRO">
+              <p class="ribbon">Recommended</p>
+              <div class="plan-top">
+                <i class="ic plan-ic" data-i="loyalty"></i>
+                <div>
+                  <h3 data-name>Popular</h3>
+                  <p class="for">For restaurants that want guests to come back</p>
+                </div>
+              </div>
+              <p class="price"><b data-price>£79</b><span>/month</span></p>
+              <p class="after">
+                Free for <span data-trial>1 month</span>, then <span data-price>£79</span> a month
+              </p>
+              <a href="/signup" class="btn btn-primary btn-block">Start free trial</a>
+              <p class="inc">Every plan</p>
               <ul class="checks">
-                <li>Up to 3 locations, one owner login</li>
-                <li>Arabic, Urdu and Hindi for staff and guests</li>
+                <li>Point of sale, kitchen display and printing</li>
+                <li>Billing, split bills and cash drawer</li>
+                <li>Tables, reservations and calendar</li>
+                <li>Takeaway, delivery and riders</li>
+                <li>Staff, roster and permissions</li>
+                <li>QR menu and ordering from the table</li>
+                <li>Installs as an app on tablets, phones and computers</li>
+              </ul>
+              <p class="inc">Grow your business</p>
+              <ul class="checks">
+                <li data-f="inventory">Inventory and food cost</li>
+                <li data-f="loyalty">Loyalty points and tiers</li>
+                <li data-f="whatsapp">WhatsApp messages and campaigns</li>
+                <li data-f="analytics">Revenue reports</li>
+                <li data-f="socialPlanner">Social media planner</li>
+                <li data-f="multiLocation" class="off">Up to 3 locations, one owner login</li>
+                <li data-f="multiLanguage" class="off">
+                  Arabic, Urdu and Hindi for staff and guests
+                </li>
+              </ul>
+            </article>
+            <article class="plan" data-plan="PREMIUM">
+              <div class="plan-top">
+                <i class="ic plan-ic" data-i="layers"></i>
+                <div>
+                  <h3 data-name>Premium</h3>
+                  <p class="for">For groups and multilingual teams</p>
+                </div>
+              </div>
+              <p class="price"><b data-price>£129</b><span>/month</span></p>
+              <p class="after">
+                Free for <span data-trial>1 month</span>, then <span data-price>£129</span> a month
+              </p>
+              <a href="/signup" class="btn btn-dark btn-block">Start free trial</a>
+              <p class="inc">Every plan</p>
+              <ul class="checks">
+                <li>Point of sale, kitchen display and printing</li>
+                <li>Billing, split bills and cash drawer</li>
+                <li>Tables, reservations and calendar</li>
+                <li>Takeaway, delivery and riders</li>
+                <li>Staff, roster and permissions</li>
+                <li>QR menu and ordering from the table</li>
+                <li>Installs as an app on tablets, phones and computers</li>
+              </ul>
+              <p class="inc">Grow your business</p>
+              <ul class="checks">
+                <li data-f="inventory">Inventory and food cost</li>
+                <li data-f="loyalty">Loyalty points and tiers</li>
+                <li data-f="whatsapp">WhatsApp messages and campaigns</li>
+                <li data-f="analytics">Revenue reports</li>
+                <li data-f="socialPlanner">Social media planner</li>
+                <li data-f="multiLocation">Up to 3 locations, one owner login</li>
+                <li data-f="multiLanguage">Arabic, Urdu and Hindi for staff and guests</li>
               </ul>
             </article>
           </div>
+
+          <ul class="assure">
+            <li>
+              <i class="ic" data-i="check"></i
+              ><span><b>No card needed</b> to open your account</span>
+            </li>
+            <li>
+              <i class="ic" data-i="sparkle"></i
+              ><span><b>Every feature</b> during your free month</span>
+            </li>
+            <li>
+              <i class="ic" data-i="layers"></i><span><b>Change plan</b> whenever you like</span>
+            </li>
+            <li>
+              <i class="ic" data-i="lock"></i
+              ><span><b>Your data stays</b> when you change plan</span>
+            </li>
+          </ul>
 
           <div class="compare">
             <h3>Compare every feature</h3>

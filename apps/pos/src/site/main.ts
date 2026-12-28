@@ -80,6 +80,15 @@ const pounds = (pence: number) =>
 const COLUMNS = ['BASIC', 'PRO', 'PREMIUM'];
 
 function fillTable(plans: Map<string, PublicPlan> | null) {
+  // Each plan card lists every feature: the ones it does not open are greyed out.
+  for (const code of COLUMNS) {
+    const features = plans?.get(code)?.features ?? DEFAULTS[code];
+    for (const li of document.querySelectorAll<HTMLLIElement>(`[data-plan="${code}"] li[data-f]`)) {
+      const has = features.includes(li.dataset.f!);
+      li.classList.toggle('off', !has);
+      li.setAttribute('aria-label', `${li.textContent}: ${has ? 'included' : 'not included'}`);
+    }
+  }
   for (const row of document.querySelectorAll<HTMLTableRowElement>('tr[data-all], tr[data-f]')) {
     const cells = row.querySelectorAll('td');
     COLUMNS.forEach((code, i) => {
