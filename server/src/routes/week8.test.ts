@@ -223,17 +223,17 @@ describe('plans, trial and the super admin (Day 36)', () => {
     expect((await newOrder()).status).toBe(201);
   });
 
-  it('Basic locks the Pro modules, for reading too, and keeps what is in them', async () => {
+  it('Basic locks the Popular modules, for reading too, and keeps what is in them', async () => {
     expect(await access()).toMatchObject({
       state: 'ACTIVE',
       plan: { code: 'BASIC' },
-      features: [],
+      features: ['inventory'],
     });
     const today = new Date().toISOString().slice(0, 10);
+    // Inventory and food cost is in every plan (2026-12-28).
+    for (const path of ['/stock', '/inventory/ingredients', '/purchasing/orders'])
+      expect([path, (await call(r.token, 'get', path)).status]).toEqual([path, 200]);
     for (const path of [
-      '/stock',
-      '/inventory/ingredients',
-      '/purchasing/orders',
       '/loyalty/members',
       '/marketing/templates',
       `/reports/sales?from=${today}&to=${today}`,

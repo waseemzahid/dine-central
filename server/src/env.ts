@@ -39,6 +39,14 @@ const envSchema = z.object({
   PLATFORM_ADMIN_EMAIL: z.string().optional(),
   PLATFORM_ADMIN_PASSWORD: z.string().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+  /**
+   * Card payments for DineLume plans (Stripe). With STRIPE_SECRET_KEY set, an owner's own
+   * sign-up adds a card and pays £1 for the first month, then the chosen plan every month.
+   * STRIPE_WEBHOOK_SECRET checks the calls Stripe makes to POST /api/billing/webhook.
+   * Without them, sign-up starts the free trial as before.
+   */
+  STRIPE_SECRET_KEY: z.string().startsWith('sk_').optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

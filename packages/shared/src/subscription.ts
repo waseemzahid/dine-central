@@ -37,8 +37,8 @@ export const FEATURES = [
   },
   {
     key: 'multiLanguage',
-    label: 'Arabic, Urdu and Hindi',
-    hint: 'Till, kitchen, back office and the guest QR menu in four languages',
+    label: 'Multi-language',
+    hint: 'Till, kitchen, back office and the guest QR menu in more languages, for staff and guests',
   },
 ] as const;
 export type Feature = (typeof FEATURES)[number]['key'];
@@ -56,18 +56,35 @@ export const IN_EVERY_PLAN = [
   'Installs as an app on tablets, phones and computers',
 ] as const;
 
-/** The free trial: one month, everything included. */
+/**
+ * The free trial: one month, everything included. Accounts that DineLume opens from its own
+ * panel start this way; so does an owner's own sign-up while card payments are not set up.
+ */
 export const TRIAL_DAYS = 30;
 export const TRIAL_LABEL = '1 month';
+/**
+ * With card payments (Stripe) on, an owner's own sign-up starts with a first month for £1 on
+ * the plan they choose; their card is then charged that plan's price every month.
+ */
+export const FIRST_MONTH_PENCE = 100;
+export const FIRST_MONTH_LABEL = '£1';
 /** How many locations one Premium owner may run (the first one included). */
 export const MAX_LOCATIONS = 3;
 /** A paid plan that has run out keeps working this long, so a late transfer never stops a service. */
 export const GRACE_DAYS = 3;
 const DAY = 86_400_000;
 
-export const SUBSCRIPTION_STATES = ['TRIAL', 'ACTIVE', 'PAST_DUE', 'EXPIRED', 'SUSPENDED'] as const;
+export const SUBSCRIPTION_STATES = [
+  'AWAITING_CARD',
+  'TRIAL',
+  'ACTIVE',
+  'PAST_DUE',
+  'EXPIRED',
+  'SUSPENDED',
+] as const;
 export type SubscriptionState = (typeof SUBSCRIPTION_STATES)[number];
 export const SUBSCRIPTION_STATE_LABEL: Record<SubscriptionState, string> = {
+  AWAITING_CARD: 'Card needed',
   TRIAL: 'Free trial',
   ACTIVE: 'Active',
   PAST_DUE: 'Payment due',
@@ -77,7 +94,8 @@ export const SUBSCRIPTION_STATE_LABEL: Record<SubscriptionState, string> = {
 
 export interface SubscriptionRow {
   /** As stored. The dates decide the rest, so nothing has to run at midnight to end a trial. */
-  status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'EXPIRED' | 'CANCELLED';
+  /** INCOMPLETE: signed up, but the card for the first month has not been added yet. */
+  status: 'INCOMPLETE' | 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'EXPIRED' | 'CANCELLED';
   trialEndsAt: Date | null;
   /** null on an active plan: no end date (DineLume's own demo, a friend of the house). */
   currentPeriodEnd: Date | null;
@@ -123,6 +141,14 @@ export function accessOf(s: SubscriptionRow | null, now = new Date()): Access {
   const features = inTrial || !paid ? [...FEATURE_KEYS] : planFeatures(s.plan.features);
 
   if (s.status === 'CANCELLED') return { ...base, state: 'SUSPENDED', canOrder: false, features };
+  // The menu, tables and team can be set up on the chosen plan; orders start with the card.
+  if (s.status === 'INCOMPLETE')
+    return {
+      ...base,
+      state: 'AWAITING_CARD',
+      canOrder: false,
+      features: planFeatures(s.plan.features),
+    };
   if (paid) {
     if (!end || end > now) return { ...base, state: 'ACTIVE', canOrder: true, features };
     if (end.getTime() + GRACE_DAYS * DAY > now.getTime())

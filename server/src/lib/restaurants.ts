@@ -9,7 +9,8 @@ import { sha256 } from './tokens.js';
 const DAY = 86_400_000;
 
 /**
- * A new restaurant or cafe: its settings, a free trial on Basic and its owner. Used by the
+ * A new restaurant or cafe: its settings, a free trial on Basic (or, with card payments on,
+ * its chosen plan waiting for the card) and its owner. Used by the
  * owner's own signup (with a password) and by DineLume's panel (without one: the owner
  * chooses it through a one-time link).
  */
@@ -19,6 +20,8 @@ export async function openRestaurant(input: {
   city?: string;
   phone?: string;
   trialDays: number;
+  /** With card payments on: no trial, the chosen plan waits for the card (£1 first month). */
+  awaitCardOn?: string;
   owner: { name: string; email: string; phone?: string; passwordHash: string | null };
 }) {
   if (await prisma.user.findUnique({ where: { email: input.owner.email } })) {
@@ -26,6 +29,13 @@ export async function openRestaurant(input: {
   }
   await ensurePlans();
   const basic = await prisma.plan.findUniqueOrThrow({ where: { code: 'BASIC' } });
+  const subscription = input.awaitCardOn
+    ? { planId: input.awaitCardOn, status: 'INCOMPLETE' as const }
+    : {
+        planId: basic.id,
+        status: 'TRIAL' as const,
+        trialEndsAt: new Date(Date.now() + input.trialDays * DAY),
+      };
 
   let slug = slugify(input.name);
   if (await prisma.restaurant.findUnique({ where: { slug } })) slug = `${slug}-${randomSuffix()}`;
@@ -40,13 +50,7 @@ export async function openRestaurant(input: {
         phone: input.phone || input.owner.phone || null,
         email: input.owner.email,
         settings: { create: {} },
-        subscriptions: {
-          create: {
-            planId: basic.id,
-            status: 'TRIAL',
-            trialEndsAt: new Date(Date.now() + input.trialDays * DAY),
-          },
-        },
+        subscriptions: { create: subscription },
       },
     });
     const owner = await tx.user.create({

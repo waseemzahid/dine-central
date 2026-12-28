@@ -12,7 +12,7 @@ export const DEFAULT_PLANS = [
     code: 'BASIC',
     name: 'Basic',
     pricePaisa: 4900, // £49 / month
-    features: {},
+    features: { inventory: true },
   },
   {
     code: 'PRO',

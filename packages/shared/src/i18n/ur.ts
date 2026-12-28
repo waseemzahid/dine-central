@@ -90,6 +90,8 @@ export const ur: Record<string, string> = {
   '{0} deliver{1} paid in cash. Count it with them.': '{0} ڈیلیوری{1} نقد ادا۔ ان کے ساتھ گنیں۔',
   '{0} due': '{0} واجب',
   '{0} each': '{0} فی عدد',
+  '{0} for your first month, then your plan each month.':
+    'پہلے مہینے کے لیے {0}، پھر ہر مہینے آپ کا پلان۔',
   '{0} guests': '{0} مہمان',
   '{0} guests. Pick a free table: seating opens their order.':
     '{0} مہمان۔ خالی میز چنیں: بٹھاتے ہی ان کا آرڈر کھل جائے گا۔',
@@ -135,9 +137,11 @@ export const ur: Record<string, string> = {
   '{0} to {1}': '{0} سے {1}',
   '{0} was not moved. {1}': '{0} منتقل نہیں ہوا۔ {1}',
   '{0} without a recipe yet: click one to add it': '{0} کی ابھی ترکیب نہیں: شامل کرنے کو کلک کریں',
+  '{0}, waiting for your card': '{0}، آپ کے کارڈ کا انتظار',
   '{0}: less': '{0}: کم',
   '{0}: more': '{0}: زیادہ',
   '{0}. Pick another table or time.': '{0}۔ کوئی اور میز یا وقت چنیں۔',
+  '/month': '/ماہانہ',
   '#{0} delivered': 'نمبر {0} ڈیلیور ہو گیا',
   '#{0} left with {1}{2}': 'نمبر {0} {1} کے ساتھ روانہ{2}',
   '% service charge is added for dining in.': '% سروس چارج ریستوران میں کھانے پر لگتا ہے۔',
@@ -205,6 +209,10 @@ export const ur: Record<string, string> = {
   'Add {0} dish{1} to the menu': 'مینو میں {0} ڈش{1} شامل کریں',
   'Add {0} table{1}': '{0} میز{1} شامل کریں',
   'Add {0} tables': '{0} میزیں شامل کریں',
+  'Add a card and your plan renews by itself every month. You are only charged when your current time runs out.':
+    'کارڈ شامل کریں اور آپ کا پلان ہر مہینے خود تجدید ہو جائے گا۔ رقم صرف تب کٹے گی جب موجودہ مدت ختم ہو گی۔',
+  'Add a card to start your {0} plan. Your menu, tables and team can be set up now; the till takes orders once the card is added.':
+    'اپنا {0} پلان شروع کرنے کے لیے کارڈ شامل کریں۔ مینو، میزیں اور ٹیم ابھی سیٹ کر سکتے ہیں؛ کارڈ شامل ہوتے ہی ٹِل آرڈر لینے لگے گا۔',
   'Add a dish': 'ڈش شامل کریں',
   'Add a dish to the combo': 'کومبو میں ڈش شامل کریں',
   'Add a forgotten shift': 'بھولی ہوئی شفٹ شامل کریں',
@@ -226,6 +234,7 @@ export const ur: Record<string, string> = {
   'Add at least one dish to the combo': 'کومبو میں کم از کم ایک ڈش شامل کریں',
   'Add at least one ingredient': 'کم از کم ایک جزو شامل کریں',
   'Add at least one item': 'کم از کم ایک آئٹم شامل کریں',
+  'Add card': 'کارڈ شامل کریں',
   'Add category': 'زمرہ شامل کریں',
   'Add choice': 'انتخاب شامل کریں',
   'Add combo': 'کومبو شامل کریں',
@@ -253,6 +262,8 @@ export const ur: Record<string, string> = {
   'Add to order': 'آرڈر میں شامل کریں',
   'Add to stock': 'اسٹاک میں شامل کریں',
   'Add what is low:': 'جو کم ہے شامل کریں:',
+  'Add your card to start taking orders: £1 for your first month.':
+    'آرڈر لینا شروع کرنے کے لیے اپنا کارڈ شامل کریں: پہلے مہینے کے لیے £1۔',
   'Add your ingredients first, under Ingredients.': 'پہلے اجزاء میں اپنے اجزاء شامل کریں۔',
   'Add your ingredients first.': 'پہلے اپنے اجزاء شامل کریں۔',
   'Add-on group': 'ایڈ آن گروپ',
@@ -373,6 +384,7 @@ export const ur: Record<string, string> = {
   'Billed by {0}': 'بل از {0}',
   Billing: 'بلنگ',
   'Billing & Payments': 'بلنگ اور ادائیگیاں',
+  'Billing, split bills and cash drawer': 'بلنگ، بل تقسیم اور کیش دراز',
   Bills: 'بل',
   'Bills paid': 'ادا شدہ بل',
   'Bills today': 'آج کے بل',
@@ -432,8 +444,15 @@ export const ur: Record<string, string> = {
   'Cancelled:': 'منسوخ:',
   Caption: 'کیپشن',
   'Caption ideas for': 'کیپشن آئیڈیاز برائے',
+  'Card details are taken securely by Stripe. DineLume never sees your card number.':
+    'کارڈ کی تفصیلات Stripe محفوظ طریقے سے لیتا ہے۔ DineLume آپ کا کارڈ نمبر کبھی نہیں دیکھتا۔',
   'Card link sent on WhatsApp.': 'کارڈ لنک واٹس ایپ پر بھیج دیا۔',
+  'Card needed': 'کارڈ درکار ہے',
   'Card not found': 'کارڈ نہیں ملا',
+  'Card payments are already set up for this restaurant':
+    'اس ریسٹورنٹ کے لیے کارڈ سے ادائیگی پہلے ہی سیٹ ہے',
+  'Card payments are not set up yet. Please contact DineLume.':
+    'کارڈ سے ادائیگی ابھی سیٹ نہیں ہوئی۔ براہ کرم DineLume سے رابطہ کریں۔',
   'Card slip number (optional)': 'کارڈ سلپ نمبر (اختیاری)',
   'Cash · Card · Apple Pay · Google Pay': 'نقد · کارڈ · Apple Pay · Google Pay',
   'Cash drawer': 'کیش دراز',
@@ -527,6 +546,7 @@ export const ur: Record<string, string> = {
   'Connected{0}': 'جڑا ہوا{0}',
   Continue: 'جاری رکھیں',
   'Continue setup': 'سیٹ اپ جاری رکھیں',
+  'Continue to payment · {0}': 'ادائیگی کی طرف بڑھیں · {0}',
   'Continue without printing': 'پرنٹ کیے بغیر جاری رکھیں',
   Cooking: 'پک رہا ہے',
   Copied: 'کاپی ہو گیا',
@@ -709,6 +729,10 @@ export const ur: Record<string, string> = {
   'Everyone signs in at the till with their own 4-digit PIN.':
     'ہر کوئی ٹِل پر اپنے 4 ہندسوں کے PIN سے سائن ان کرتا ہے۔',
   Everything: 'سب کچھ',
+  'Everything in Basic, plus loyalty, WhatsApp, reports and social planner':
+    'Basic کی ہر چیز، ساتھ میں لائلٹی، واٹس ایپ، رپورٹس اور سوشل پلانر',
+  'Everything in Popular, plus up to 3 locations and multi-language':
+    'Popular کی ہر چیز، ساتھ میں 3 تک برانچیں اور کثیر لسانی',
   'Everything on this order is already in the kitchen': 'اس آرڈر کا سب کچھ پہلے ہی کچن میں ہے',
   Exact: 'پوری رقم',
   Excel: 'Excel',
@@ -896,6 +920,8 @@ export const ur: Record<string, string> = {
     'اجزاء، ترکیبیں، اسٹاک، سپلائرز اور پرچیز آرڈرز',
   'Install app': 'ایپ انسٹال کریں',
   'Install DineLume on this device': 'یہ ڈیوائس پر DineLume انسٹال کریں',
+  'Installs as an app on tablets, phones and computers':
+    'ٹیبلٹ، فون اور کمپیوٹر پر ایپ کے طور پر انسٹال ہوتا ہے',
   Inventory: 'اسٹاک',
   'Inventory and food cost': 'اسٹاک اور کھانے کی لاگت',
   'Inventory, recipes and buying': 'اسٹاک، ترکیبیں اور خریداری',
@@ -981,6 +1007,7 @@ export const ur: Record<string, string> = {
     '{0} کے لیے نیا کوڈ بنائیں؟ پرانا اسٹیکر کام کرنا چھوڑ دے گا۔',
   'Make default': 'ڈیفالٹ بنائیں',
   'Make them a member': 'انہیں ممبر بنائیں',
+  'Manage card and invoices': 'کارڈ اور انوائس کا انتظام',
   Manager: 'مینیجر',
   Map: 'نقشہ',
   Margin: 'منافع',
@@ -1048,6 +1075,7 @@ export const ur: Record<string, string> = {
   'Move to {0}': '{0} پر منتقل کریں',
   'Moved to table {0}': 'میز {0} پر منتقل',
   'Moves by itself as the kitchen works': 'کچن کے کام کے ساتھ خود بدلتا ہے',
+  'Multi-language': 'کثیر لسانی',
   'Mute new-ticket chime': 'نئے ٹکٹ کی گھنٹی بند',
   'My menu prices already include tax': 'میری مینو قیمتوں میں ٹیکس پہلے سے شامل ہے',
   Name: 'نام',
@@ -1092,6 +1120,8 @@ export const ur: Record<string, string> = {
     'نئے آرڈرز رکے ہیں۔ اکاؤنٹ دوبارہ چالو کرنے کے لیے ہم سے رابطہ کریں۔',
   'New orders are paused. Your menu, bills, guests and reports are safe, and open orders can still be billed.':
     'نئے آرڈرز رکے ہیں۔ آپ کا مینو، بل، مہمان اور رپورٹس محفوظ ہیں، اور کھلے آرڈرز کا بل اب بھی بن سکتا ہے۔',
+  'New orders start once the owner adds a card under Plan in the back office (£1 for the first month).':
+    'مالک کے بیک آفس میں پلان کے تحت کارڈ شامل کرتے ہی نئے آرڈر شروع ہو جائیں گے (پہلے مہینے کے لیے £1)۔',
   'New password': 'نیا پاس ورڈ',
   'New PIN': 'نیا PIN',
   'New post': 'نئی پوسٹ',
@@ -1124,6 +1154,9 @@ export const ur: Record<string, string> = {
   'No bookings yet.': 'ابھی کوئی بکنگ نہیں۔',
   'No bookings.': 'کوئی بکنگ نہیں۔',
   'No campaigns yet.': 'ابھی کوئی مہم نہیں۔',
+  'No card has been added yet': 'ابھی کوئی کارڈ شامل نہیں ہوا',
+  'No card was added. Choose a plan below when you are ready.':
+    'کوئی کارڈ شامل نہیں ہوا۔ تیار ہوں تو نیچے سے پلان منتخب کریں۔',
   'no cash': 'نقد نہیں',
   'No combos yet': 'ابھی کوئی کومبو نہیں',
   'No data': 'کوئی ڈیٹا نہیں',
@@ -1353,6 +1386,8 @@ export const ur: Record<string, string> = {
   'Orders from {0}': '{0} سے آرڈرز',
   'Orders from table codes': 'میز کوڈز سے آرڈرز',
   'Orders served': 'پیش کیے گئے آرڈرز',
+  'Orders start once the owner adds a card under Plan.':
+    'مالک کے پلان میں کارڈ شامل کرتے ہی آرڈر شروع ہو جائیں گے۔',
   Other: 'دیگر',
   Out: 'ختم',
   'OVER: more cash than expected.': 'زیادہ: متوقع سے زیادہ نقد۔',
@@ -1366,6 +1401,7 @@ export const ur: Record<string, string> = {
   Paid: 'ادا شدہ',
   'Paid bills and booking deposits': 'ادا شدہ بل اور بکنگ ڈپازٹ',
   'Paid by': 'ادا کیا از',
+  'Paid by card, every month': 'ہر مہینے کارڈ سے ادائیگی',
   'Paid in': 'جمع کرایا',
   'Paid in full': 'پورا ادا',
   'paid of': 'ادا از',
@@ -1385,6 +1421,7 @@ export const ur: Record<string, string> = {
   'Paste the access token from Meta': 'Meta سے ایکسیس ٹوکن پیسٹ کریں',
   'Paste these into Meta: WhatsApp → Configuration → Webhook. Subscribe to “messages”.':
     'انہیں Meta میں پیسٹ کریں: WhatsApp ← Configuration ← Webhook۔ “messages” کو سبسکرائب کریں۔',
+  'Pay by card with Stripe': 'Stripe کے ذریعے کارڈ سے ادائیگی کریں',
   'Pay for {0}': '{0} کے لیے ادائیگی',
   'Pay for more time': 'مزید وقت کے لیے ادائیگی',
   'Pay in': 'جمع کریں',
@@ -1460,6 +1497,7 @@ export const ur: Record<string, string> = {
     'PNG یا JPG، سفید پر سیاہ 80 ملی میٹر کاغذ پر بہترین پرنٹ ہوتا ہے۔',
   'PO-': 'PO-',
   'Point of Sale': 'پوائنٹ آف سیل',
+  'Point of sale, kitchen display and printing': 'پوائنٹ آف سیل، کچن ڈسپلے اور پرنٹنگ',
   points: 'پوائنٹس',
   Points: 'پوائنٹس',
   'points · worth': 'پوائنٹس · مالیت',
@@ -1525,10 +1563,12 @@ export const ur: Record<string, string> = {
   Put: 'رکھیں',
   'QR codes to print': 'پرنٹ کرنے کے QR کوڈز',
   'QR menu': 'QR مینو',
+  'QR menu and ordering from the table': 'QR مینو اور میز سے آرڈر',
   'QR orders': 'QR آرڈرز',
   Quantity: 'مقدار',
   'Questions? Call or WhatsApp': 'سوالات؟ کال یا واٹس ایپ کریں',
   Quiet: 'پرسکون',
+  'Rather pay by bank transfer?': 'بینک ٹرانسفر سے ادائیگی کرنا چاہتے ہیں؟',
   Rating: 'درجہ بندی',
   Reaches: 'پہنچتا ہے',
   Read: 'پڑھا گیا',
@@ -1840,6 +1880,8 @@ export const ur: Record<string, string> = {
   'Staff PIN': 'عملے کا PIN',
   'Staff sales': 'عملے کی فروخت',
   'Staff, roster and attendance': 'عملہ، ڈیوٹی روسٹر اور حاضری',
+  'Staff, roster and permissions': 'عملہ، روسٹر اور اجازتیں',
+  'Start {0} for {1}': '{0} صرف {1} میں شروع کریں',
   'Start cooking': 'پکانا شروع کریں',
   'Start free': 'مفت شروع کریں',
   'Start from': 'شروع از',
@@ -1874,6 +1916,7 @@ export const ur: Record<string, string> = {
   'Support number': 'سپورٹ نمبر',
   'Switch off what has run out.': 'جو ختم ہو گیا اسے بند کریں۔',
   'Switch staff': 'عملہ بدلیں',
+  'Switch to {0}': '{0} پر جائیں',
   'Switch to this location': 'اس برانچ پر جائیں',
   table: 'میز',
   Table: 'میز',
@@ -1896,6 +1939,7 @@ export const ur: Record<string, string> = {
   'Table not found': 'میز نہیں ملی',
   Tables: 'میزیں',
   'tables ·': 'میزیں ·',
+  'Tables, reservations and calendar': 'میزیں، ریزرویشنز اور کیلنڈر',
   'Tables, staff and stock start empty: set up the floor plan and add the team once the location is open.':
     'میزیں، عملہ اور اسٹاک خالی سے شروع: برانچ کھلنے پر فلور پلان بنائیں اور ٹیم شامل کریں۔',
   Tagged: 'ٹیگ شدہ',
@@ -1911,6 +1955,7 @@ export const ur: Record<string, string> = {
   Takeaway: 'ٹیک اوے',
   'Takeaway & delivery': 'ٹیک اوے اور ڈیلیوری',
   'Takeaway and delivery': 'ٹیک اوے اور ڈیلیوری',
+  'Takeaway, delivery and riders': 'ٹیک اوے، ڈلیوری اور رائیڈرز',
   'Taken into the cash drawer now, and taken off their bill when they eat.':
     'ابھی کیش دراز میں، اور کھانے پر ان کے بل سے کم ہو گا۔',
   'Taken this shift': 'اس شفٹ میں وصول',
@@ -1934,6 +1979,7 @@ export const ur: Record<string, string> = {
   'Tax rate %': 'ٹیکس کی شرح %',
   Team: 'ٹیم',
   'Tell the guest': 'مہمان کو بتائیں',
+  'Tell us about a transfer': 'ہمیں ٹرانسفر کے بارے میں بتائیں',
   'Template not found': 'ٹیمپلیٹ نہیں ملا',
   Templates: 'ٹیمپلیٹس',
   'Test {0}': '{0} ٹیسٹ',
@@ -1943,6 +1989,8 @@ export const ur: Record<string, string> = {
   'than yesterday by this time': 'کل اس وقت کے مقابلے',
   'Thank you for visiting': 'تشریف لانے کا شکریہ',
   'Thank you!': 'شکریہ!',
+  'Thank you. Stripe is confirming your payment; this page updates by itself.':
+    'شکریہ۔ Stripe آپ کی ادائیگی کی تصدیق کر رہا ہے؛ یہ صفحہ خود اپ ڈیٹ ہو جائے گا۔',
   'That amount is too small': 'یہ رقم بہت کم ہے',
   'That date does not exist': 'یہ تاریخ موجود نہیں',
   'That deal is no longer on the menu': 'یہ ڈیل اب مینو میں نہیں',
@@ -2101,6 +2149,10 @@ export const ur: Record<string, string> = {
   'Till for': 'ٹِل برائے',
   'Till, kitchen, back office and the guest QR menu in four languages':
     'ٹِل، کچن، بیک آفس اور مہمانوں کا QR مینو چار زبانوں میں',
+  'Till, kitchen, back office and the guest QR menu in more languages, for staff and guests':
+    'ٹِل، کچن، بیک آفس اور مہمانوں کا QR مینو مزید زبانوں میں، عملے اور مہمانوں کے لیے',
+  'Till, kitchen, tables, bookings, delivery, staff and inventory':
+    'ٹِل، کچن، میزیں، بکنگ، ڈلیوری، عملہ اور انوینٹری',
   Time: 'وقت',
   Tip: 'ٹپ',
   'Tip amount': 'ٹپ کی رقم',
@@ -2305,8 +2357,14 @@ export const ur: Record<string, string> = {
   'You sign in with': 'آپ سائن ان کرتے ہیں',
   'Your approval PIN': 'آپ کا منظوری PIN',
   'Your approval PIN is set.': 'آپ کا منظوری PIN سیٹ ہو گیا۔',
+  'Your card is added and your plan is on. Thank you!':
+    'آپ کا کارڈ شامل ہو گیا اور آپ کا پلان چالو ہے۔ شکریہ!',
+  'Your card is charged automatically each month. Change the card, see invoices or cancel on Stripe.':
+    'آپ کے کارڈ سے ہر مہینے خود بخود رقم کٹتی ہے۔ کارڈ بدلیں، انوائس دیکھیں یا Stripe پر منسوخ کریں۔',
   'Your DineLume plan': 'آپ کا DineLume پلان',
   'Your first bill is done': 'آپ کا پہلا بل ہو گیا',
+  'Your first month is {0}. After that your card is charged the plan price every month.':
+    'آپ کا پہلا مہینہ {0} کا ہے۔ اس کے بعد ہر مہینے آپ کے کارڈ سے پلان کی قیمت کٹے گی۔',
   'Your last payment is still being checked': 'آپ کی آخری ادائیگی ابھی جانچ میں ہے',
   'Your locations': 'آپ کی برانچیں',
   'Your menu': 'آپ کا مینو',

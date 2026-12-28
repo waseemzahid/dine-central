@@ -12,12 +12,13 @@ import {
 } from '@dine/shared';
 import { env } from '../env.js';
 import { gone, notFound, unauthorized } from '../lib/errors.js';
-import { TRIAL_DAYS } from '../lib/plans.js';
+import { TRIAL_DAYS, ensurePlans } from '../lib/plans.js';
 import { prisma, type User } from '../lib/prisma.js';
 import { permissionsOf } from '../lib/permissions.js';
 import { openRestaurant } from '../lib/restaurants.js';
 import { assertMayOpen, mayOpen } from '../lib/locations.js';
 import { hashPin, issueTokens, sha256 } from '../lib/tokens.js';
+import { stripeOn } from '../lib/stripe.js';
 import { accessFor } from '../lib/subscription.js';
 import { requireAuth, tenant } from '../middleware/auth.js';
 
@@ -68,8 +69,20 @@ async function sessionFor(user: User, restaurantId = user.restaurantId) {
 /** Owner signup: creates the restaurant, its settings, a trial subscription and the owner. */
 authRouter.post('/signup', passwordLimiter, async (req, res) => {
   const input = signupSchema.parse(req.body);
+  // With card payments on, the chosen plan waits for the card: £1 for the first month.
+  const card = stripeOn();
+  let awaitCardOn: string | undefined;
+  if (card) {
+    await ensurePlans();
+    const plan =
+      (await prisma.plan.findFirst({ where: { code: input.planCode ?? 'PRO', isActive: true } })) ??
+      (await prisma.plan.findFirst({ where: { code: 'PRO', isActive: true } }));
+    if (!plan) throw notFound('That plan is no longer offered');
+    awaitCardOn = plan.id;
+  }
 
   const { owner } = await openRestaurant({
+    awaitCardOn,
     businessType: input.businessType,
     name: input.restaurantName,
     phone: input.phone,
@@ -81,7 +94,7 @@ authRouter.post('/signup', passwordLimiter, async (req, res) => {
       passwordHash: await bcrypt.hash(input.password, 12),
     },
   });
-  res.status(201).json(await sessionFor(owner));
+  res.status(201).json({ ...(await sessionFor(owner)), checkout: card });
 });
 
 /** Who a one-time password link from DineLume's panel belongs to, while it is usable. */

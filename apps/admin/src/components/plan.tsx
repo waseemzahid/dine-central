@@ -10,6 +10,7 @@ import { tr } from '../lib/i18n';
 /** Parts of the plan that show on many screens (Day 36). */
 
 const STATE_LOOK: Record<Access['state'], string> = {
+  AWAITING_CARD: 'bg-amber-100 text-amber-800',
   TRIAL: 'bg-brand-100 text-brand-700',
   ACTIVE: 'bg-emerald-100 text-emerald-800',
   PAST_DUE: 'bg-amber-100 text-amber-800',
@@ -37,7 +38,7 @@ export function PlanBanner() {
       role="status"
       className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm font-medium sm:px-6 lg:px-8 ${tone}`}
     >
-      <span className="min-w-0 flex-1">{text}</span>
+      <span className="min-w-0 flex-1">{typeof text === 'string' ? tr(text) : text}</span>
       {action && (
         <Link to={action.to} className="font-bold whitespace-nowrap underline underline-offset-4">
           {tr(action.label)}
@@ -48,6 +49,14 @@ export function PlanBanner() {
   const plan = { to: '/plan', label: owner ? 'See plans' : 'Details' };
   if (a.state === 'SUSPENDED')
     return line('bg-red-600 text-white', 'This account is suspended. New orders are paused.', plan);
+  if (a.state === 'AWAITING_CARD')
+    return line(
+      'bg-amber-400 text-amber-950',
+      owner
+        ? 'Add your card to start taking orders: £1 for your first month.'
+        : 'Orders start once the owner adds a card under Plan.',
+      owner ? { to: '/plan', label: 'Add card' } : undefined,
+    );
   if (!a.canOrder)
     return line(
       'bg-red-600 text-white',

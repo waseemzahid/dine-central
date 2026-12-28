@@ -6,6 +6,7 @@ import { storageRoot } from './lib/storage.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { attendanceRouter } from './routes/attendance.js';
 import { authRouter } from './routes/auth.js';
+import { billingRouter } from './routes/billing.js';
 import { cronRouter } from './routes/cron.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { healthRouter } from './routes/health.js';
@@ -82,6 +83,7 @@ export function createApp() {
   app.use('/api/marketing', marketingRouter);
   app.use('/api/qr', qrRouter);
   app.use('/api/subscription', subscriptionRouter);
+  app.use('/api/billing', billingRouter);
   app.use('/api/onboarding', onboardingRouter);
   app.use('/api/platform', platformRouter);
   app.use('/api/social', socialRouter);

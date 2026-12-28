@@ -51,7 +51,9 @@ export async function assertCanOrder(tx: Tx, restaurantId: string) {
   throw paymentRequired(
     a.state === 'SUSPENDED'
       ? 'This account is suspended, so new orders are paused. Please contact DineLume.'
-      : 'The DineLume plan has ended, so new orders are paused. The owner can renew it in the back office under Plan.',
+      : a.state === 'AWAITING_CARD'
+        ? 'New orders start once the owner adds a card under Plan in the back office (£1 for the first month).'
+        : 'The DineLume plan has ended, so new orders are paused. The owner can renew it in the back office under Plan.',
     'SUBSCRIPTION_ENDED',
   );
 }

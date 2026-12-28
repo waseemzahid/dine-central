@@ -1,8 +1,9 @@
-import { planFeatures, TRIAL_DAYS } from '@dine/shared';
+import { FIRST_MONTH_PENCE, planFeatures, TRIAL_DAYS } from '@dine/shared';
 import { Router } from 'express';
 import { invoiceInclude, serializeInvoice } from '../lib/invoice.js';
 import { notFound } from '../lib/errors.js';
 import { ensurePlans } from '../lib/plans.js';
+import { stripeOn } from '../lib/stripe.js';
 import { prisma } from '../lib/prisma.js';
 import { receiptPdf } from '../lib/receipt-pdf.js';
 
@@ -47,6 +48,9 @@ publicRouter.get('/plans', async (_req, res) => {
   });
   res.set('Cache-Control', 'public, max-age=300').json({
     trialDays: TRIAL_DAYS,
+    firstMonthPence: FIRST_MONTH_PENCE,
+    /** Sign-up takes a card (Stripe) for the £1 first month; otherwise it starts a free trial. */
+    card: stripeOn(),
     plans: plans.map((p) => ({
       code: p.code,
       name: p.name,

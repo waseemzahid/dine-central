@@ -17,6 +17,8 @@ export const signupSchema = z.object({
   email: z.email().toLowerCase(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(200),
   phone: z.string().trim().max(30).optional(),
+  /** The plan chosen at sign-up (BASIC, PRO or PREMIUM); used when card payments are on. */
+  planCode: z.string().trim().toUpperCase().max(20).optional(),
 });
 export type SignupInput = z.infer<typeof signupSchema>;
 

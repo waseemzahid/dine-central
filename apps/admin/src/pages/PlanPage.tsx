@@ -1,5 +1,6 @@
 import {
   FEATURES,
+  FIRST_MONTH_LABEL,
   IN_EVERY_PLAN,
   PLAN_MONTHS,
   SUB_PAYMENT_LABEL,
@@ -9,7 +10,8 @@ import {
   type SubPaymentMethod,
 } from '@dine/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/icons';
 import { Card, Failed, PageHead } from '../components/page';
 import { StateBadge, daysText } from '../components/plan';
@@ -44,6 +46,14 @@ interface Subscription {
   payments: SubPayment[];
   paymentInfo: string;
   supportPhone: string;
+  /** Card payments through Stripe: switched on by DineLume, and added by this restaurant. */
+  card: { enabled: boolean; added: boolean; customer: boolean };
+}
+
+/** Sends the owner to a Stripe page (add a card, or manage it) and comes back here after. */
+async function goToStripe(path: '/billing/checkout' | '/billing/portal', body?: object) {
+  const { url } = await post<{ url: string }>(path, body ?? {});
+  window.location.assign(url);
 }
 
 /** DineLume bills in pounds, whatever the restaurant's own currency. */
@@ -59,14 +69,73 @@ export const PAY_STATUS = {
 /** The restaurant's plan: what it opens, what it costs, how to pay (Day 36). */
 export function PlanPage() {
   const owner = useSession((s) => s.session?.user.role === 'OWNER');
+  const qc = useQueryClient();
   const [paying, setPaying] = useState<Plan | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [params] = useSearchParams();
+  const back = params.get('card');
+  // Back from Stripe with a card: ask again every few seconds until its payment arrives.
+  const [watching, setWatching] = useState(back === 'added');
   const q = useQuery({
     queryKey: ['subscription'],
     queryFn: () => api<Subscription>('/subscription'),
-    refetchInterval: 60_000,
+    refetchInterval: watching ? 3_000 : 60_000,
   });
   const d = q.data;
   const waiting = d?.payments.find((p) => p.status === 'PENDING');
+  useEffect(() => {
+    if (!watching) return;
+    if (d?.card.added && d.access.canOrder) {
+      setWatching(false);
+      void qc.invalidateQueries({ queryKey: ['me'] });
+    }
+    const stop = setTimeout(() => setWatching(false), 60_000);
+    return () => clearTimeout(stop);
+  }, [watching, d, qc]);
+  const card = d?.card.enabled ?? false;
+
+  async function run(key: string, job: () => Promise<unknown>) {
+    setBusy(key);
+    setError(null);
+    try {
+      await job();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+  const switchPlan = (p: Plan) =>
+    run(p.id, async () => {
+      await post('/billing/plan', { planId: p.id });
+      await qc.invalidateQueries({ queryKey: ['subscription'] });
+      await qc.invalidateQueries({ queryKey: ['me'] });
+    });
+  const cardAction = (p: Plan) => {
+    if (!d) return null;
+    const mine = d.access.plan?.code === p.code;
+    const label = d.card.added
+      ? mine
+        ? tr('Your plan')
+        : tr('Switch to {0}', [p.name])
+      : d.access.state === 'AWAITING_CARD'
+        ? tr('Start {0} for {1}', [p.name, FIRST_MONTH_LABEL])
+        : tr('Choose {0}', [p.name]);
+    return (
+      <button
+        onClick={() =>
+          d.card.added
+            ? switchPlan(p)
+            : run(p.id, () => goToStripe('/billing/checkout', { planId: p.id }))
+        }
+        disabled={!!busy || (d.card.added && mine)}
+        className={`${(d.access.plan ? mine : p.code === 'PRO') ? btn.primary : btn.secondary} mt-6 w-full`}
+      >
+        {busy === p.id ? tr('Opening…') : label}
+      </button>
+    );
+  };
 
   return (
     <div>
@@ -76,6 +145,54 @@ export function PlanPage() {
       {d && (
         <div className="mt-6 space-y-5">
           <Now access={d.access} supportPhone={d.supportPhone} />
+          {back === 'added' && (
+            <p className="rounded-2xl bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900">
+              {d.access.canOrder && d.card.added
+                ? tr('Your card is added and your plan is on. Thank you!')
+                : tr('Thank you. Stripe is confirming your payment; this page updates by itself.')}
+            </p>
+          )}
+          {back === 'cancelled' && !d.card.added && (
+            <p className="rounded-2xl bg-amber-50 px-5 py-4 text-sm font-medium text-amber-900">
+              {tr('No card was added. Choose a plan below when you are ready.')}
+            </p>
+          )}
+          {card && owner && (
+            <section className="flex flex-wrap items-center gap-4 rounded-[28px] border border-line bg-white p-5 shadow-card">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-brand-600">
+                <Icon name="card" size={22} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <b className="block">
+                  {d.card.added ? tr('Paid by card, every month') : tr('Pay by card with Stripe')}
+                </b>
+                <span className="text-sm text-muted">
+                  {d.card.added
+                    ? tr(
+                        'Your card is charged automatically each month. Change the card, see invoices or cancel on Stripe.',
+                      )
+                    : d.access.state === 'AWAITING_CARD'
+                      ? tr(
+                          'Your first month is {0}. After that your card is charged the plan price every month.',
+                          [FIRST_MONTH_LABEL],
+                        )
+                      : tr(
+                          'Add a card and your plan renews by itself every month. You are only charged when your current time runs out.',
+                        )}
+                </span>
+              </div>
+              {d.card.customer && (
+                <button
+                  onClick={() => run('portal', () => goToStripe('/billing/portal'))}
+                  disabled={!!busy}
+                  className={btn.secondary}
+                >
+                  {busy === 'portal' ? tr('Opening…') : tr('Manage card and invoices')}
+                </button>
+              )}
+            </section>
+          )}
+          <Failed error={error} />
           {waiting && (
             <p className="rounded-2xl bg-amber-50 px-5 py-4 text-sm font-medium text-amber-900">
               {tr('We are checking your payment of')} {rupees(waiting.amountPaisa)} (
@@ -93,7 +210,9 @@ export function PlanPage() {
                   (d.access.state === 'ACTIVE' || d.access.state === 'PAST_DUE')
                 }
                 action={
-                  owner ? (
+                  owner && card ? (
+                    cardAction(p)
+                  ) : owner ? (
                     <button
                       onClick={() => setPaying(p)}
                       disabled={!!waiting}
@@ -110,6 +229,20 @@ export function PlanPage() {
           </div>
           {!owner && (
             <p className="text-sm text-muted">{tr('Only the owner can change the plan.')}</p>
+          )}
+          {owner && card && d.paymentInfo && !d.card.added && (
+            <p className="text-sm text-muted">
+              {tr('Rather pay by bank transfer?')}{' '}
+              <button
+                onClick={() =>
+                  setPaying(d.plans.find((p) => p.code === d.access.plan?.code) ?? d.plans[0])
+                }
+                disabled={!!waiting}
+                className="font-bold text-brand-700 underline underline-offset-4"
+              >
+                {tr('Tell us about a transfer')}
+              </button>
+            </p>
           )}
           {d.payments.length > 0 && (
             <Card title={tr('Payments')}>
@@ -157,30 +290,37 @@ export function PlanPage() {
 
 function Now({ access: a, supportPhone }: { access: Access; supportPhone: string }) {
   const text =
-    a.state === 'TRIAL'
-      ? `Everything is included for ${daysText(a.daysLeft ?? 0)} more, until ${dateText(a.endsAt!)}. Pick a plan whenever you like: the days you have left are added to it.`
-      : a.state === 'ACTIVE'
-        ? a.endsAt
-          ? `Paid until ${dateText(a.endsAt)}.`
-          : 'No end date.'
-        : a.state === 'PAST_DUE'
-          ? `This plan ran out on ${dateText(a.endsAt!)}. New orders stop three days after that.`
-          : a.state === 'SUSPENDED'
-            ? 'New orders are paused. Please contact us to switch the account back on.'
-            : 'New orders are paused. Your menu, bills, guests and reports are safe, and open orders can still be billed.';
+    a.state === 'AWAITING_CARD'
+      ? tr(
+          'Add a card to start your {0} plan. Your menu, tables and team can be set up now; the till takes orders once the card is added.',
+          [a.plan?.name ?? ''],
+        )
+      : a.state === 'TRIAL'
+        ? `Everything is included for ${daysText(a.daysLeft ?? 0)} more, until ${dateText(a.endsAt!)}. Pick a plan whenever you like: the days you have left are added to it.`
+        : a.state === 'ACTIVE'
+          ? a.endsAt
+            ? `Paid until ${dateText(a.endsAt)}.`
+            : 'No end date.'
+          : a.state === 'PAST_DUE'
+            ? `This plan ran out on ${dateText(a.endsAt!)}. New orders stop three days after that.`
+            : a.state === 'SUSPENDED'
+              ? 'New orders are paused. Please contact us to switch the account back on.'
+              : 'New orders are paused. Your menu, bills, guests and reports are safe, and open orders can still be billed.';
   return (
     <section className="rounded-[28px] bg-espresso p-6 text-white shadow-card">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-2xl font-extrabold tracking-tight">
-          {a.state === 'TRIAL'
-            ? tr('Free trial')
-            : a.state === 'EXPIRED'
-              ? tr('No active plan')
-              : (a.plan?.name ?? tr('No plan'))}
+          {a.state === 'AWAITING_CARD'
+            ? tr('{0}, waiting for your card', [a.plan?.name ?? ''])
+            : a.state === 'TRIAL'
+              ? tr('Free trial')
+              : a.state === 'EXPIRED'
+                ? tr('No active plan')
+                : (a.plan?.name ?? tr('No plan'))}
         </h2>
         <StateBadge state={a.state} />
       </div>
-      <p className="mt-2 max-w-2xl text-stone-300">{text}</p>
+      <p className="mt-2 max-w-2xl text-stone-300">{tr(text)}</p>
       {supportPhone && (
         <p className="mt-3 text-sm text-stone-400">
           {tr('Questions? Call or WhatsApp')} <b className="text-white">{supportPhone}</b>

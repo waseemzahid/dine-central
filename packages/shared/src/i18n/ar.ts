@@ -87,6 +87,7 @@ export const ar: Record<string, string> = {
   '{0} deliver{1} paid in cash. Count it with them.': '{0} توصيل{1} مدفوع نقدًا. عدّه معهم.',
   '{0} due': '{0} مستحق',
   '{0} each': '{0} للواحد',
+  '{0} for your first month, then your plan each month.': '{0} لشهرك الأول، ثم خطتك كل شهر.',
   '{0} guests': '{0} ضيوف',
   '{0} guests. Pick a free table: seating opens their order.':
     '{0} ضيوف. اختر طاولة متاحة: الجلوس يفتح طلبهم.',
@@ -132,9 +133,11 @@ export const ar: Record<string, string> = {
   '{0} to {1}': '{0} إلى {1}',
   '{0} was not moved. {1}': 'لم يُنقل {0}. {1}',
   '{0} without a recipe yet: click one to add it': '{0} بدون وصفة بعد: انقر على واحد لإضافتها',
+  '{0}, waiting for your card': '{0}، بانتظار بطاقتك',
   '{0}: less': '{0}: أقل',
   '{0}: more': '{0}: أكثر',
   '{0}. Pick another table or time.': '{0}. اختر طاولة أو وقتًا آخر.',
+  '/month': '/شهريًا',
   '#{0} delivered': 'تم توصيل رقم {0}',
   '#{0} left with {1}{2}': 'رقم {0} غادر مع {1}{2}',
   '% service charge is added for dining in.': '% رسوم خدمة تضاف عند تناول الطعام في المطعم.',
@@ -202,6 +205,10 @@ export const ar: Record<string, string> = {
   'Add {0} dish{1} to the menu': 'إضافة {0} طبق{1} إلى القائمة',
   'Add {0} table{1}': 'إضافة {0} طاولة{1}',
   'Add {0} tables': 'إضافة {0} طاولات',
+  'Add a card and your plan renews by itself every month. You are only charged when your current time runs out.':
+    'أضف بطاقة وستتجدد خطتك تلقائيًا كل شهر. لن تُخصم أي رسوم إلا عند انتهاء مدتك الحالية.',
+  'Add a card to start your {0} plan. Your menu, tables and team can be set up now; the till takes orders once the card is added.':
+    'أضف بطاقة لبدء خطة {0}. يمكنك إعداد القائمة والطاولات والفريق الآن؛ وتبدأ نقطة البيع باستقبال الطلبات بعد إضافة البطاقة.',
   'Add a dish': 'إضافة طبق',
   'Add a dish to the combo': 'إضافة طبق إلى العرض',
   'Add a forgotten shift': 'إضافة وردية منسية',
@@ -222,6 +229,7 @@ export const ar: Record<string, string> = {
   'Add at least one dish to the combo': 'أضف طبقًا واحدًا على الأقل إلى العرض',
   'Add at least one ingredient': 'أضف مكوّنًا واحدًا على الأقل',
   'Add at least one item': 'أضف صنفًا واحدًا على الأقل',
+  'Add card': 'إضافة بطاقة',
   'Add category': 'إضافة فئة',
   'Add choice': 'إضافة خيار',
   'Add combo': 'إضافة عرض',
@@ -249,6 +257,8 @@ export const ar: Record<string, string> = {
   'Add to order': 'إضافة إلى الطلب',
   'Add to stock': 'إضافة إلى المخزون',
   'Add what is low:': 'أضف ما هو منخفض:',
+  'Add your card to start taking orders: £1 for your first month.':
+    'أضف بطاقتك لبدء استقبال الطلبات: £1 لشهرك الأول.',
   'Add your ingredients first, under Ingredients.': 'أضف مكوّناتك أولًا، ضمن المكوّنات.',
   'Add your ingredients first.': 'أضف مكوّناتك أولًا.',
   'Add-on group': 'مجموعة إضافات',
@@ -368,6 +378,7 @@ export const ar: Record<string, string> = {
   'Billed by {0}': 'فوترة {0}',
   Billing: 'الفوترة',
   'Billing & Payments': 'الفوترة والمدفوعات',
+  'Billing, split bills and cash drawer': 'الفواتير وتقسيم الفاتورة ودرج النقود',
   Bills: 'الفواتير',
   'Bills paid': 'فواتير مدفوعة',
   'Bills today': 'فواتير اليوم',
@@ -427,8 +438,15 @@ export const ar: Record<string, string> = {
   'Cancelled:': 'ملغى:',
   Caption: 'التعليق',
   'Caption ideas for': 'أفكار تعليقات لـ',
+  'Card details are taken securely by Stripe. DineLume never sees your card number.':
+    'يتم أخذ بيانات البطاقة بأمان عبر Stripe. لا يرى DineLume رقم بطاقتك أبدًا.',
   'Card link sent on WhatsApp.': 'أُرسل رابط البطاقة على واتساب.',
+  'Card needed': 'البطاقة مطلوبة',
   'Card not found': 'لم يُعثر على البطاقة',
+  'Card payments are already set up for this restaurant':
+    'تم إعداد الدفع بالبطاقة لهذا المطعم بالفعل',
+  'Card payments are not set up yet. Please contact DineLume.':
+    'لم يتم إعداد الدفع بالبطاقة بعد. يرجى التواصل مع DineLume.',
   'Card slip number (optional)': 'رقم إيصال البطاقة (اختياري)',
   'Cash · Card · Apple Pay · Google Pay': 'نقد · بطاقة · Apple Pay · Google Pay',
   'Cash drawer': 'درج النقد',
@@ -521,6 +539,7 @@ export const ar: Record<string, string> = {
   'Connected{0}': 'متصل{0}',
   Continue: 'متابعة',
   'Continue setup': 'متابعة الإعداد',
+  'Continue to payment · {0}': 'متابعة إلى الدفع · {0}',
   'Continue without printing': 'المتابعة بدون طباعة',
   Cooking: 'قيد الطهي',
   Copied: 'تم النسخ',
@@ -702,6 +721,10 @@ export const ar: Record<string, string> = {
   'Everyone signs in at the till with their own 4-digit PIN.':
     'الجميع يسجّل الدخول على الجهاز برمزه السري من 4 أرقام.',
   Everything: 'كل شيء',
+  'Everything in Basic, plus loyalty, WhatsApp, reports and social planner':
+    'كل ما في Basic، إضافة إلى الولاء وواتساب والتقارير ومخطط التواصل الاجتماعي',
+  'Everything in Popular, plus up to 3 locations and multi-language':
+    'كل ما في Popular، إضافة إلى حتى 3 فروع وتعدد اللغات',
   'Everything on this order is already in the kitchen': 'كل ما في هذا الطلب موجود في المطبخ بالفعل',
   Exact: 'المبلغ بالضبط',
   Excel: 'Excel',
@@ -889,6 +912,8 @@ export const ar: Record<string, string> = {
     'المكوّنات والوصفات والمخزون والموردون وأوامر الشراء',
   'Install app': 'تثبيت التطبيق',
   'Install DineLume on this device': 'ثبّت DineLume على هذا الجهاز',
+  'Installs as an app on tablets, phones and computers':
+    'يُثبَّت كتطبيق على الأجهزة اللوحية والهواتف والحواسيب',
   Inventory: 'المخزون',
   'Inventory and food cost': 'المخزون وتكلفة الطعام',
   'Inventory, recipes and buying': 'المخزون والوصفات والشراء',
@@ -974,6 +999,7 @@ export const ar: Record<string, string> = {
     'إنشاء رمز جديد لـ {0}؟ الملصق القديم يتوقف عن العمل.',
   'Make default': 'جعله افتراضيًا',
   'Make them a member': 'اجعله عضوًا',
+  'Manage card and invoices': 'إدارة البطاقة والفواتير',
   Manager: 'المدير',
   Map: 'الخريطة',
   Margin: 'الهامش',
@@ -1041,6 +1067,7 @@ export const ar: Record<string, string> = {
   'Move to {0}': 'نقل إلى {0}',
   'Moved to table {0}': 'نُقل إلى الطاولة {0}',
   'Moves by itself as the kitchen works': 'يتحرك تلقائيًا مع عمل المطبخ',
+  'Multi-language': 'متعدد اللغات',
   'Mute new-ticket chime': 'كتم صوت التذاكر الجديدة',
   'My menu prices already include tax': 'أسعار قائمتي تشمل الضريبة بالفعل',
   Name: 'الاسم',
@@ -1085,6 +1112,8 @@ export const ar: Record<string, string> = {
     'الطلبات الجديدة متوقفة. يرجى التواصل معنا لإعادة تفعيل الحساب.',
   'New orders are paused. Your menu, bills, guests and reports are safe, and open orders can still be billed.':
     'الطلبات الجديدة متوقفة. قائمتك وفواتيرك وضيوفك وتقاريرك آمنة، ولا يزال بالإمكان فوترة الطلبات المفتوحة.',
+  'New orders start once the owner adds a card under Plan in the back office (£1 for the first month).':
+    'تبدأ الطلبات الجديدة بمجرد أن يضيف المالك بطاقة في صفحة الخطة في المكتب الخلفي (£1 للشهر الأول).',
   'New password': 'كلمة مرور جديدة',
   'New PIN': 'رمز سري جديد',
   'New post': 'منشور جديد',
@@ -1117,6 +1146,9 @@ export const ar: Record<string, string> = {
   'No bookings yet.': 'لا حجوزات بعد.',
   'No bookings.': 'لا حجوزات.',
   'No campaigns yet.': 'لا حملات بعد.',
+  'No card has been added yet': 'لم تتم إضافة أي بطاقة بعد',
+  'No card was added. Choose a plan below when you are ready.':
+    'لم تتم إضافة أي بطاقة. اختر خطة أدناه عندما تكون جاهزًا.',
   'no cash': 'بدون نقد',
   'No combos yet': 'لا عروض بعد',
   'No data': 'لا بيانات',
@@ -1345,6 +1377,8 @@ export const ar: Record<string, string> = {
   'Orders from {0}': 'طلبات من {0}',
   'Orders from table codes': 'طلبات من رموز الطاولات',
   'Orders served': 'الطلبات المقدَّمة',
+  'Orders start once the owner adds a card under Plan.':
+    'تبدأ الطلبات بمجرد أن يضيف المالك بطاقة في صفحة الخطة.',
   Other: 'أخرى',
   Out: 'نفد',
   'OVER: more cash than expected.': 'زيادة: نقد أكثر من المتوقع.',
@@ -1358,6 +1392,7 @@ export const ar: Record<string, string> = {
   Paid: 'مدفوع',
   'Paid bills and booking deposits': 'الفواتير المدفوعة وعرابين الحجز',
   'Paid by': 'دفعه',
+  'Paid by card, every month': 'الدفع بالبطاقة كل شهر',
   'Paid in': 'إيداع',
   'Paid in full': 'مدفوع بالكامل',
   'paid of': 'مدفوع من',
@@ -1377,6 +1412,7 @@ export const ar: Record<string, string> = {
   'Paste the access token from Meta': 'الصق رمز الوصول من Meta',
   'Paste these into Meta: WhatsApp → Configuration → Webhook. Subscribe to “messages”.':
     'الصق هذه في Meta: WhatsApp ← Configuration ← Webhook. اشترك في “messages”.',
+  'Pay by card with Stripe': 'ادفع بالبطاقة عبر Stripe',
   'Pay for {0}': 'ادفع مقابل {0}',
   'Pay for more time': 'ادفع مقابل وقت إضافي',
   'Pay in': 'إيداع',
@@ -1452,6 +1488,7 @@ export const ar: Record<string, string> = {
     'PNG أو JPG، الأسود على الأبيض يُطبع أفضل على ورق 80 مم.',
   'PO-': 'PO-',
   'Point of Sale': 'نقطة البيع',
+  'Point of sale, kitchen display and printing': 'نقطة البيع وشاشة المطبخ والطباعة',
   points: 'نقاط',
   Points: 'النقاط',
   'points · worth': 'نقطة · بقيمة',
@@ -1517,10 +1554,12 @@ export const ar: Record<string, string> = {
   Put: 'ضع',
   'QR codes to print': 'رموز QR للطباعة',
   'QR menu': 'قائمة QR',
+  'QR menu and ordering from the table': 'قائمة QR والطلب من الطاولة',
   'QR orders': 'طلبات QR',
   Quantity: 'الكمية',
   'Questions? Call or WhatsApp': 'أسئلة؟ اتصل أو راسلنا على واتساب',
   Quiet: 'هادئ',
+  'Rather pay by bank transfer?': 'تفضّل الدفع بتحويل بنكي؟',
   Rating: 'التقييم',
   Reaches: 'يصل إلى',
   Read: 'مقروءة',
@@ -1831,6 +1870,8 @@ export const ar: Record<string, string> = {
   'Staff PIN': 'الرمز السري للموظف',
   'Staff sales': 'مبيعات الموظفين',
   'Staff, roster and attendance': 'الموظفون والجدول والحضور',
+  'Staff, roster and permissions': 'الموظفون وجدول المناوبات والصلاحيات',
+  'Start {0} for {1}': 'ابدأ {0} مقابل {1}',
   'Start cooking': 'بدء الطهي',
   'Start free': 'ابدأ مجانًا',
   'Start from': 'البدء من',
@@ -1865,6 +1906,7 @@ export const ar: Record<string, string> = {
   'Support number': 'رقم الدعم',
   'Switch off what has run out.': 'أوقف ما نفد.',
   'Switch staff': 'تبديل الموظف',
+  'Switch to {0}': 'التبديل إلى {0}',
   'Switch to this location': 'الانتقال إلى هذا الفرع',
   table: 'طاولة',
   Table: 'طاولة',
@@ -1888,6 +1930,7 @@ export const ar: Record<string, string> = {
   'Table not found': 'لم يُعثر على الطاولة',
   Tables: 'الطاولات',
   'tables ·': 'طاولات ·',
+  'Tables, reservations and calendar': 'الطاولات والحجوزات والتقويم',
   'Tables, staff and stock start empty: set up the floor plan and add the team once the location is open.':
     'الطاولات والموظفون والمخزون تبدأ فارغة: أعدّ مخطط الصالة وأضف الفريق عند افتتاح الفرع.',
   Tagged: 'موسوم',
@@ -1903,6 +1946,7 @@ export const ar: Record<string, string> = {
   Takeaway: 'سفري',
   'Takeaway & delivery': 'السفري والتوصيل',
   'Takeaway and delivery': 'سفري وتوصيل',
+  'Takeaway, delivery and riders': 'الطلبات الخارجية والتوصيل والسائقون',
   'Taken into the cash drawer now, and taken off their bill when they eat.':
     'يدخل درج النقد الآن، ويُخصم من فاتورتهم عند تناول الطعام.',
   'Taken this shift': 'المستلم في هذه الوردية',
@@ -1926,6 +1970,7 @@ export const ar: Record<string, string> = {
   'Tax rate %': 'نسبة الضريبة %',
   Team: 'الفريق',
   'Tell the guest': 'أخبر الضيف',
+  'Tell us about a transfer': 'أخبرنا عن تحويل',
   'Template not found': 'لم يُعثر على القالب',
   Templates: 'القوالب',
   'Test {0}': 'اختبار {0}',
@@ -1935,6 +1980,8 @@ export const ar: Record<string, string> = {
   'than yesterday by this time': 'مقارنة بالأمس في مثل هذا الوقت',
   'Thank you for visiting': 'شكرًا لزيارتك',
   'Thank you!': 'شكرًا لك!',
+  'Thank you. Stripe is confirming your payment; this page updates by itself.':
+    'شكرًا لك. يقوم Stripe بتأكيد دفعتك؛ ستتحدث هذه الصفحة تلقائيًا.',
   'That amount is too small': 'هذا المبلغ صغير جدًا',
   'That date does not exist': 'هذا التاريخ غير موجود',
   'That deal is no longer on the menu': 'هذا العرض لم يعد في القائمة',
@@ -2090,6 +2137,10 @@ export const ar: Record<string, string> = {
   'Till for': 'جهاز لـ',
   'Till, kitchen, back office and the guest QR menu in four languages':
     'نقطة البيع والمطبخ والمكتب الخلفي وقائمة QR للضيوف بأربع لغات',
+  'Till, kitchen, back office and the guest QR menu in more languages, for staff and guests':
+    'نقطة البيع والمطبخ والمكتب الخلفي وقائمة QR للضيوف بلغات أكثر، للموظفين والضيوف',
+  'Till, kitchen, tables, bookings, delivery, staff and inventory':
+    'نقطة البيع والمطبخ والطاولات والحجوزات والتوصيل والموظفون والمخزون',
   Time: 'الوقت',
   Tip: 'إكرامية',
   'Tip amount': 'مبلغ الإكرامية',
@@ -2290,8 +2341,13 @@ export const ar: Record<string, string> = {
   'You sign in with': 'تسجّل الدخول باستخدام',
   'Your approval PIN': 'رمز الموافقة الخاص بك',
   'Your approval PIN is set.': 'تم تعيين رمز الموافقة.',
+  'Your card is added and your plan is on. Thank you!': 'تمت إضافة بطاقتك وخطتك مفعّلة. شكرًا لك!',
+  'Your card is charged automatically each month. Change the card, see invoices or cancel on Stripe.':
+    'تُخصم الرسوم من بطاقتك تلقائيًا كل شهر. غيّر البطاقة أو اطّلع على الفواتير أو ألغِ عبر Stripe.',
   'Your DineLume plan': 'خطتك في DineLume',
   'Your first bill is done': 'اكتملت فاتورتك الأولى',
+  'Your first month is {0}. After that your card is charged the plan price every month.':
+    'شهرك الأول بسعر {0}. بعد ذلك تُخصم قيمة الخطة من بطاقتك كل شهر.',
   'Your last payment is still being checked': 'دفعتك الأخيرة ما زالت قيد المراجعة',
   'Your locations': 'فروعك',
   'Your menu': 'قائمتك',

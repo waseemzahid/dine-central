@@ -4,6 +4,7 @@ import { conflict, notFound } from '../lib/errors.js';
 import { rootOf } from '../lib/locations.js';
 import { ensurePlans } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
+import { stripeOn } from '../lib/stripe.js';
 import { accessFor, paymentShape, platformSettings } from '../lib/subscription.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
@@ -20,7 +21,7 @@ subscriptionRouter.get('/', async (req, res) => {
   // Every location of a group shows (and pays for) the first location's plan.
   const restaurantId = await rootOf(tenant(req).restaurantId);
   await ensurePlans();
-  const [access, plans, payments, settings] = await Promise.all([
+  const [access, plans, payments, settings, sub] = await Promise.all([
     accessFor(restaurantId),
     prisma.plan.findMany({ where: { isActive: true }, orderBy: { pricePaisa: 'asc' } }),
     prisma.subscriptionPayment.findMany({
@@ -30,6 +31,11 @@ subscriptionRouter.get('/', async (req, res) => {
       select: paymentShape,
     }),
     platformSettings(),
+    prisma.subscription.findFirst({
+      where: { restaurantId },
+      orderBy: { createdAt: 'desc' },
+      select: { stripeCustomerId: true, stripeSubscriptionId: true },
+    }),
   ]);
   res.json({
     access,
@@ -42,6 +48,12 @@ subscriptionRouter.get('/', async (req, res) => {
     })),
     payments,
     ...settings,
+    /** Card payments through Stripe: on for DineLume, and whether this restaurant has a card. */
+    card: {
+      enabled: stripeOn(),
+      added: !!sub?.stripeSubscriptionId,
+      customer: !!sub?.stripeCustomerId,
+    },
   });
 });
 

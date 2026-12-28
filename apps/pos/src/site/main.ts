@@ -103,7 +103,7 @@ function fillTable(plans: Map<string, PublicPlan> | null) {
 /** What each plan opens at launch (server/src/lib/plans.ts), until the live list arrives. */
 const POPULAR = ['inventory', 'loyalty', 'whatsapp', 'analytics', 'socialPlanner'];
 const DEFAULTS: Record<string, string[]> = {
-  BASIC: [],
+  BASIC: ['inventory'],
   PRO: POPULAR,
   PREMIUM: [...POPULAR, 'multiLocation', 'multiLanguage'],
 };
@@ -111,7 +111,7 @@ fillTable(null);
 
 fetch('/api/public/plans')
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-  .then((body: { trialDays: number; plans: PublicPlan[] }) => {
+  .then((body: { plans: PublicPlan[] }) => {
     const plans = new Map(body.plans.map((p) => [p.code, p]));
     for (const code of COLUMNS) {
       const plan = plans.get(code);
@@ -124,9 +124,6 @@ fetch('/api/public/plans')
       if (name) name.textContent = plan.name;
     }
     fillTable(plans);
-    const trial =
-      body.trialDays === 30 ? '1 month' : `${body.trialDays} day${body.trialDays === 1 ? '' : 's'}`;
-    document.querySelectorAll('[data-trial]').forEach((el) => (el.textContent = trial));
   })
   .catch(() => undefined);
 
