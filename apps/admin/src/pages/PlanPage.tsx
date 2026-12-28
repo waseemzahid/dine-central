@@ -46,6 +46,8 @@ interface Subscription {
   payments: SubPayment[];
   paymentInfo: string;
   supportPhone: string;
+  /** DineLume takes bank transfers (paymentInfo says how). */
+  bankTransfer: boolean;
   /** Card payments through Stripe: switched on by DineLume, and added by this restaurant. */
   card: { enabled: boolean; added: boolean; customer: boolean };
 }
@@ -144,7 +146,13 @@ export function PlanPage() {
       {!d && !q.error && <div className="mt-6 h-96 animate-pulse rounded-[28px] bg-white" />}
       {d && (
         <div className="mt-6 space-y-5">
-          <Now access={d.access} supportPhone={d.supportPhone} />
+          <Now access={d.access} supportPhone={d.supportPhone} card={card} />
+          {owner && !card && !d.paymentInfo && !d.access.canOrder && (
+            <p className="rounded-2xl bg-amber-50 px-5 py-4 text-sm font-medium text-amber-900">
+              {tr('Payments are being set up. Please contact DineLume to start your plan.')}
+              {d.supportPhone && ` ${d.supportPhone}`}
+            </p>
+          )}
           {back === 'added' && (
             <p className="rounded-2xl bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900">
               {d.access.canOrder && d.card.added
@@ -212,7 +220,7 @@ export function PlanPage() {
                 action={
                   owner && card ? (
                     cardAction(p)
-                  ) : owner ? (
+                  ) : owner && d.paymentInfo ? (
                     <button
                       onClick={() => setPaying(p)}
                       disabled={!!waiting}
@@ -288,30 +296,45 @@ export function PlanPage() {
   );
 }
 
-function Now({ access: a, supportPhone }: { access: Access; supportPhone: string }) {
+function Now({
+  access: a,
+  supportPhone,
+  card,
+}: {
+  access: Access;
+  supportPhone: string;
+  card: boolean;
+}) {
   const text =
-    a.state === 'AWAITING_CARD'
+    a.state === 'AWAITING_CARD' && !card
       ? tr(
-          'Add a card to start your {0} plan. Your menu, tables and team can be set up now; the till takes orders once the card is added.',
+          'Pay for your {0} plan to start. Your menu, tables and team can be set up now; the till takes orders once your payment is received.',
           [a.plan?.name ?? ''],
         )
-      : a.state === 'TRIAL'
-        ? `Everything is included for ${daysText(a.daysLeft ?? 0)} more, until ${dateText(a.endsAt!)}. Pick a plan whenever you like: the days you have left are added to it.`
-        : a.state === 'ACTIVE'
-          ? a.endsAt
-            ? `Paid until ${dateText(a.endsAt)}.`
-            : 'No end date.'
-          : a.state === 'PAST_DUE'
-            ? `This plan ran out on ${dateText(a.endsAt!)}. New orders stop three days after that.`
-            : a.state === 'SUSPENDED'
-              ? 'New orders are paused. Please contact us to switch the account back on.'
-              : 'New orders are paused. Your menu, bills, guests and reports are safe, and open orders can still be billed.';
+      : a.state === 'AWAITING_CARD'
+        ? tr(
+            'Add a card to start your {0} plan. Your menu, tables and team can be set up now; the till takes orders once the card is added.',
+            [a.plan?.name ?? ''],
+          )
+        : a.state === 'TRIAL'
+          ? `Everything is included for ${daysText(a.daysLeft ?? 0)} more, until ${dateText(a.endsAt!)}. Pick a plan whenever you like: the days you have left are added to it.`
+          : a.state === 'ACTIVE'
+            ? a.endsAt
+              ? `Paid until ${dateText(a.endsAt)}.`
+              : 'No end date.'
+            : a.state === 'PAST_DUE'
+              ? `This plan ran out on ${dateText(a.endsAt!)}. New orders stop three days after that.`
+              : a.state === 'SUSPENDED'
+                ? 'New orders are paused. Please contact us to switch the account back on.'
+                : 'New orders are paused. Your menu, bills, guests and reports are safe, and open orders can still be billed.';
   return (
     <section className="rounded-[28px] bg-espresso p-6 text-white shadow-card">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-2xl font-extrabold tracking-tight">
           {a.state === 'AWAITING_CARD'
-            ? tr('{0}, waiting for your card', [a.plan?.name ?? ''])
+            ? card
+              ? tr('{0}, waiting for your card', [a.plan?.name ?? ''])
+              : tr('{0}, waiting for payment', [a.plan?.name ?? ''])
             : a.state === 'TRIAL'
               ? tr('Free trial')
               : a.state === 'EXPIRED'

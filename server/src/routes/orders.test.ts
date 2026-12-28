@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -35,6 +36,7 @@ async function signup() {
       password: 'secret123',
     });
   expect(res.status).toBe(201);
+  await openTrial(res.body.restaurant.id);
   return res.body as { accessToken: string; restaurant: { id: string; slug: string } };
 }
 

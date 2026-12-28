@@ -193,10 +193,15 @@ model SubscriptionPayment {
 
 /// One row: what every restaurant's plan page says about paying.
 model PlatformSettings {
-  id           Int      @id @default(1)
-  paymentInfo  String   @default("") @map("payment_info")
-  supportPhone String   @default("") @map("support_phone")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id                  Int      @id @default(1)
+  paymentInfo         String   @default("") @map("payment_info")
+  supportPhone        String   @default("") @map("support_phone")
+  /// Owners may pay by bank transfer (paymentInfo says how); DineLume approves each one.
+  bankTransfer        Boolean  @default(true) @map("bank_transfer")
+  /// Stripe keys typed into the panel, encrypted (lib/secrets.ts). Env vars are the fallback.
+  stripeSecretKey     String?  @map("stripe_secret_key")
+  stripeWebhookSecret String?  @map("stripe_webhook_secret")
+  updatedAt           DateTime @updatedAt @map("updated_at")
 
   @@map("platform_settings")
 }

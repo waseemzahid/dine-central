@@ -135,6 +135,7 @@ export const hi: Record<string, string> = {
   '{0} to {1}': '{0} से {1}',
   '{0} was not moved. {1}': '{0} नहीं ले जाया गया। {1}',
   '{0} without a recipe yet: click one to add it': '{0} की अभी रेसिपी नहीं: जोड़ने को क्लिक करें',
+  '{0}, waiting for payment': '{0}, भुगतान का इंतज़ार',
   '{0}, waiting for your card': '{0}, आपके कार्ड का इंतज़ार',
   '{0}: less': '{0}: कम',
   '{0}: more': '{0}: ज़्यादा',
@@ -574,6 +575,7 @@ export const hi: Record<string, string> = {
   'Counted {0}': '{0} गिना',
   'Counted ±': 'गिना ±',
   'Counted cash': 'गिना हुआ नकद',
+  'Create account': 'खाता बनाएँ',
   'Current order': 'मौजूदा ऑर्डर',
   Dashboard: 'डैशबोर्ड',
   'Dashboard, day closing, revenue and who voided what': 'डैशबोर्ड, दिन बंद, आय और किसने क्या रद्द किया',
@@ -1319,6 +1321,7 @@ export const hi: Record<string, string> = {
   Open: 'खोलें',
   'Open {0}': '{0} खोलें',
   "Open {0}'s order #{1}": '{0} का ऑर्डर #{1} खोलें',
+  'Open an account': 'खाता खोलें',
   'Open board': 'बोर्ड खोलें',
   'Open location': 'शाखा खोलें',
   'Open my card': 'मेरा कार्ड खोलें',
@@ -1374,6 +1377,8 @@ export const hi: Record<string, string> = {
   'Orders served': 'परोसे गए ऑर्डर',
   'Orders start once the owner adds a card under Plan.':
     'मालिक के प्लान में कार्ड जोड़ते ही ऑर्डर शुरू हो जाएँगे।',
+  'Orders start once the owner pays for the plan under Plan.':
+    'मालिक के प्लान में भुगतान करते ही ऑर्डर शुरू हो जाएँगे।',
   Other: 'अन्य',
   Out: 'ख़त्म',
   'OVER: more cash than expected.': 'ज़्यादा: अपेक्षा से ज़्यादा नकद।',
@@ -1410,8 +1415,12 @@ export const hi: Record<string, string> = {
   'Pay by card with Stripe': 'Stripe से कार्ड द्वारा भुगतान करें',
   'Pay for {0}': '{0} के लिए भुगतान',
   'Pay for more time': 'और समय के लिए भुगतान',
+  'Pay for your {0} plan to start. Your menu, tables and team can be set up now; the till takes orders once your payment is received.':
+    'शुरू करने के लिए अपने {0} प्लान का भुगतान करें। मेन्यू, टेबल और टीम अभी सेट कर सकते हैं; भुगतान मिलते ही टिल ऑर्डर लेने लगेगा।',
+  'Pay for your plan to start taking orders.': 'ऑर्डर लेना शुरू करने के लिए अपने प्लान का भुगतान करें।',
   'Pay in': 'जमा करें',
   'Pay into the drawer': 'ड्रॉअर में जमा करें',
+  'Pay now': 'अभी भुगतान करें',
   'Pay out': 'निकालें',
   'Pay out of the drawer': 'ड्रॉअर से निकालें',
   'Pay-ins and pay-outs': 'जमा और निकासी',
@@ -1420,7 +1429,10 @@ export const hi: Record<string, string> = {
   Payment: 'भुगतान',
   'Payment method': 'भुगतान का तरीक़ा',
   'Payment methods': 'भुगतान के तरीक़े',
+  'Payment needed': 'भुगतान चाहिए',
   Payments: 'भुगतान',
+  'Payments are being set up. Please contact DineLume to start your plan.':
+    'भुगतान की व्यवस्था की जा रही है। अपना प्लान शुरू करने के लिए DineLume से संपर्क करें।',
   'Payments need an open drawer. Ask a cashier or manager to open it, then try again.':
     'भुगतान के लिए ड्रॉअर खुला होना चाहिए। कैशियर या मैनेजर से खुलवाएँ, फिर कोशिश करें।',
   pcs: 'पीस',
@@ -1456,6 +1468,8 @@ export const hi: Record<string, string> = {
   'Pick at least one place to post': 'पोस्ट करने की कम से कम एक जगह चुनें',
   'Pick exactly 1': 'ठीक 1 चुनें',
   'Pick one': 'एक चुनें',
+  'Pick your plan. Once you have paid for it, the till starts taking orders.':
+    'अपना प्लान चुनें। भुगतान के बाद टिल ऑर्डर लेना शुरू कर देगा।',
   Pickup: 'पिकअप',
   'Pickup time': 'पिकअप का समय',
   PIN: 'PIN',

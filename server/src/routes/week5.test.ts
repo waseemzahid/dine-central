@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -55,6 +56,7 @@ describe('guests, delivery, riders and food cost (Days 20–23)', () => {
       });
     owner = signup.body.accessToken;
     rid = signup.body.restaurant.id;
+    await openTrial(rid);
     slug = signup.body.restaurant.slug;
     await call(owner, 'put', '/staff/me/pin', { pin: '9191', password: 'secret123' });
     for (const [key, role, pin] of [

@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import { PDFDocument } from 'pdf-lib';
 import request from 'supertest';
@@ -78,6 +79,7 @@ describe('billing, payments, splits, receipts and the cash drawer (Days 11–15)
     owner = signup.body.accessToken;
     slug = signup.body.restaurant.slug;
     rid = signup.body.restaurant.id;
+    await openTrial(rid);
 
     // The owner's approval PIN (asks for the password again).
     const pin = await request(app)

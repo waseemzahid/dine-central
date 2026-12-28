@@ -2,7 +2,6 @@ import {
   BUSINESS_TYPES,
   BUSINESS_TYPE_LABEL,
   FIRST_MONTH_LABEL,
-  TRIAL_LABEL,
   formatPaisa,
   type BusinessType,
 } from '@dine/shared';
@@ -27,8 +26,8 @@ const PLAN_LINE: Record<string, string> = {
 
 /**
  * A new restaurant opens its own account (Day 37), then goes straight to the setup wizard.
- * With card payments on, it picks a plan and adds a card on Stripe first: £1 for the first
- * month, then the plan's price every month.
+ * It picks a plan, which starts once paid: with card payments on, on Stripe straight away (£1
+ * for the first month, then the plan's price every month), else by bank transfer under Plan.
  */
 export function SignupPage() {
   const setSession = useSession((s) => s.setSession);
@@ -113,16 +112,11 @@ export function SignupPage() {
             {tr('Open your account')}
           </h1>
           <p className="mt-1 text-muted">
-            {card ? (
-              tr('{0} for your first month, then your plan each month.', [FIRST_MONTH_LABEL])
-            ) : (
-              <>
-                {tr('Free for')} {TRIAL_LABEL}
-                {tr(', everything included.')}
-              </>
-            )}
+            {card
+              ? tr('{0} for your first month, then your plan each month.', [FIRST_MONTH_LABEL])
+              : tr('Pick your plan. Once you have paid for it, the till starts taking orders.')}
           </p>
-          {card && offer.data && (
+          {offer.data && (
             <div role="radiogroup" aria-label={tr('Plan')} className="mt-6 space-y-2">
               {offer.data.plans.map((p) => (
                 <button
@@ -202,7 +196,7 @@ export function SignupPage() {
               ? tr('Opening…')
               : card
                 ? tr('Continue to payment · {0}', [FIRST_MONTH_LABEL])
-                : tr('Start free')}
+                : tr('Create account')}
           </button>
           {card && (
             <p className="mt-3 text-center text-xs text-muted">

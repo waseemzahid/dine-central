@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,6 +62,7 @@ describe('floor setup, live table map and reservations (Days 16–17)', () => {
       });
     owner = signup.body.accessToken;
     rid = signup.body.restaurant.id;
+    await openTrial(rid);
     const slug = signup.body.restaurant.slug;
     await request(app)
       .put('/api/staff/me/pin')

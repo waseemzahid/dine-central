@@ -40,7 +40,7 @@ describe('auth (Day 3)', () => {
     expect(res.body.status).toBe('OK');
   });
 
-  it('signup creates a restaurant with settings and a 14-day trial', async () => {
+  it('signup creates a restaurant with settings, and the plan waits for payment', async () => {
     expect(owner.user.role).toBe('OWNER');
     const restaurant = await prisma.restaurant.findUniqueOrThrow({
       where: { id: owner.restaurant.id },
@@ -54,7 +54,8 @@ describe('auth (Day 3)', () => {
       pricesIncludeTax: true,
       timezone: 'Europe/London',
     });
-    expect(restaurant.subscriptions[0].status).toBe('TRIAL');
+    // No free month: nothing opens until the owner pays (card, or a transfer DineLume approves).
+    expect(restaurant.subscriptions[0].status).toBe('INCOMPLETE');
   });
 
   it('rejects a duplicate email', async () => {

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { rootOf } from '../lib/locations.js';
 import { prisma } from '../lib/prisma.js';
-import { priceFor, stripe, stripeOn, webhooks } from '../lib/stripe.js';
+import { priceFor, stripe, stripeKeys, stripeOn, webhooks } from '../lib/stripe.js';
 import { publicUrl } from '../lib/whatsapp.js';
 import { requireAuth, requireRole, tenant } from '../middleware/auth.js';
 
@@ -40,7 +40,7 @@ const off = () =>
 // ── Webhook ───────────────────────────────────────────────────────────────────────────────
 
 billingRouter.post('/webhook', async (req, res) => {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const secret = (await stripeKeys()).webhookSecret;
   if (!secret) throw notFound();
   const raw = (req as typeof req & { rawBody?: Buffer }).rawBody;
   let event: Stripe.Event;
@@ -167,7 +167,7 @@ const checkoutSchema = z.object({
 });
 
 billingRouter.post('/checkout', async (req, res) => {
-  if (!stripeOn()) throw off();
+  if (!(await stripeOn())) throw off();
   const input = checkoutSchema.parse(req.body ?? {});
   const restaurantId = await rootOf(tenant(req).restaurantId);
   const sub = await latest(restaurantId);
@@ -179,7 +179,7 @@ billingRouter.post('/checkout', async (req, res) => {
   });
   if (!plan) throw notFound('That plan is no longer offered');
 
-  const s = stripe();
+  const s = await stripe();
   let customer = sub.stripeCustomerId;
   if (!customer) {
     const [r, owner] = await Promise.all([
@@ -244,10 +244,12 @@ billingRouter.post('/checkout', async (req, res) => {
 });
 
 billingRouter.post('/portal', async (req, res) => {
-  if (!stripeOn()) throw off();
+  if (!(await stripeOn())) throw off();
   const sub = await latest(await rootOf(tenant(req).restaurantId));
   if (!sub?.stripeCustomerId) throw notFound('No card has been added yet', 'NO_CARD');
-  const portal = await stripe().billingPortal.sessions.create({
+  const portal = await (
+    await stripe()
+  ).billingPortal.sessions.create({
     customer: sub.stripeCustomerId,
     return_url: `${publicUrl()}/manage/plan`,
   });
@@ -259,14 +261,14 @@ billingRouter.post('/portal', async (req, res) => {
  * bill (Stripe's proration). In the £1 first month nothing changes until the first bill.
  */
 billingRouter.post('/plan', async (req, res) => {
-  if (!stripeOn()) throw off();
+  if (!(await stripeOn())) throw off();
   const { planId } = z.object({ planId: z.uuid() }).parse(req.body);
   const restaurantId = await rootOf(tenant(req).restaurantId);
   const sub = await latest(restaurantId);
   if (!sub?.stripeSubscriptionId) throw notFound('No card has been added yet', 'NO_CARD');
   const plan = await prisma.plan.findFirst({ where: { id: planId, isActive: true } });
   if (!plan) throw notFound('That plan is no longer offered');
-  const s = stripe();
+  const s = await stripe();
   const current = await s.subscriptions.retrieve(sub.stripeSubscriptionId);
   const item = current.items.data[0];
   if (!item) throw conflict('This Stripe subscription has no plan on it');

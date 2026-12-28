@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import request from 'supertest';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { env } from '../env.js';
 import { prisma } from '../lib/prisma.js';
 import { setStripeForTests } from '../lib/stripe.js';
 
@@ -80,10 +81,16 @@ function sendEvent(type: string, object: object) {
 }
 
 describe('Card payments through Stripe', () => {
-  it('without Stripe keys, sign-up still starts the free month as before', async () => {
+  it('without Stripe keys, sign-up still waits for payment: no free month, no orders', async () => {
     const r = await signUp('PREMIUM');
     expect(r.body.checkout).toBe(false);
-    expect((await sub(r.rid)).status).toBe('TRIAL');
+    const s = await sub(r.rid);
+    expect(s.status).toBe('INCOMPLETE');
+    expect(s.plan.code).toBe('PREMIUM');
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set({ Authorization: `Bearer ${r.token}` });
+    expect(me.body.access).toMatchObject({ state: 'AWAITING_CARD', canOrder: false });
   });
 
   it('with Stripe on, sign-up waits for the card and the till cannot start orders', async () => {
@@ -201,5 +208,74 @@ describe('Card payments through Stripe', () => {
     expect(r.body.firstMonthPence).toBe(100);
     const basic = r.body.plans.find((p: { code: string }) => p.code === 'BASIC');
     expect(basic.features).toContain('inventory');
+  });
+
+  it('the panel saves Stripe keys once Stripe accepts them, never shows them, and turns on card sign-up', async () => {
+    env.PLATFORM_ADMIN_EMAIL = 'boss@dinelume.test';
+    env.PLATFORM_ADMIN_PASSWORD = 'a-long-platform-password';
+    const boss = (
+      await request(app)
+        .post('/api/platform/login')
+        .send({ email: 'boss@dinelume.test', password: 'a-long-platform-password' })
+    ).body.token as string;
+    const panel = (method: 'get' | 'put' | 'delete', path: string, body?: object) =>
+      request(app)
+        [method](`/api/platform${path}`)
+        .set({ Authorization: `Bearer ${boss}` })
+        .send(body);
+    const KEY = 'sk_test_panelKeyForDineLume1234';
+    const HOOK = 'whsec_panelHookForDineLume5678';
+
+    expect(
+      (await panel('put', '/payment-methods/stripe', { secretKey: 'pk_test_wrongkind' })).status,
+    ).toBe(400);
+    setStripeForTests({
+      balance: { retrieve: async () => Promise.reject(new Error('Invalid API Key')) },
+    });
+    const refused = await panel('put', '/payment-methods/stripe', { secretKey: KEY });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.code).toBe('STRIPE_KEY_REFUSED');
+
+    const fake = fakeStripe();
+    setStripeForTests({ ...fake.client, balance: { retrieve: async () => ({ available: [] }) } });
+    const saved = await panel('put', '/payment-methods/stripe', {
+      secretKey: KEY,
+      webhookSecret: HOOK,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.stripe).toMatchObject({
+      on: true,
+      from: 'panel',
+      mode: 'test',
+      last4: '1234',
+      webhook: true,
+    });
+    expect(saved.body.stripe.webhookUrl).toMatch(/\/api\/billing\/webhook$/);
+    const row = await prisma.platformSettings.findUniqueOrThrow({ where: { id: 1 } });
+    expect(row.stripeSecretKey).not.toContain(KEY); // kept encrypted
+    const overview = await panel('get', '/overview');
+    expect(JSON.stringify(overview.body)).not.toContain(KEY);
+    expect(JSON.stringify(overview.body)).not.toContain(HOOK);
+    expect(overview.body.paymentMethods.stripe.on).toBe(true);
+
+    // With the key from the panel, sign-up goes on to the card.
+    expect((await signUp('BASIC')).body.checkout).toBe(true);
+
+    // Bank transfer switched off: owners are no longer told how to pay by it.
+    await panel('put', '/settings', {
+      paymentInfo: 'Sort code 00-00-00',
+      supportPhone: '',
+      bankTransfer: false,
+    });
+    const owner = await signUp('BASIC');
+    const mine = await request(app)
+      .get('/api/subscription')
+      .set({ Authorization: `Bearer ${owner.token}` });
+    expect(mine.body).toMatchObject({ bankTransfer: false, paymentInfo: '' });
+    expect(mine.body.card.enabled).toBe(true);
+
+    const gone = await panel('delete', '/payment-methods/stripe');
+    expect(gone.body.stripe).toMatchObject({ on: false, from: null });
+    await panel('put', '/settings', { paymentInfo: '', supportPhone: '', bankTransfer: true });
   });
 });

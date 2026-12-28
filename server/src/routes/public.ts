@@ -50,7 +50,7 @@ publicRouter.get('/plans', async (_req, res) => {
     trialDays: TRIAL_DAYS,
     firstMonthPence: FIRST_MONTH_PENCE,
     /** Sign-up takes a card (Stripe) for the £1 first month; otherwise it starts a free trial. */
-    card: stripeOn(),
+    card: await stripeOn(),
     plans: plans.map((p) => ({
       code: p.code,
       name: p.name,

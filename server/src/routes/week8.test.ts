@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -29,6 +30,7 @@ async function signUp(name: string) {
       password: 'secret123',
     });
   expect(r.status).toBe(201);
+  await openTrial(r.body.restaurant.id);
   return {
     token: r.body.accessToken as string,
     rid: r.body.restaurant.id as string,

@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { rectsOverlap, type Rect } from '@dine/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -46,6 +47,7 @@ describe('drawn floor plan, portions and ready photos', () => {
         });
       tokens[who] = s.body.accessToken;
       rids.push(s.body.restaurant.id);
+      await openTrial(s.body.restaurant.id);
       if (who === 'owner') {
         await call('owner', 'post', '/staff', { name: 'Test Waiter', role: 'WAITER', pin: '5252' });
         const login = await request(app)

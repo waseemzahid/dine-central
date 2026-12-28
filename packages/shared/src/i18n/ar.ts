@@ -133,6 +133,7 @@ export const ar: Record<string, string> = {
   '{0} to {1}': '{0} إلى {1}',
   '{0} was not moved. {1}': 'لم يُنقل {0}. {1}',
   '{0} without a recipe yet: click one to add it': '{0} بدون وصفة بعد: انقر على واحد لإضافتها',
+  '{0}, waiting for payment': '{0}، بانتظار الدفع',
   '{0}, waiting for your card': '{0}، بانتظار بطاقتك',
   '{0}: less': '{0}: أقل',
   '{0}: more': '{0}: أكثر',
@@ -573,6 +574,7 @@ export const ar: Record<string, string> = {
   'Counted {0}': 'تم عدّ {0}',
   'Counted ±': 'المعدود ±',
   'Counted cash': 'النقد المعدود',
+  'Create account': 'إنشاء حساب',
   'Current order': 'الطلب الحالي',
   Dashboard: 'لوحة المعلومات',
   'Dashboard, day closing, revenue and who voided what':
@@ -1323,6 +1325,7 @@ export const ar: Record<string, string> = {
   Open: 'فتح',
   'Open {0}': 'فتح {0}',
   "Open {0}'s order #{1}": 'فتح طلب {0} رقم {1}',
+  'Open an account': 'افتح حسابًا',
   'Open board': 'فتح اللوحة',
   'Open location': 'فتح الفرع',
   'Open my card': 'افتح بطاقتي',
@@ -1379,6 +1382,8 @@ export const ar: Record<string, string> = {
   'Orders served': 'الطلبات المقدَّمة',
   'Orders start once the owner adds a card under Plan.':
     'تبدأ الطلبات بمجرد أن يضيف المالك بطاقة في صفحة الخطة.',
+  'Orders start once the owner pays for the plan under Plan.':
+    'تبدأ الطلبات بمجرد أن يدفع المالك قيمة الخطة في صفحة الخطة.',
   Other: 'أخرى',
   Out: 'نفد',
   'OVER: more cash than expected.': 'زيادة: نقد أكثر من المتوقع.',
@@ -1415,8 +1420,12 @@ export const ar: Record<string, string> = {
   'Pay by card with Stripe': 'ادفع بالبطاقة عبر Stripe',
   'Pay for {0}': 'ادفع مقابل {0}',
   'Pay for more time': 'ادفع مقابل وقت إضافي',
+  'Pay for your {0} plan to start. Your menu, tables and team can be set up now; the till takes orders once your payment is received.':
+    'ادفع قيمة خطة {0} للبدء. يمكنك إعداد القائمة والطاولات والفريق الآن؛ وتبدأ نقطة البيع باستقبال الطلبات بعد استلام دفعتك.',
+  'Pay for your plan to start taking orders.': 'ادفع قيمة خطتك لبدء استقبال الطلبات.',
   'Pay in': 'إيداع',
   'Pay into the drawer': 'إيداع في الدرج',
+  'Pay now': 'ادفع الآن',
   'Pay out': 'سحب',
   'Pay out of the drawer': 'سحب من الدرج',
   'Pay-ins and pay-outs': 'الإيداعات والسحوبات',
@@ -1425,7 +1434,10 @@ export const ar: Record<string, string> = {
   Payment: 'الدفع',
   'Payment method': 'طريقة الدفع',
   'Payment methods': 'طرق الدفع',
+  'Payment needed': 'الدفع مطلوب',
   Payments: 'المدفوعات',
+  'Payments are being set up. Please contact DineLume to start your plan.':
+    'يجري إعداد طرق الدفع. يرجى التواصل مع DineLume لبدء خطتك.',
   'Payments need an open drawer. Ask a cashier or manager to open it, then try again.':
     'المدفوعات تتطلب درجًا مفتوحًا. اطلب من أمين الصندوق أو المدير فتحه، ثم حاول مجددًا.',
   pcs: 'قطعة',
@@ -1461,6 +1473,8 @@ export const ar: Record<string, string> = {
   'Pick at least one place to post': 'اختر مكانًا واحدًا على الأقل للنشر',
   'Pick exactly 1': 'اختر 1 بالضبط',
   'Pick one': 'اختر واحدًا',
+  'Pick your plan. Once you have paid for it, the till starts taking orders.':
+    'اختر خطتك. بعد الدفع، تبدأ نقطة البيع باستقبال الطلبات.',
   Pickup: 'استلام',
   'Pickup time': 'وقت الاستلام',
   PIN: 'الرمز السري',

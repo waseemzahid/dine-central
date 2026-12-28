@@ -141,5 +141,10 @@ export async function recordPayment(
 
 export async function platformSettings() {
   const s = await prisma.platformSettings.findUnique({ where: { id: 1 } });
-  return { paymentInfo: s?.paymentInfo ?? '', supportPhone: s?.supportPhone ?? '' };
+  return {
+    paymentInfo: s?.paymentInfo ?? '',
+    supportPhone: s?.supportPhone ?? '',
+    /** Owners may pay by bank transfer (paymentInfo says how). */
+    bankTransfer: s?.bankTransfer ?? true,
+  };
 }

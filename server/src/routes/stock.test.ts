@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -39,7 +40,7 @@ describe('stock, suppliers and purchasing (Days 24-25)', () => {
       .send(body ?? (method === 'get' ? undefined : {}));
   const signup = async () => {
     const uid = randomBytes(4).toString('hex');
-    return (
+    const body = (
       await request(app)
         .post('/api/auth/signup')
         .send({
@@ -49,6 +50,8 @@ describe('stock, suppliers and purchasing (Days 24-25)', () => {
           password: 'secret123',
         })
     ).body;
+    await openTrial(body.restaurant.id);
+    return body;
   };
   const item = async (name: string): Promise<StockItem> =>
     (await call(owner, 'get', '/stock')).body.items.find((i: StockItem) => i.name === name);

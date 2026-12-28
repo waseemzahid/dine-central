@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,6 +52,7 @@ describe('booking calendar and the double-booking rule (Days 18–19)', () => {
       });
     owner = signup.body.accessToken;
     rid = signup.body.restaurant.id;
+    await openTrial(rid);
     userId = signup.body.user.id;
     const areaId = (await call('post', '/api/floor/areas', { name: 'Hall' })).body.id;
     for (const [label, capacity] of [

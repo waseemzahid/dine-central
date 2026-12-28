@@ -1,6 +1,8 @@
 import { FEATURES, SUBSCRIPTION_STATE_LABEL, type Access, type Feature } from '@dine/shared';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { api } from '../lib/api';
 import { useMe } from '../lib/me';
 import { useSession } from '../lib/session';
 import { Icon } from './icons';
@@ -31,6 +33,14 @@ export const daysText = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 export function PlanBanner() {
   const me = useMe().data;
   const owner = useSession((s) => s.session?.user.role === 'OWNER');
+  // Whether DineLume takes cards (Stripe): else a new account pays by bank transfer.
+  const card =
+    useQuery({
+      queryKey: ['public-plans'],
+      queryFn: () => api<{ card: boolean }>('/public/plans'),
+      staleTime: 300_000,
+      enabled: me?.access.state === 'AWAITING_CARD',
+    }).data?.card ?? true;
   if (!me) return null;
   const { access: a } = me;
   const line = (tone: string, text: ReactNode, action?: { to: string; label: string }) => (
@@ -53,9 +63,11 @@ export function PlanBanner() {
     return line(
       'bg-amber-400 text-amber-950',
       owner
-        ? 'Add your card to start taking orders: £1 for your first month.'
-        : 'Orders start once the owner adds a card under Plan.',
-      owner ? { to: '/plan', label: 'Add card' } : undefined,
+        ? card
+          ? 'Add your card to start taking orders: £1 for your first month.'
+          : 'Pay for your plan to start taking orders.'
+        : 'Orders start once the owner pays for the plan under Plan.',
+      owner ? { to: '/plan', label: card ? 'Add card' : 'Pay now' } : undefined,
     );
   if (!a.canOrder)
     return line(

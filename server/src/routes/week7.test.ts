@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -131,6 +132,7 @@ describe('loyalty, WhatsApp, automations and the QR menu (Days 31-35)', () => {
       });
     owner = signup.body.accessToken;
     rid = signup.body.restaurant.id;
+    await openTrial(rid);
     slug = signup.body.restaurant.slug;
     await call(owner, 'put', '/staff/me/pin', { pin: '7070', password: 'secret123' });
     await call(owner, 'post', '/staff', { name: 'Test Cashier', role: 'CASHIER', pin: '7171' });

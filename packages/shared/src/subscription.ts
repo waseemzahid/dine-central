@@ -84,7 +84,7 @@ export const SUBSCRIPTION_STATES = [
 ] as const;
 export type SubscriptionState = (typeof SUBSCRIPTION_STATES)[number];
 export const SUBSCRIPTION_STATE_LABEL: Record<SubscriptionState, string> = {
-  AWAITING_CARD: 'Card needed',
+  AWAITING_CARD: 'Payment needed',
   TRIAL: 'Free trial',
   ACTIVE: 'Active',
   PAST_DUE: 'Payment due',
@@ -232,6 +232,26 @@ export const platformSettingsSchema = z
   .object({
     paymentInfo: z.string().trim().max(1000),
     supportPhone: z.string().trim().max(30),
+    bankTransfer: z.boolean().optional(),
+  })
+  .strict();
+
+/** Stripe keys typed into DineLume's panel. A field left out keeps the saved key. */
+export const stripeKeysSchema = z
+  .object({
+    secretKey: z
+      .string()
+      .trim()
+      .regex(
+        /^(sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/,
+        'A Stripe secret key starts sk_test_ or sk_live_',
+      )
+      .optional(),
+    webhookSecret: z
+      .string()
+      .trim()
+      .regex(/^whsec_[A-Za-z0-9]{10,}$/, 'A webhook signing secret starts whsec_')
+      .optional(),
   })
   .strict();
 export const planPriceSchema = z

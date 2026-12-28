@@ -66,23 +66,22 @@ async function sessionFor(user: User, restaurantId = user.restaurantId) {
   };
 }
 
-/** Owner signup: creates the restaurant, its settings, a trial subscription and the owner. */
+/**
+ * Owner signup: creates the restaurant, its settings, the owner and the chosen plan, which waits
+ * for payment. Nothing is free: the till takes orders once the owner pays, by card on Stripe
+ * (£1 for the first month) or by a bank transfer that DineLume approves.
+ */
 authRouter.post('/signup', passwordLimiter, async (req, res) => {
   const input = signupSchema.parse(req.body);
-  // With card payments on, the chosen plan waits for the card: £1 for the first month.
-  const card = stripeOn();
-  let awaitCardOn: string | undefined;
-  if (card) {
-    await ensurePlans();
-    const plan =
-      (await prisma.plan.findFirst({ where: { code: input.planCode ?? 'PRO', isActive: true } })) ??
-      (await prisma.plan.findFirst({ where: { code: 'PRO', isActive: true } }));
-    if (!plan) throw notFound('That plan is no longer offered');
-    awaitCardOn = plan.id;
-  }
+  await ensurePlans();
+  const plan =
+    (await prisma.plan.findFirst({ where: { code: input.planCode ?? 'PRO', isActive: true } })) ??
+    (await prisma.plan.findFirst({ where: { code: 'PRO', isActive: true } }));
+  if (!plan) throw notFound('That plan is no longer offered');
+  const card = await stripeOn();
 
   const { owner } = await openRestaurant({
-    awaitCardOn,
+    awaitCardOn: plan.id,
     businessType: input.businessType,
     name: input.restaurantName,
     phone: input.phone,

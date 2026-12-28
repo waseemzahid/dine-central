@@ -8,16 +8,20 @@ import {
   platformSettingsSchema,
   recordPaymentSchema,
   rejectPaymentSchema,
+  stripeKeysSchema,
 } from '@dine/shared';
 import { Router, type Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { env } from '../env.js';
-import { conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { platformLogin, requirePlatformAdmin } from '../lib/platform.js';
 import { ensurePlans } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
 import { newSetupLink, openRestaurant } from '../lib/restaurants.js';
+import { encrypt } from '../lib/secrets.js';
+import { clientFor, forgetStripeKeys, keyMode, stripeKeys } from '../lib/stripe.js';
 import { activate, paymentShape, platformSettings, recordPayment } from '../lib/subscription.js';
+import { publicUrl } from '../lib/whatsapp.js';
 
 /**
  * DineLume's panel (Day 36): every restaurant, its plan, and the payments to check. It shows
@@ -32,7 +36,9 @@ import { activate, paymentShape, platformSettings, recordPayment } from '../lib/
  *   POST  /api/platform/restaurants/:id/suspend | /resume
  *   POST  /api/platform/payments/:id/approve | /reject
  *   PATCH /api/platform/plans/:id                     monthly price
- *   PUT   /api/platform/settings                      how to pay, support number
+ *   PUT   /api/platform/settings                      how to pay, support number, bank transfer
+ *   PUT   /api/platform/payment-methods/stripe        Stripe keys (checked with Stripe first)
+ *   DELETE /api/platform/payment-methods/stripe       forget the keys typed into the panel
  */
 export const platformRouter = Router();
 const param = (req: Request, name: string) => String(req.params[name]);
@@ -127,6 +133,8 @@ platformRouter.get('/overview', async (_req, res) => {
     totals: {
       restaurants: rows.length,
       trial: rows.filter((r) => r.access.state === 'TRIAL').length,
+      /** Signed up but not paid yet: no orders until they do. */
+      awaitingPayment: rows.filter((r) => r.access.state === 'AWAITING_CARD').length,
       paying: paying.length,
       ended: rows.filter((r) => !r.access.canOrder).length,
       /** What the paying restaurants' plans cost per month. */
@@ -141,6 +149,7 @@ platformRouter.get('/overview', async (_req, res) => {
       features: planFeatures(p.features),
     })),
     settings,
+    paymentMethods: await paymentMethods(),
   });
 });
 
@@ -277,4 +286,56 @@ platformRouter.put('/settings', async (req, res) => {
     update: input,
   });
   res.json(await platformSettings());
+});
+
+/** What the panel shows about card payments. Never the keys themselves. */
+async function paymentMethods() {
+  const keys = await stripeKeys();
+  return {
+    stripe: {
+      on: !!keys.secretKey,
+      /** Typed into this panel, or set on the server (Vercel) as STRIPE_SECRET_KEY. */
+      from: keys.from,
+      mode: keys.secretKey ? keyMode(keys.secretKey) : null,
+      last4: keys.secretKey ? keys.secretKey.slice(-4) : null,
+      webhook: !!keys.webhookSecret,
+      webhookUrl: `${publicUrl()}/api/billing/webhook`,
+    },
+  };
+}
+
+platformRouter.put('/payment-methods/stripe', async (req, res) => {
+  const input = stripeKeysSchema.parse(req.body);
+  if (!input.secretKey && !input.webhookSecret) throw badRequest('Type a key to save');
+  if (input.secretKey) {
+    // Ask Stripe before saving, so a mistyped key never stops owners paying.
+    try {
+      await clientFor(input.secretKey).balance.retrieve();
+    } catch {
+      throw badRequest('Stripe did not accept this secret key', 'STRIPE_KEY_REFUSED');
+    }
+  }
+  await prisma.platformSettings.upsert({
+    where: { id: 1 },
+    create: {
+      id: 1,
+      stripeSecretKey: input.secretKey ? encrypt(input.secretKey) : null,
+      stripeWebhookSecret: input.webhookSecret ? encrypt(input.webhookSecret) : null,
+    },
+    update: {
+      ...(input.secretKey ? { stripeSecretKey: encrypt(input.secretKey) } : {}),
+      ...(input.webhookSecret ? { stripeWebhookSecret: encrypt(input.webhookSecret) } : {}),
+    },
+  });
+  forgetStripeKeys();
+  res.json(await paymentMethods());
+});
+
+platformRouter.delete('/payment-methods/stripe', async (_req, res) => {
+  await prisma.platformSettings.updateMany({
+    where: { id: 1 },
+    data: { stripeSecretKey: null, stripeWebhookSecret: null },
+  });
+  forgetStripeKeys();
+  res.json(await paymentMethods());
 });

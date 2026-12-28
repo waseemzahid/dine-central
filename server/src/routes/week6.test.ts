@@ -1,3 +1,4 @@
+import { openTrial } from '../test/trial.js';
 import { randomBytes } from 'node:crypto';
 import { addDays, weekStart } from '@dine/shared';
 import request from 'supertest';
@@ -81,6 +82,7 @@ describe('staff, attendance, dashboard and reports (Days 26-30)', () => {
       });
     owner = signup.body.accessToken;
     rid = signup.body.restaurant.id;
+    await openTrial(rid);
     slug = signup.body.restaurant.slug;
     await call(owner, 'put', '/staff/me/pin', { pin: PIN.owner, password: 'secret123' });
     const manager = { email: `boss-${uid}@test.dinecentral.pk`, password: 'secret123' };

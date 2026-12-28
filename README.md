@@ -83,15 +83,22 @@ Environment variables (Vercel → Settings → Environment Variables):
 | `SECRETS_KEY`             | optional: a long random string that encrypts saved WhatsApp tokens. Without it `PIN_PEPPER` is used. **Never change it** once a WhatsApp number is connected |
 | `PLATFORM_ADMIN_EMAIL`    | the sign-in of Dine Central's own panel at `/admin`. Without this and the password the panel does not exist                                                  |
 | `PLATFORM_ADMIN_PASSWORD` | its password, 12 or more characters. Changing it signs out everyone who is on the panel                                                                      |
-| `STRIPE_SECRET_KEY`       | optional: the Stripe secret key (`sk_test_…` to try it, `sk_live_…` for real). Turns on card sign-up: £1 for the first month, then the plan every month      |
-| `STRIPE_WEBHOOK_SECRET`   | the signing secret (`whsec_…`) of the webhook below. Without it Stripe's messages are refused and paid plans never switch on                                 |
+| `STRIPE_SECRET_KEY`       | optional: the Stripe secret key. Usually typed into the super admin panel instead (Payment methods); this is the fallback when the panel has none            |
+| `STRIPE_WEBHOOK_SECRET`   | optional: the webhook signing secret, likewise a fallback for the one in the panel                                                                           |
 
 ### Card payments (Stripe)
 
-Without `STRIPE_SECRET_KEY`, sign-up gives one free month as before and owners pay by bank transfer. With it:
+There is no free month for an owner's own sign-up: the chosen plan waits for payment (status `INCOMPLETE`), and the till takes no orders until it is paid. The owner can sign in and set up meanwhile. Accounts DineLume opens from the panel still start with a trial.
+
+Payment methods are set in the super admin panel at `/admin` → **Payment methods**:
+
+- **Card (Stripe).** Paste the secret key and the webhook signing secret. The key is checked with Stripe before it is saved, kept encrypted (with `SECRETS_KEY`, else `PIN_PEPPER`), and never shown again: the panel shows only test or live mode and its last 4 characters. `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` on Vercel are used only when the panel has none.
+- **Bank transfer.** On or off, with the account details owners see. Each transfer is approved under Payments, which starts the plan.
+
+With card payments on:
 
 1. An owner picks a plan at sign-up and is sent to Stripe Checkout. They pay £1 now; Stripe charges the plan price automatically from the next month. Until a card is added the account is `INCOMPLETE`: the owner can sign in and set up, but the till takes no orders.
-2. In Stripe → Developers → Webhooks, add the endpoint `https://<your address>/api/billing/webhook` with the events `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted`. Put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+2. In Stripe → Developers → Webhooks, add the endpoint `https://<your address>/api/billing/webhook` with the events `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted`. Paste its signing secret into the panel. The panel shows the address with a Copy button.
 3. In Stripe → Settings → Billing → Customer portal, activate the portal. The Plan page's "Manage card and invoices" opens it (change card, see invoices, cancel).
 
 Each paid invoice extends the plan and is recorded as an approved card payment. Changing plan on the Plan page charges or credits the difference straight away. Prices are created in Stripe by the app (lookup key `dinelume_<plan>_<pence>_gbp_month`), so changing a plan's price in the panel makes a new Stripe price for new sign-ups. Bank transfer stays available as a backup.

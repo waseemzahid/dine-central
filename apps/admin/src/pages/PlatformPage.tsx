@@ -56,6 +56,7 @@ interface Overview {
   totals: {
     restaurants: number;
     trial: number;
+    awaitingPayment: number;
     paying: number;
     ended: number;
     monthlyPaisa: number;
@@ -65,7 +66,16 @@ interface Overview {
     restaurant: { id: string; name: string; slug: string };
   })[];
   plans: Plan[];
-  settings: { paymentInfo: string; supportPhone: string };
+  settings: { paymentInfo: string; supportPhone: string; bankTransfer: boolean };
+  paymentMethods: { stripe: StripeStatus };
+}
+interface StripeStatus {
+  on: boolean;
+  from: 'panel' | 'env' | null;
+  mode: 'test' | 'live' | null;
+  last4: string | null;
+  webhook: boolean;
+  webhookUrl: string;
 }
 type Send = (method: string, path: string, body?: object) => Promise<void>;
 /** What the server answers when it makes a one-time link for an owner. */
@@ -169,6 +179,7 @@ function SignIn({ onIn }: { onIn: (token: string) => void }) {
 const TABS = [
   ['restaurants', 'Restaurants'],
   ['payments', 'Payments'],
+  ['methods', 'Payment methods'],
   ['settings', 'Prices and settings'],
 ] as const;
 
@@ -217,7 +228,11 @@ function Panel({ token, onOut }: { token: string; onOut: () => void }) {
           <>
             <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <Tile label="Restaurants" value={String(d.totals.restaurants)} dark />
-              <Tile label="On free trial" value={String(d.totals.trial)} />
+              <Tile
+                label="Waiting for payment"
+                value={String(d.totals.awaitingPayment)}
+                sub={`${d.totals.trial} on a free trial`}
+              />
               <Tile
                 label="Paying"
                 value={String(d.totals.paying)}
@@ -237,6 +252,7 @@ function Panel({ token, onOut }: { token: string; onOut: () => void }) {
               <Restaurants rows={d.restaurants} onOpen={setOpen} onAdd={() => setAdding(true)} />
             )}
             {tab === 'payments' && <Payments rows={d.payments} send={send} />}
+            {tab === 'methods' && <PaymentMethods data={d} send={send} />}
             {tab === 'settings' && <Settings data={d} send={send} />}
           </>
         )}
@@ -838,7 +854,6 @@ function Payments({ rows, send }: { rows: Overview['payments']; send: Send }) {
 
 function Settings({ data, send }: { data: Overview; send: Send }) {
   const { busy, error, run } = useRun();
-  const [info, setInfo] = useState(data.settings.paymentInfo);
   const [phone, setPhone] = useState(data.settings.supportPhone);
   const [prices, setPrices] = useState<Record<string, string>>(() =>
     Object.fromEntries(data.plans.map((p) => [p.id, String(p.pricePaisa / 100)])),
@@ -861,17 +876,6 @@ function Settings({ data, send }: { data: Overview; send: Send }) {
             />
           </Field>
         ))}
-        <div className="sm:col-span-2">
-          <Field label="How to pay" hint="Sort code and account number, PayPal or card link">
-            <textarea
-              rows={4}
-              maxLength={1000}
-              value={info}
-              onChange={(e) => setInfo(e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-        </div>
         <Field label="Support number">
           <input value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} />
         </Field>
@@ -887,7 +891,10 @@ function Settings({ data, send }: { data: Overview; send: Send }) {
                 await send('PATCH', `/plans/${p.id}`, {
                   pricePaisa: Math.round(Number(prices[p.id]) * 100),
                 });
-              await send('PUT', '/settings', { paymentInfo: info, supportPhone: phone });
+              await send('PUT', '/settings', {
+                paymentInfo: data.settings.paymentInfo,
+                supportPhone: phone,
+              });
             });
             setSaved(ok);
           }}
@@ -898,5 +905,200 @@ function Settings({ data, send }: { data: Overview; send: Send }) {
         {saved && <span className="text-sm text-emerald-700">Saved</span>}
       </div>
     </Card>
+  );
+}
+
+/**
+ * How restaurants pay DineLume: by card through Stripe (£1 for the first month, then the plan
+ * every month), and by bank transfer that DineLume checks. Without either, nobody can pay.
+ */
+function PaymentMethods({ data, send }: { data: Overview; send: Send }) {
+  const st = data.paymentMethods.stripe;
+  const keys = useRun();
+  const bank = useRun();
+  const [secretKey, setSecretKey] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [info, setInfo] = useState(data.settings.paymentInfo);
+  const [transfer, setTransfer] = useState(data.settings.bankTransfer);
+  const [saved, setSaved] = useState<'keys' | 'bank' | null>(null);
+  const [copied, setCopied] = useState(false);
+  const none = !st.on && !data.settings.bankTransfer;
+  return (
+    <div className="space-y-5">
+      {none && (
+        <p className="rounded-2xl bg-red-50 px-5 py-4 text-sm font-medium text-red-800">
+          No payment method is on. New restaurants can sign up but cannot pay, so they cannot take
+          orders.
+        </p>
+      )}
+      <Card
+        title="Card payments (Stripe)"
+        note="New owners pay £1 for their first month, then their plan is charged to the card every month."
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-bold ${st.on ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700'}`}
+          >
+            {st.on ? 'Connected' : 'Not connected'}
+          </span>
+          {st.on && (
+            <span className="text-sm text-muted">
+              {st.mode === 'live'
+                ? 'Live mode: real cards are charged'
+                : 'Test mode: no real money moves'}
+              {' · key ending '}
+              <b className="num">{st.last4}</b>
+              {st.from === 'env' && ' · set on the server (Vercel)'}
+            </span>
+          )}
+          {st.on && !st.webhook && (
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+              Webhook secret missing: payments will not switch plans on
+            </span>
+          )}
+        </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <Field
+            label={st.on ? 'New secret key' : 'Secret key'}
+            hint="Stripe › Developers › API keys. Starts sk_test_ or sk_live_"
+          >
+            <input
+              type="password"
+              autoComplete="off"
+              value={secretKey}
+              onChange={(e) => setSecretKey(e.target.value.trim())}
+              placeholder={st.on ? `Saved, ending ${st.last4}` : 'sk_live_…'}
+              className={inputCls}
+            />
+          </Field>
+          <Field
+            label={st.webhook ? 'New webhook signing secret' : 'Webhook signing secret'}
+            hint="From the webhook below, once you add it in Stripe. Starts whsec_"
+          >
+            <input
+              type="password"
+              autoComplete="off"
+              value={webhookSecret}
+              onChange={(e) => setWebhookSecret(e.target.value.trim())}
+              placeholder={st.webhook ? 'Saved' : 'whsec_…'}
+              className={inputCls}
+            />
+          </Field>
+        </div>
+        <div className="mt-4 rounded-2xl bg-cream p-4 text-sm">
+          <p className="font-bold">Webhook in Stripe</p>
+          <p className="mt-1 text-muted">
+            Stripe › Developers › Webhooks › Add endpoint, with this address:
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-xl bg-white px-3 py-2">
+              {st.webhookUrl}
+            </code>
+            <button
+              onClick={async () => {
+                await navigator.clipboard.writeText(st.webhookUrl);
+                setCopied(true);
+              }}
+              className={btn.secondary}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <p className="mt-2 text-muted">
+            Events: checkout.session.completed, invoice.paid, customer.subscription.updated and
+            customer.subscription.deleted. Also turn on Stripe › Settings › Billing › Customer
+            portal, so owners can change their card.
+          </p>
+        </div>
+        <Failed error={keys.error} />
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            disabled={keys.busy || (!secretKey && !webhookSecret)}
+            onClick={async () => {
+              setSaved(null);
+              const ok = await keys.run(() =>
+                send('PUT', '/payment-methods/stripe', {
+                  ...(secretKey && { secretKey }),
+                  ...(webhookSecret && { webhookSecret }),
+                }),
+              );
+              if (ok) {
+                setSecretKey('');
+                setWebhookSecret('');
+                setSaved('keys');
+              }
+            }}
+            className={btn.primary}
+          >
+            {keys.busy ? 'Checking with Stripe…' : 'Save keys'}
+          </button>
+          {st.from === 'panel' && (
+            <button
+              disabled={keys.busy}
+              onClick={async () => {
+                if (!confirm('Turn card payments off? New owners will not be able to pay by card.'))
+                  return;
+                setSaved(null);
+                await keys.run(() => send('DELETE', '/payment-methods/stripe'));
+              }}
+              className={btn.secondary}
+            >
+              Remove keys
+            </button>
+          )}
+          {saved === 'keys' && (
+            <span className="text-sm text-emerald-700">Saved and checked with Stripe</span>
+          )}
+        </div>
+      </Card>
+
+      <Card
+        title="Bank transfer"
+        note="Owners send the money and tell you the reference; the plan starts when you approve it under Payments."
+      >
+        <label className="flex items-center gap-3 font-semibold">
+          <input
+            type="checkbox"
+            checked={transfer}
+            onChange={(e) => setTransfer(e.target.checked)}
+            className="size-5 accent-brand-600"
+          />
+          Let owners pay by bank transfer
+        </label>
+        <div className="mt-4">
+          <Field label="How to pay" hint="Account name, sort code and account number">
+            <textarea
+              rows={4}
+              maxLength={1000}
+              value={info}
+              onChange={(e) => setInfo(e.target.value)}
+              disabled={!transfer}
+              className={inputCls}
+            />
+          </Field>
+        </div>
+        <Failed error={bank.error} />
+        <div className="mt-5 flex items-center gap-4">
+          <button
+            disabled={bank.busy || (transfer && !info.trim())}
+            onClick={async () => {
+              setSaved(null);
+              const ok = await bank.run(() =>
+                send('PUT', '/settings', {
+                  paymentInfo: info,
+                  supportPhone: data.settings.supportPhone,
+                  bankTransfer: transfer,
+                }),
+              );
+              if (ok) setSaved('bank');
+            }}
+            className={btn.primary}
+          >
+            Save
+          </button>
+          {saved === 'bank' && <span className="text-sm text-emerald-700">Saved</span>}
+        </div>
+      </Card>
+    </div>
   );
 }

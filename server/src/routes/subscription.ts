@@ -48,9 +48,11 @@ subscriptionRouter.get('/', async (req, res) => {
     })),
     payments,
     ...settings,
+    // With bank transfer switched off in the panel, owners are not shown how to pay by it.
+    paymentInfo: settings.bankTransfer ? settings.paymentInfo : '',
     /** Card payments through Stripe: on for DineLume, and whether this restaurant has a card. */
     card: {
-      enabled: stripeOn(),
+      enabled: await stripeOn(),
       added: !!sub?.stripeSubscriptionId,
       customer: !!sub?.stripeCustomerId,
     },

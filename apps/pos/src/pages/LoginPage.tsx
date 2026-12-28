@@ -197,7 +197,7 @@ export function LoginPage() {
           <p className="mt-7 text-center text-sm text-muted">
             {tr('New to DineLume?')}{' '}
             <Link to="/signup" className="font-bold text-brand-600">
-              {tr('Start free')}
+              {tr('Open an account')}
             </Link>
           </p>
           <InstallLink />

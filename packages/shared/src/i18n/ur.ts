@@ -137,6 +137,7 @@ export const ur: Record<string, string> = {
   '{0} to {1}': '{0} سے {1}',
   '{0} was not moved. {1}': '{0} منتقل نہیں ہوا۔ {1}',
   '{0} without a recipe yet: click one to add it': '{0} کی ابھی ترکیب نہیں: شامل کرنے کو کلک کریں',
+  '{0}, waiting for payment': '{0}، ادائیگی کا انتظار',
   '{0}, waiting for your card': '{0}، آپ کے کارڈ کا انتظار',
   '{0}: less': '{0}: کم',
   '{0}: more': '{0}: زیادہ',
@@ -581,6 +582,7 @@ export const ur: Record<string, string> = {
   'Counted {0}': '{0} گنا',
   'Counted ±': 'گنا ±',
   'Counted cash': 'گنا ہوا نقد',
+  'Create account': 'اکاؤنٹ بنائیں',
   'Current order': 'موجودہ آرڈر',
   Dashboard: 'ڈیش بورڈ',
   'Dashboard, day closing, revenue and who voided what':
@@ -1333,6 +1335,7 @@ export const ur: Record<string, string> = {
   Open: 'کھولیں',
   'Open {0}': '{0} کھولیں',
   "Open {0}'s order #{1}": '{0} کا آرڈر نمبر {1} کھولیں',
+  'Open an account': 'اکاؤنٹ کھولیں',
   'Open board': 'بورڈ کھولیں',
   'Open location': 'برانچ کھولیں',
   'Open my card': 'میرا کارڈ کھولیں',
@@ -1388,6 +1391,8 @@ export const ur: Record<string, string> = {
   'Orders served': 'پیش کیے گئے آرڈرز',
   'Orders start once the owner adds a card under Plan.':
     'مالک کے پلان میں کارڈ شامل کرتے ہی آرڈر شروع ہو جائیں گے۔',
+  'Orders start once the owner pays for the plan under Plan.':
+    'مالک کے پلان میں ادائیگی کرتے ہی آرڈر شروع ہو جائیں گے۔',
   Other: 'دیگر',
   Out: 'ختم',
   'OVER: more cash than expected.': 'زیادہ: متوقع سے زیادہ نقد۔',
@@ -1424,8 +1429,13 @@ export const ur: Record<string, string> = {
   'Pay by card with Stripe': 'Stripe کے ذریعے کارڈ سے ادائیگی کریں',
   'Pay for {0}': '{0} کے لیے ادائیگی',
   'Pay for more time': 'مزید وقت کے لیے ادائیگی',
+  'Pay for your {0} plan to start. Your menu, tables and team can be set up now; the till takes orders once your payment is received.':
+    'شروع کرنے کے لیے اپنے {0} پلان کی ادائیگی کریں۔ مینو، میزیں اور ٹیم ابھی سیٹ کر سکتے ہیں؛ ادائیگی ملتے ہی ٹِل آرڈر لینے لگے گا۔',
+  'Pay for your plan to start taking orders.':
+    'آرڈر لینا شروع کرنے کے لیے اپنے پلان کی ادائیگی کریں۔',
   'Pay in': 'جمع کریں',
   'Pay into the drawer': 'دراز میں جمع کریں',
+  'Pay now': 'ابھی ادائیگی کریں',
   'Pay out': 'نکالیں',
   'Pay out of the drawer': 'دراز سے نکالیں',
   'Pay-ins and pay-outs': 'جمع اور نکاسی',
@@ -1434,7 +1444,10 @@ export const ur: Record<string, string> = {
   Payment: 'ادائیگی',
   'Payment method': 'ادائیگی کا طریقہ',
   'Payment methods': 'ادائیگی کے طریقے',
+  'Payment needed': 'ادائیگی درکار ہے',
   Payments: 'ادائیگیاں',
+  'Payments are being set up. Please contact DineLume to start your plan.':
+    'ادائیگی کا نظام سیٹ ہو رہا ہے۔ اپنا پلان شروع کرنے کے لیے DineLume سے رابطہ کریں۔',
   'Payments need an open drawer. Ask a cashier or manager to open it, then try again.':
     'ادائیگی کے لیے دراز کھلی ہونی چاہیے۔ کیشیئر یا مینیجر سے کھلوائیں، پھر دوبارہ کوشش کریں۔',
   pcs: 'عدد',
@@ -1470,6 +1483,8 @@ export const ur: Record<string, string> = {
   'Pick at least one place to post': 'پوسٹ کرنے کی کم از کم ایک جگہ چنیں',
   'Pick exactly 1': 'ٹھیک 1 چنیں',
   'Pick one': 'ایک چنیں',
+  'Pick your plan. Once you have paid for it, the till starts taking orders.':
+    'اپنا پلان منتخب کریں۔ ادائیگی کے بعد ٹِل آرڈر لینا شروع کر دے گا۔',
   Pickup: 'پک اپ',
   'Pickup time': 'پک اپ کا وقت',
   PIN: 'PIN',
