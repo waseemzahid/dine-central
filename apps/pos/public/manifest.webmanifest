@@ -3,7 +3,7 @@
   "name": "DineLume POS",
   "short_name": "DineLume",
   "description": "Till, kitchen display and rider screen for your restaurant.",
-  "start_url": "/",
+  "start_url": "/pos",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

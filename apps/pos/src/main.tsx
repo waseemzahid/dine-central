@@ -40,7 +40,10 @@ function Live({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** Chefs only take tickets and riders only deliver: each has a screen of their own. */
+/**
+ * The till is at /pos: / is the DineLume website (index.html), a page of its own.
+ * Chefs only take tickets and riders only deliver: each has a screen of their own.
+ */
 function Till() {
   const role = useSession((s) => s.session?.user.role);
   if (role === 'CHEF' || role === 'RIDER') return <Navigate to={landingFor(role)} replace />;
@@ -58,7 +61,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/welcome/:token" element={<WelcomePage />} />
           <Route
-            path="/"
+            path="/pos"
             element={
               <RequireSession>
                 <Till />
@@ -113,7 +116,7 @@ createRoot(document.getElementById('root')!).render(
               </Signed>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/pos" replace />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

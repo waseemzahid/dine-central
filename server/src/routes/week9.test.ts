@@ -73,6 +73,24 @@ describe('three plans, social planner and locations', () => {
     expect(popular.features).not.toContain('multiLocation');
   });
 
+  it('shows the website the plans and prices, with no sign-in', async () => {
+    const r = await request(app).get('/api/public/plans');
+    expect(r.status).toBe(200);
+    expect(r.body.trialDays).toBe(30);
+    const byCode = Object.fromEntries(
+      (r.body.plans as { code: string; pricePaisa: number; features: string[] }[]).map((p) => [
+        p.code,
+        p,
+      ]),
+    );
+    expect(byCode.BASIC.pricePaisa).toBe(4900);
+    expect(byCode.PRO.features).toContain('socialPlanner');
+    expect(byCode.PREMIUM.features).toEqual(
+      expect.arrayContaining(['multiLocation', 'multiLanguage']),
+    );
+    expect(JSON.stringify(r.body)).not.toMatch(/"id"/);
+  });
+
   it('plans social posts, reminds when one is due, and locks the planner on Basic', async () => {
     const r = await signUp('Social');
     made.push(r.rid);

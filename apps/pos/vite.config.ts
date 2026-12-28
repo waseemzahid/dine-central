@@ -20,12 +20,30 @@ const guestPages = (): Plugin => ({
   },
 });
 
+/**
+ * / is the DineLume website (index.html). Every other page address is the till, sign-in, kitchen
+ * and rider app (app.html), as vercel.json serves them live.
+ */
+const APP_PAGE =
+  /^\/(?!$|index\.html|app\.html|guest\.html|manage|admin|r\/|@|src\/|node_modules\/|api\/)[^.]*$/;
+const appPages = (): Plugin => ({
+  name: 'app-pages',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      const path = req.url?.split('?')[0] ?? '';
+      if (req.headers.accept?.includes('text/html') && APP_PAGE.test(path)) req.url = '/app.html';
+      next();
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [guestPages(), react(), tailwindcss()],
+  plugins: [guestPages(), appPages(), react(), tailwindcss()],
   build: {
     rollupOptions: {
       input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        site: fileURLToPath(new URL('./index.html', import.meta.url)),
+        main: fileURLToPath(new URL('./app.html', import.meta.url)),
         guest: fileURLToPath(new URL('./guest.html', import.meta.url)),
       },
     },

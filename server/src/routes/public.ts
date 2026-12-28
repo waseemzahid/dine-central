@@ -1,6 +1,8 @@
+import { planFeatures, TRIAL_DAYS } from '@dine/shared';
 import { Router } from 'express';
 import { invoiceInclude, serializeInvoice } from '../lib/invoice.js';
 import { notFound } from '../lib/errors.js';
+import { ensurePlans } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
 import { receiptPdf } from '../lib/receipt-pdf.js';
 
@@ -8,6 +10,7 @@ import { receiptPdf } from '../lib/receipt-pdf.js';
  * Pages anyone with the link can open, no sign-in (Day 14).
  *
  *   GET /api/public/receipts/:token   the receipt as a PDF (shared by WhatsApp / SMS)
+ *   GET /api/public/plans             the plans on offer, for the website's price list
  *
  * The token is 18 random bytes, unique per bill, so links cannot be guessed. On the shared
  * address it is reached as /r/:token (see vercel.json and the till's Vite proxy).
@@ -33,4 +36,22 @@ publicRouter.get('/receipts/:token', async (req, res) => {
       'X-Robots-Tag': 'noindex',
     })
     .send(Buffer.from(pdf));
+});
+
+/** The website's price list follows the plans DineLume sets in its own panel. */
+publicRouter.get('/plans', async (_req, res) => {
+  await ensurePlans();
+  const plans = await prisma.plan.findMany({
+    where: { isActive: true },
+    orderBy: { pricePaisa: 'asc' },
+  });
+  res.set('Cache-Control', 'public, max-age=300').json({
+    trialDays: TRIAL_DAYS,
+    plans: plans.map((p) => ({
+      code: p.code,
+      name: p.name,
+      pricePaisa: p.pricePaisa,
+      features: planFeatures(p.features),
+    })),
+  });
 });

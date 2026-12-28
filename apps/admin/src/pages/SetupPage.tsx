@@ -860,7 +860,7 @@ function Ready({ progress }: { progress: Progress }) {
       <Foot
         busy={busy}
         label={tr('Open the till')}
-        onNext={() => leave('/')}
+        onNext={() => leave('/pos')}
         onSkip={() => leave('/manage/dashboard')}
         skip="Go to the dashboard"
       />

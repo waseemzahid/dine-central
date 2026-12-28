@@ -63,7 +63,7 @@
     },
     {
       "source": "/:path*",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ]
 }

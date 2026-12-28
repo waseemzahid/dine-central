@@ -6,8 +6,9 @@
  *   - /assets/*:    built files with a hash in the name, kept once fetched
  *   - photos, logo: shown from the cache, refreshed in the background
  */
-const CACHE = 'dinelume-v1';
-const SHELLS = ['/index.html', '/manage/index.html', '/guest.html'];
+const CACHE = 'dinelume-v2';
+// / is the website; every other page of the till is app.html (see vercel.json).
+const SHELLS = ['/', '/app.html', '/manage/index.html', '/guest.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -28,11 +29,13 @@ self.addEventListener('activate', (event) => {
 });
 
 const shellFor = (path) =>
-  /^\/(manage|admin)(\/|$)/.test(path)
-    ? '/manage/index.html'
-    : /^\/(m|j|c|f)\//.test(path)
-      ? '/guest.html'
-      : '/index.html';
+  path === '/' || path === '/index.html'
+    ? '/'
+    : /^\/(manage|admin)(\/|$)/.test(path)
+      ? '/manage/index.html'
+      : /^\/(m|j|c|f)\//.test(path)
+        ? '/guest.html'
+        : '/app.html';
 
 const OFFLINE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offline</title><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#fbf7f2;color:#1e1915">

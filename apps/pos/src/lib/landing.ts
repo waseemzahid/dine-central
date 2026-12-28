@@ -8,5 +8,5 @@ export function landingFor(role: Role): string {
   if (role === 'OWNER' || role === 'MANAGER') return '/manage/';
   if (role === 'CHEF') return '/kitchen';
   if (role === 'RIDER') return '/rider';
-  return '/';
+  return '/pos';
 }

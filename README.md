@@ -43,16 +43,16 @@ With Docker, also create the test database once: `docker compose exec postgres c
 | Rider · second waiter   | Restaurant `demo`, PIN `4444` · `5555`                                |
 | Owner approval PIN      | `9999`: approves discounts, reopened bills, refunds (signs no one in) |
 
-**Everyone uses one address: `http://localhost:5173`.** The sign-in page sends each person to their screen:
+**Everyone uses one address: `http://localhost:5173`.** `/` is the DineLume website (`apps/pos/index.html`, plans and prices from `GET /api/public/plans`); every other page is the app (`apps/pos/app.html`). The sign-in page, `/login`, sends each person to their screen:
 
 | Role            | Lands on                   |
 | --------------- | -------------------------- |
 | Owner, manager  | Back office `/manage`      |
-| Cashier, waiter | Till `/`                   |
+| Cashier, waiter | Till `/pos`                |
 | Chef            | Kitchen Display `/kitchen` |
 | Rider           | Their deliveries `/rider`  |
 
-Owners and managers reach the till from the back office sidebar, and the back office from the till's. One sign-in covers both. Open the Kitchen Display in a second window next to the till to watch tickets arrive.
+Owners and managers reach the till from the back office sidebar, and the back office from the till's. One sign-in covers both. A device where staff are signed in, or where the till is installed as an app, skips the website and opens the till. Open the Kitchen Display in a second window next to the till to watch tickets arrive.
 
 ## Deploy (Vercel + Neon)
 

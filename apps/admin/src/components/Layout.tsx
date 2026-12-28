@@ -22,7 +22,7 @@ export const useSearch = create<{ q: string; setQ: (q: string) => void }>()((set
 }));
 
 /** The till, on the same address. */
-const POS_URL = '/';
+const POS_URL = '/pos';
 
 interface Module {
   label: string;

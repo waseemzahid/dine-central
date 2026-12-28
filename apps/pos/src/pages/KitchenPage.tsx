@@ -232,7 +232,7 @@ export function KitchenPage() {
           )}
           {session?.user.role !== 'CHEF' && (
             <Link
-              to="/"
+              to="/pos"
               className="flex min-h-11 items-center gap-1.5 rounded-2xl bg-white/10 px-3.5 text-sm font-bold hover:bg-white/15"
             >
               <Icon name="arrowLeft" size={16} /> {tr('POS')}
